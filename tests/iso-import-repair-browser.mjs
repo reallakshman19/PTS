@@ -128,7 +128,10 @@ async function reviewBulkTopologyPopup(page,press,width,out) {
   const initial=await popup.boundingBox();
   const edge=popup.locator('[data-iso-bulk-resize]');
   if (width===1440) {
-    const grip=await edge.boundingBox();
+    await edge.waitFor({state:'visible'});
+    let grip=await edge.boundingBox();
+    for(let tries=0;!grip&&tries<10;tries++){await edge.waitFor({state:'visible'});grip=await edge.boundingBox();}
+    assert.ok(grip,'pinned bulk editor exposes a real visible resize grip');
     const x=grip.x+grip.width/2, y=grip.y+grip.height/2;
     await page.mouse.move(x,y);
     await page.mouse.down();

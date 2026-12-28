@@ -16,7 +16,7 @@ const current=iso=>iso.ciiMaterialPreview?.doc===iso.doc?iso.ciiMaterialPreview:
 export function renderCiiMaterialReview(iso){
  if(!iso.doc.cii14SourceReview)return '';
  const s=current(iso),saved=iso.doc.cii14SourceReview.materialReview,r=saved??s.preview?.receipt,q=r?.rows.find(x=>String(x.element)===s.element);
- return `<details class="iso-warn-box" data-cii-material-review ${s.confirmed||saved||s.error?'open':''}><summary>Review missing native cold material properties (all shards)</summary><p>Exact material IDs; all 23 verified data shards. Native nonzero values including tiny densities are preserved. No code edition, allowable or production solve inferred.</p>
+ return `<details class="iso-warn-box" data-cii-material-review ${s.open||s.confirmed||saved||s.error?'open':''}><summary>Review missing native cold material properties (all shards)</summary><p>Exact material IDs; all 23 verified data shards. Native nonzero values including tiny densities are preserved. No code edition, allowable or production solve inferred.</p>
  ${saved?'':`<label><input type="checkbox" data-cii-material-confirm ${s.confirmed?'checked':''} ${iso.editMode?'':'disabled'}> Confirm cold-property evidence only</label><button type="button" class="iso-mini-btn" data-cii-material-preview ${s.confirmed&&iso.editMode&&!s.busy?'':'disabled'}>Preview missing material properties</button>`}
  ${s.error?`<p role="alert">${esc(s.error)}</p>`:''}
  ${r?`<div data-cii-material-receipt><p>${r.totals.elements} original elements · ${r.totals.proposed} proposed missing fields · ${r.totals.preserved} preserved explicit fields · ${r.totals.tiny} tiny explicit fields · ${r.totals.unresolved} unresolved fields · ${r.totals.codeMismatch} native code mismatches.</p>
@@ -25,7 +25,7 @@ export function renderCiiMaterialReview(iso){
  ${saved?'<p>Saved review evidence. Production analysis remains HOLD.</p>':'<button type="button" class="iso-apply-btn" data-cii-material-apply>Accept material evidence</button><button type="button" class="iso-mini-btn" data-cii-material-cancel>Cancel</button>'}</div>`:''}</details>`;
 }
 export function bindCiiMaterialReview(root,state,commit,rerender){
- const panel=root.querySelector('[data-cii-material-review]');if(!panel)return;const s=current(state.iso3d);state.iso3d.ciiMaterialPreview=s;
+ const panel=root.querySelector('[data-cii-material-review]');if(!panel)return;const s=current(state.iso3d);state.iso3d.ciiMaterialPreview=s;panel.ontoggle=()=>{if(panel.isConnected)s.open=panel.open;};
  const live=()=>state.iso3d.doc===s.doc&&state.iso3d.ciiMaterialPreview===s;
  const bind=(key,handler)=>{const el=panel.querySelector('[data-cii-material-'+key+']');if(el)el.onclick=handler;return el;};
  const confirm=panel.querySelector('[data-cii-material-confirm]');if(confirm)confirm.onchange=e=>{s.confirmed=e.target.checked;s.preview=null;rerender();};

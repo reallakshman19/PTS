@@ -1,3 +1,5 @@
+import {renderCiiContactLaw,bindCiiContactLaw} from './isoCiiContactLawView.js';
+import {renderCiiReducerReview,bindCiiReducerReview} from './isoCiiReducerReviewView.js';
 import {renderCiiExactBendGroup,bindCiiExactBendGroup} from './isoCiiExactBendGroupView.js';
 import {renderCiiRigidSpan,bindCiiRigidSpan} from './isoCiiRigidSpanView.js';
 import {renderCiiDisplayClosure,bindCiiDisplayClosure} from './isoCiiDisplayClosureView.js';
@@ -39,6 +41,8 @@ export function renderIsoTopologyAudit(iso,topo) {
     ${renderCiiDisplayClosure(iso)}
     ${renderCiiRigidSpan(iso)}
     ${renderCiiExactBendGroup(iso)}
+    ${renderCiiReducerReview(iso)}
+    ${renderCiiContactLaw(iso)}
     ${preview ? `<div data-iso-topology-plan>
       ${preview.result.error?`<small role="alert">${esc(preview.result.error)}</small>`:''}
       ${(preview.result.results ?? []).map(r=>`<label>${r.error?'':`<input type="checkbox" checked data-iso-topology-elbow="${esc(r.id)}"> `}
@@ -58,6 +62,8 @@ export function bindIsoTopologyAudit(root,state,commit,rerender) {
   bindCiiDisplayClosure(audit,state,commit,rerender);
   bindCiiRigidSpan(audit,state,commit,rerender);
   bindCiiExactBendGroup(audit,state,commit,rerender);
+  bindCiiReducerReview(audit,state,commit,rerender);
+  bindCiiContactLaw(audit,state,commit,rerender);
   const inputs=[...audit.querySelectorAll('[data-iso-topology-tolerance]')];
   const values=()=>Object.fromEntries(inputs.map(el=>[el.dataset.isoTopologyTolerance,el.value]));
   for (const input of inputs) input.oninput=()=>{
