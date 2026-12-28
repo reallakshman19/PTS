@@ -141,7 +141,9 @@ export function fromIsoUxmlXml(xmlText) {
     const endNodeId = anchorToNode.get(s.endAnchorId);
     const a = nodeMap.get(startNodeId);
     const b = nodeMap.get(endNodeId);
-    if (!a || !b || a.id === b.id || Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) <= 1e-3) {
+    const span=a&&b?Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z):0;
+    const tiny=reviewArchive&&g.adapter?.isoDocState?.ciiReviewArchive?.review?.exactBendGroup?.shortSpans?.some(r=>r.memberId===s.id&&r.authority==='RETAINED_DISPLAY_ROUNDING_MICRO_SPAN_HOLD'&&Number.isFinite(r.lengthMm)&&Math.abs(r.lengthMm-span)<=1e-9);
+    if (!a || !b || a.id === b.id || span <= (tiny?1e-6:1e-3)) {
       throw Error(`UXML segment ${s?.id ?? i} has missing endpoint or zero 3D length.`);
     }
     const c = compById.get(s.componentId ?? s.id) ?? {};
