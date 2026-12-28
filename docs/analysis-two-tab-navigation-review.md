@@ -73,3 +73,20 @@ module render had inserted the Analysis controls. The helper now waits for
 both real dimension controls and the active Analysis panel before operating
 them. The dedicated actual browser test repeats this Settings-to-Analysis
 transition without a manual sleep. No application or numerical change.
+
+Hosted `02f4388`: the dedicated Analysis workflow (five navigation gates,
+actual responsive UI, six screenshots, legacy solver-workspace journey)
+passed. The broader packaged PipeSpec workflow found a missing import of
+the new browser-navigation helper in the independent Bundle toolbar
+review; the paired advisory and UXML browser script had the same missing
+import. All three now explicitly import the helper. The paired advisory
+also uses the frozen baseline's original navigation buttons, and expands
+the candidate's rack-report disclosure before reading its existing signed
+records. No comparison tolerance or numerical assertion changed.
+
+Actual local Bundle toolbar review after the correction passed 20/20
+canvas actions and three ownership/lifecycle checks (four canvases, zero
+errors). The hosted 3D Iso Draw slider/overlay advisory reported clipped
+mobile overlay controls; this is separately recorded, not hidden or
+treated as Analysis qualification. The 3D Iso Draw module is outside
+the two-tab UI scope; no changes to its implementation are included.

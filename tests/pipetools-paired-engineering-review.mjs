@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {selectAnalysisTool} from './browserHarness.mjs';
 import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
@@ -89,7 +90,7 @@ async function spanCases(browser,origin){
   return cases;
  });
 }
-async function bundleCases(browser,origin){
+async function bundleCases(browser,origin,{legacy=false}={}){
  return fresh(browser,origin,async page=>{
   await module(page,'2D Bundle Calc');
   // Complete real data acquisition before measuring.
@@ -97,7 +98,9 @@ async function bundleCases(browser,origin){
   await page.waitForFunction(()=>!document.querySelector('#module-stage')?.textContent.includes('Loading rack catalog'));
   const cases=[];
   for(const tab of ['loop','rack','simp']){
-   await selectAnalysisTool(page,tab);
+   // The frozen baseline predates grouped Analysis navigation. Exercise its original UI.
+   if(legacy)await page.locator('[data-bundle-nav="'+tab+'"]').click();
+   else await selectAnalysisTool(page,tab);
    const key=tab==='loop'?'#loop_out_stress_a':tab==='rack'?'[data-n3-section="rack-screening-table"] tbody tr':'#simp_out_max_se';
    await page.locator(key).first().waitFor({state:'attached'});
    const fields=await page.locator('#module-stage [data-'+tab+'-field],#module-stage [data-bundle-global]').evaluateAll((ns,tab)=>ns.map(n=>({field:n.getAttribute('data-'+(n.hasAttribute('data-bundle-global')?'bundle-global':tab+'-field')),value:n.type==='checkbox'?n.checked:n.value})),tab);
@@ -107,6 +110,8 @@ async function bundleCases(browser,origin){
    // displayed result, including collapsed engineering details. For rack and
    // simplified collect all existing signed records, not a fabricated export.
    const records=[];
+   const rackReports=page.locator('[data-n3-section="rack-engineering-reports"]');
+   if(tab==='rack'&&await rackReports.count()&&!await rackReports.evaluate(n=>n.open))await rackReports.locator(':scope > summary').click();
    const panels=page.locator('#module-stage [data-n3-section="engineering-record"]');
    if(tab==='simp')await panels.first().waitFor({state:'attached'});
    for(let i=0;i<await panels.count();i++){
@@ -158,7 +163,7 @@ export async function runPairedEngineeringReview(browser,candidateOrigin,out,roo
   const served=await serve(path.join(worktree,'_site'));server=served.server;
   for(const [name,run] of [['span',spanCases],['bundle',bundleCases],['section',rackCases]]){
    try{
-    const a=await run(browser,served.origin);raw.baseCases.push(...a);
+    const a=await run(browser,served.origin,{legacy:true});raw.baseCases.push(...a);
     const b=await run(browser,candidateOrigin);raw.candidateCases.push(...b);
     assert.deepEqual(a.map(c=>c.id),b.map(c=>c.id));
     for(let i=0;i<a.length;i++){const differences=diffs(a[i].data,b[i].data);pairs.push({id:a[i].id,numericalLeaves:numberCount(a[i].data),status:differences.length?'DIFFERENT':'MATCH',differenceCount:differences.length,differences:differences.slice(0,40)});}

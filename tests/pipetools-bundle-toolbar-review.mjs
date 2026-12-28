@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {selectAnalysisTool} from './browserHarness.mjs';
 import {writeFile} from 'node:fs/promises';
 import path from 'node:path';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,'Expected '+a+' ≈ '+b);

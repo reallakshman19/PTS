@@ -1,6 +1,7 @@
 /** Headless Chromium E2E test proving Export UXML -> Clear -> Import UXML -> Solver parity in _site. */
 
 import assert from 'node:assert/strict';
+import {selectAnalysisTool} from './browserHarness.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
