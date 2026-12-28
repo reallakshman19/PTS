@@ -150,3 +150,17 @@
   .app-shell[data-iso-keyboard="table"] .iso-model-table :is(.iso-table-nav,.iso-table-filters,.iso-table-footer) { display: none; }
   .app-shell[data-iso-keyboard="table"] .iso-model-table:has(.iso-table-edit) { grid-template-rows: auto minmax(0,1fr) auto; }
 }
+
+/* Reserve drawing space with the inspector open on narrow touch screens.
+   Keep full-size touch targets and allow the tool strip to scroll. */
+@media (max-width: 359px), (min-width: 960px) and (pointer: fine) {
+  .app-shell[data-active-module="3D Iso Draw"] .iso-strip-row {
+    display: flex;
+    justify-content: flex-start;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .iso-strip-row .iso-tool-group { flex: none; flex-wrap: nowrap; }
+}
