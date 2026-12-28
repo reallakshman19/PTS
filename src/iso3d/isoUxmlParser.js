@@ -1,5 +1,6 @@
 /** Fail-closed UXML parser & topology reconciler restoring 3D Iso sketch docs. */
 
+import { CII_REVIEW_SCHEMA,isCiiReviewGraph,sourceReview,assertArchiveReceipt,CII_REVIEW_HOLD } from './cii14/ciiReviewCustody.js';
 import { readIsoAxes } from './isoUxmlAxes.js';
 import { buildSourceNodeUxmlDoc,hasSourceNodeTopology } from './isoSourceNodeTopology.js';
 import { buildExternalUxmlDoc } from './isoUxmlExternalAdapter.js';
@@ -88,15 +89,19 @@ function readPt(pt, scale) {
 /** Restore a 3D Iso sketch document from UXML XML text (round-trip & generic AdapterGraph). */
 export function fromIsoUxmlXml(xmlText) {
   const g = parseIsoUxmlGraph(xmlText);
-  if (g.schemaVersion !== SCHEMA_VERSION) throw Error('UXML_SCHEMA_UNSUPPORTED: ' + g.schemaVersion);
+  const reviewArchive=g.schemaVersion===CII_REVIEW_SCHEMA;
+  if (g.schemaVersion !== SCHEMA_VERSION&&!reviewArchive) throw Error('UXML_SCHEMA_UNSUPPORTED: ' + g.schemaVersion);
   const axes = readIsoAxes(g);
   const scale = coordScaleToMm(g.units?.coordinates);
   const isNative = g.adapter?.kind === 'ISO3D_ROUNDTRIP_ADAPTER' || g.header?.source === ISO_SOURCE;
+  if(reviewArchive&&(!isNative||g.header?.analysisRelease!=='BLOCKED'||!g.adapter?.isoDocState?.ciiReviewArchive))throw Error('CII14_REVIEW_ARCHIVE_CUSTODY: invalid reviewed project envelope.');
   if (!isNative) {
     const build=hasSourceNodeTopology(g)?buildSourceNodeUxmlDoc:buildExternalUxmlDoc;
     const doc = build(g, { scale, readPt, maxSeqFrom, schemaName: ISO_SOURCE, axesStated:axes.stated });
     if (axes.warning) (doc.importWarnings ??= []).unshift(axes.warning);
-    return restoreIsoBranchReviews(restoreIsoCornerReviews(doc,g),g);
+    const restored=restoreIsoBranchReviews(restoreIsoCornerReviews(doc,g),g);
+    if(isCiiReviewGraph(g)){restored.cii14SourceReview=sourceReview(xmlText);(restored.importWarnings??=[]).push(CII_REVIEW_HOLD);}
+    return restored;
   }
   const compById = new Map((g.components ?? []).map((c) => [c.id, c]));
   const supByAnchor = new Map((g.supports ?? []).map((s) => [s.supportAnchorId, s]));
@@ -152,6 +157,11 @@ export function fromIsoUxmlXml(xmlText) {
   });
 
   const saved = isNative && g.adapter?.isoDocState ? g.adapter.isoDocState : {};
+  let reviewed={};
+  if(reviewArchive){const archive=saved.ciiReviewArchive,raw=archive.review?.rawText;
+    const originalGraph=parseIsoUxmlGraph(raw);if(!isCiiReviewGraph(originalGraph)||originalGraph.schemaVersion!==SCHEMA_VERSION)throw Error('CII14_REVIEW_ARCHIVE_CUSTODY: embedded original review source required.');
+    const original=fromIsoUxmlXml(raw);assertArchiveReceipt(archive,original);reviewed={cii14SourceReview:structuredClone(archive.review),sourceMap:structuredClone(archive.sourceMap),...(archive.sourceTopologyBaseline?{sourceTopologyBaseline:structuredClone(archive.sourceTopologyBaseline)}:{}),importWarnings:structuredClone(archive.importWarnings??[CII_REVIEW_HOLD]),exchangeRestraintIssues:structuredClone(archive.exchangeRestraintIssues??[]),...(archive.restraintDecisions?{restraintDecisions:structuredClone(archive.restraintDecisions)}:{}),...(archive.topologyTolerances?{topologyTolerances:structuredClone(archive.topologyTolerances)}:{})};
+  }else if(saved.ciiReviewArchive)throw Error('CII14_REVIEW_ARCHIVE_CUSTODY: versioned review envelope required.');
   return {
     schema: saved.schema ?? ISO_SOURCE,
     unit: saved.unit ?? 'mm',
@@ -164,6 +174,6 @@ export function fromIsoUxmlXml(xmlText) {
     ...(saved.caseInputs?{caseInputs:structuredClone(saved.caseInputs)}:{}),
     ...(saved.branchReviews?{branchReviews:readIsoBranchReviews(saved.branchReviews)}:{}),
     activeDefaults: structuredClone(saved.activeDefaults ?? { diameter: null, thickness: null, schedule: null, catalogRowId: null, material: null, process: {} }),
-    history: { past: [], future: [] },
+    ...reviewed,history: { past: [], future: [] },
   };
 }

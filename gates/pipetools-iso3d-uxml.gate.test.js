@@ -80,7 +80,11 @@ test('GATE: WT01_C2 piping-adapter UXML loads completely, solves & round-trips',
   assert.ok(wtDoc.importWarnings.some(w=>/spring.*stiffness/i.test(w)), 'Unspecified spring is preserved but not invented');
   assert.equal(wtDoc.segments[0].meta.tOperate, 482);
   assert.equal(wtDoc.segments[0].meta.internalMPa, 1.5);
-  assert.equal(wtDoc.segments[0].material, 'Carbon Steel');
+  // The original fixture declares a specific A106-B grade; preserve it
+  // rather than reverting to the older generic Carbon Steel display default.
+  const originalFirst = parseIsoUxmlGraph(wtXml).components.find(c=>c.id===wtDoc.segments[0].meta.sourceComponentId);
+  assert.equal(originalFirst.rawAttributes.MATERIAL, 'A106-B');
+  assert.equal(wtDoc.segments[0].material, originalFirst.rawAttributes.MATERIAL);
   const topo = validateIsoTopology(wtDoc);
   assert.equal(topo.summary.groupCount, 1);
   assert.equal(topo.summary.errorCount, 0);

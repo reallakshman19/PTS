@@ -2,6 +2,8 @@
 
 import { fitCameraToPoints } from '../../../src/iso3d/isoCamera.js';
 import { buildIsoDocFromRackProject } from '../../../src/iso3d/isoRackImporter.js';
+import {verifyCii14NativeReview} from '../../../src/iso3d/cii14/cii14NativeReview.js';
+import {CII_REVIEW_SCHEMA} from '../../../src/iso3d/cii14/ciiReviewCustody.js';
 import { fromIsoUxmlXml } from '../../../src/iso3d/isoUxmlCodec.js';
 import { readIsoProject } from './isoProjectState.js';
 import { getIsoCanvasViewport } from './isoCanvasRenderer.js';
@@ -66,6 +68,7 @@ export async function importIsoUxmlFile(file, state, onLoadDoc, rerender) {
       onLoadDoc(doc,`Opened ${file.name}`,'Open project',{...project,camera:cameraForDoc(state,doc)});
     } else {
       const doc=fromIsoUxmlXml(raw);
+      if(raw.includes(CII_REVIEW_SCHEMA)&&doc.cii14SourceReview){const v=await verifyCii14NativeReview(doc.cii14SourceReview.rawText);if(!currentImport(state,request))return;if(v.status!=='VERIFIED_ORIGINAL_BYTES')throw Error('CII14 reviewed project original source verification failed.');}
       onLoadDoc(doc,`Imported UXML (${doc.nodes.length} nodes, ${doc.segments.length} seg)`,'Open UXML file',
         {camera:cameraForDoc(state,doc),stepperMode:'seg'});
     }

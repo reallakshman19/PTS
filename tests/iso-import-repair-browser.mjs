@@ -84,6 +84,37 @@ export async function runIsoImportRepairBrowser(browser,origin,out) {
 
     await reviewBulkFixes(browser,origin,out,width);
   }
+  await reviewCii14Native(browser,origin,out);
+}
+
+async function reviewCii14Native(browser,origin,out){
+  const xml=await readFile(new URL('../fixtures/cii14-review-project-control.uxml',import.meta.url),'utf8');
+  const {context,page,press}=await open(browser,origin,1440,xml);
+  try {
+    await press('[data-iso-drawer-tabs] [data-iso-open="edit"]');
+    const section=page.locator('[data-iso-cii-review]');await section.waitFor();
+    await press('[data-iso-topology-preview="elbows"]');
+    const preview=page.locator('[data-iso-topology-plan]');await preview.waitFor();
+    assert.match(await preview.textContent(),/source corner.*support|source corner.*restraint/i);
+    await section.locator('[data-iso-cii-far-tangent]').check();await press('[data-iso-topology-preview="elbows"]');
+    await preview.getByText(/station 20 support/).waitFor();assert.match(await preview.textContent(),/radius 100 → 100 mm/);
+    await press('[data-iso-topology-apply]');await page.locator('#iso3d-svg .iso-elbow-arc').waitFor();
+    await press('[data-iso-topology-preview="rigids"]');
+    await preview.getByText(/123.4567 N exact native dry body weight/).waitFor();
+    await press('[data-iso-topology-apply]');
+    await section.getByText(/1 reviewed dry rigid weights/).waitFor();
+    await press('[data-iso-topology-preview="exact-elbows"]');await preview.getByText(/exact source R 100 mm/).waitFor();await press('[data-iso-topology-apply]');await section.getByText(/1 exact elbow port reviews/).waitFor();
+    await page.screenshot({path:path.join(out,'iso-cii14-reviewed-custody-1440.png')});
+    await press('[data-iso-drawer-tabs] [data-iso-open="solver"]');
+    const blockers=page.locator('summary',{hasText:/issues block solving/});await blockers.waitFor();
+    assert.match(await blockers.evaluate(s=>s.parentElement.textContent),/Original CII14 geometry review source/);
+    const [download]=await Promise.all([page.waitForEvent('download'),press('[data-iso-action="export-uxml"]')]);
+    const bytes=await readFile(await download.path(),'utf8'),saved=fromIsoUxmlXml(bytes);
+    assert.equal(saved.cii14SourceReview.rawText,xml);assert.equal(saved.cii14SourceReview.rigidReviews.length,1);assert.equal(saved.cii14SourceReview.farTangentReviews.length,1);
+    page.once('dialog',d=>d.accept());await page.locator('[data-iso-uxml-file]').setInputFiles({name:'cii14-reviewed.uxml',mimeType:'text/xml',buffer:Buffer.from(bytes)});
+    await page.locator('.iso-banner',{hasText:/Imported/}).waitFor();await press('[data-iso-drawer-tabs] [data-iso-open="edit"]');
+    await section.getByText(/1 reviewed dry rigid weights/).waitFor();assert.equal(await page.locator('#iso3d-svg .iso-elbow-arc').count(),1);
+  }finally{await context.close();}
 }
 
 async function reviewBulkTopologyPopup(page,press,width,out) {

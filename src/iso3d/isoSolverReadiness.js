@@ -1,4 +1,5 @@
 /** Pre-flight solver readiness & geometry compiler for 3D Iso Draw (isolated solvers). */
+import { CII_REVIEW_HOLD,isCiiReviewGraph } from './cii14/ciiReviewCustody.js';
 import {engineeringReadiness} from './isoEngineeringReadiness.js';
 import {frameOptions} from './isoEngineeringSettings.js';
 import { classifyGeometryApplicability } from './solvers/validation/qualificationRouter.js';
@@ -133,6 +134,7 @@ export function evaluateIsoReadiness(doc, requestedMode = 'AUTO', solverConfig =
     .map((s) => s.id);
   const {blockers,repairs,issues,review,supportProblems}=engineeringReadiness(doc,geometry,baseSettings,solverConfig,requestedMode,
     resolvedSolverId,{missingSpecs,badReducers,geomDiags,unrestrainedOnly,hasMass});
+  if(doc?.cii14SourceReview||isCiiReviewGraph(doc?.sourceMap?.graph))blockers.unshift(CII_REVIEW_HOLD);
   const audit=validateIsoTopology(doc);
   const retained=(doc?.importWarnings??[]).filter(message=>!issues.resolved.has(message)&&
     (!doc.exchangeRestraintIssues?.includes(message)||review.pending.includes(message)));
