@@ -1,3 +1,5 @@
+import {verifyCii14MaterialArchive} from '../../../src/iso3d/cii14/ciiMaterialReview.js';
+import {loadVerifiedCiiMaterialPack} from './isoCiiMaterialReviewView.js';
 /** Async loader for built-in repository UXML mock topologies (WT01_C2.uxml) & UXML file imports. */
 
 import { fitCameraToPoints } from '../../../src/iso3d/isoCamera.js';
@@ -65,10 +67,12 @@ export async function importIsoUxmlFile(file, state, onLoadDoc, rerender) {
     if (!currentImport(state,request)) return;
     if (/\.json$/i.test(file.name)) {
       const project=readIsoProject(JSON.parse(raw)), doc=project.doc;
+      await verifyCii14MaterialArchive(doc,loadVerifiedCiiMaterialPack);if(!currentImport(state,request))return;
       onLoadDoc(doc,`Opened ${file.name}`,'Open project',{...project,camera:cameraForDoc(state,doc)});
     } else {
       const doc=fromIsoUxmlXml(raw);
       if(raw.includes(CII_REVIEW_SCHEMA)&&doc.cii14SourceReview){const v=await verifyCii14NativeReview(doc.cii14SourceReview.rawText);if(!currentImport(state,request))return;if(v.status!=='VERIFIED_ORIGINAL_BYTES')throw Error('CII14 reviewed project original source verification failed.');}
+      await verifyCii14MaterialArchive(doc,loadVerifiedCiiMaterialPack);if(!currentImport(state,request))return;
       onLoadDoc(doc,`Imported UXML (${doc.nodes.length} nodes, ${doc.segments.length} seg)`,'Open UXML file',
         {camera:cameraForDoc(state,doc),stepperMode:'seg'});
     }
