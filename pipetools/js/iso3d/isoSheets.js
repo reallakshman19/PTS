@@ -81,6 +81,18 @@ export function renderSupportSheetHtml(iso) {
   const tangentAxis=deltas?['X','Y','Z'][deltas.indexOf(Math.max(...deltas))]:resolveNodeDominantAxis(iso.doc,node.id);
   const up = iso.drawingUpAxis ?? 'Z';
   const currentSupport = isoSupportPresentation(node, up, tangentAxis);
+  const source=iso.doc.sourceMap?.graph;
+  const stations=new Map(source?.anchors?.filter(a=>a.meta?.ciiStationId).map(a=>[a.id,String(a.meta.ciiStationId)]));
+  const original=new Map();
+  for(const support of source?.supports??[]){
+    const station=stations.get(support.supportAnchorId);
+    if(!station||!support.restraint?.ciiRestraintCode)continue;
+    const rows=[support.restraint,...(support.restraint.additionalRestraints??[])];
+    const description=rows.map(r=>[r.kind,r.direction,'#'+r.ciiRestraintCode].filter(Boolean).join(' ')).join(' + ');
+    original.set(station,[original.get(station),support.componentId+' · '+description].filter(Boolean).join(' / '));
+  }
+  const sourceOnly=n=>isoSupportPresentation(n,up).kind==='FREE'&&original.get(String(n.meta?.ciiStationId));
+  const native=sourceOnly(node);
   const springK = proposal?'':node.meta?.springs?.z ?? '';
   const unresolvedSpring = !proposal && node.meta?.unresolvedSourceSpring;
   const pipeSegs = iso.doc.segments.filter((s) => s.type !== 'VALVE' && s.type !== 'FLANGE');
@@ -92,10 +104,11 @@ export function renderSupportSheetHtml(iso) {
       <div><strong>Support · ${esc(node.id)}</strong> <span class="iso-pill">Pipe ${drawingAxis(tangentAxis, up)}</span> <span class="iso-pill">${esc(currentSupport.label)}</span></div>
       <button type="button" class="iso-mini-btn" data-iso-close-drawer>✕</button>
     </div>
+    ${native?`<div role="status" data-iso-native-restraint>CII ${esc(node.meta.ciiStationId)} · ${esc(native)} · Source only. No active sketch restraint.</div>`:''}
     ${proposal?`<div role="status">Proposed support at ${esc(proposal.segmentId)} · ${Math.round(proposal.fraction*100)}%. Select a preset to apply; <button type="button" class="iso-mini-btn" data-iso-cancel-support-proposal>Cancel</button></div>`:''}
     ${unresolvedSpring?`<div role="status">${esc(unresolvedSpring.id)} · UXML spring · ${esc(unresolvedSpring.direction)} direction · ${springK === '' ? 'Stiffness missing' : 'Stiffness entered for this sketch'}</div>`:''}
     <div class="iso-support-pick"><label>Node<select data-iso-sup-node>
-      ${iso.doc.nodes.map(n => `<option value="${esc(n.id)}" ${n.id===node.id?'selected':''}>${esc(n.id)} · ${esc(isoSupportPresentation(n,up).name)}</option>`).join('')}
+      ${iso.doc.nodes.map(n => `<option value="${esc(n.id)}" ${n.id===node.id?'selected':''}>${esc(n.id)} · ${esc(sourceOnly(n)?'CII '+n.meta.ciiStationId+' · source only':isoSupportPresentation(n,up).name)}</option>`).join('')}
     </select></label></div>
     ${proposal ? '' : renderIsoGapControls(iso, node, currentSupport, dis)}
     ${renderIsoSupportPropertyFields(iso,node,currentSupport,proposal,dis)}
