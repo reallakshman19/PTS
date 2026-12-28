@@ -1,3 +1,4 @@
+import {verifyCii14AnchorGroupArchive} from '../../../src/iso3d/cii14/ciiAnchorGroupReview.js';
 import {verifyCii14MicroSpanArchive} from '../../../src/iso3d/cii14/ciiMicroSpanReview.js';
 import {verifyCii14ContactLawArchive} from '../../../src/iso3d/cii14/ciiContactLawReview.js';
 import {verifyCii14ReducerArchive} from '../../../src/iso3d/cii14/ciiReducerReview.js';
@@ -73,12 +74,12 @@ export async function importIsoUxmlFile(file, state, onLoadDoc, rerender) {
     if (!currentImport(state,request)) return;
     if (/\.json$/i.test(file.name)) {
       const project=readIsoProject(JSON.parse(raw)), doc=project.doc;
-      await verifyCii14MaterialArchive(doc,loadVerifiedCiiMaterialPack);await verifyCii14DisplayClosureArchive(doc);await verifyCii14RigidSpanArchive(doc);await verifyCii14ExactBendGroupArchive(doc);verifyCii14MicroSpanArchive(doc);await verifyCii14ReducerArchive(doc);await verifyCii14ContactLawArchive(doc);if(!currentImport(state,request))return;
+      await verifyCii14MaterialArchive(doc,loadVerifiedCiiMaterialPack);await verifyCii14DisplayClosureArchive(doc);await verifyCii14RigidSpanArchive(doc);await verifyCii14ExactBendGroupArchive(doc);verifyCii14MicroSpanArchive(doc);await verifyCii14ReducerArchive(doc);await verifyCii14ContactLawArchive(doc);await verifyCii14AnchorGroupArchive(doc);if(!currentImport(state,request))return;
       onLoadDoc(doc,`Opened ${file.name}`,'Open project',{...project,camera:cameraForDoc(state,doc)});
     } else {
       const doc=fromIsoUxmlXml(raw);
       if(raw.includes(CII_REVIEW_SCHEMA)&&doc.cii14SourceReview){const v=await verifyCii14NativeReview(doc.cii14SourceReview.rawText);if(!currentImport(state,request))return;if(v.status!=='VERIFIED_ORIGINAL_BYTES')throw Error('CII14 reviewed project original source verification failed.');}
-      await verifyCii14MaterialArchive(doc,loadVerifiedCiiMaterialPack);await verifyCii14DisplayClosureArchive(doc);await verifyCii14RigidSpanArchive(doc);await verifyCii14ExactBendGroupArchive(doc);verifyCii14MicroSpanArchive(doc);await verifyCii14ReducerArchive(doc);await verifyCii14ContactLawArchive(doc);if(!currentImport(state,request))return;
+      await verifyCii14MaterialArchive(doc,loadVerifiedCiiMaterialPack);await verifyCii14DisplayClosureArchive(doc);await verifyCii14RigidSpanArchive(doc);await verifyCii14ExactBendGroupArchive(doc);verifyCii14MicroSpanArchive(doc);await verifyCii14ReducerArchive(doc);await verifyCii14ContactLawArchive(doc);await verifyCii14AnchorGroupArchive(doc);if(!currentImport(state,request))return;
       onLoadDoc(doc,`Imported UXML (${doc.nodes.length} nodes, ${doc.segments.length} seg)`,'Open UXML file',
         {camera:cameraForDoc(state,doc),stepperMode:'seg'});
     }
