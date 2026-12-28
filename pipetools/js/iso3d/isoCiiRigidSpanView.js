@@ -1,0 +1,30 @@
+import {previewCii14RigidSpanRepair,applyCii14RigidSpanRepair} from '../../../src/iso3d/cii14/ciiRigidSpanRepair.js';
+import {isoSupportLinkEsc as esc} from './isoSupportFocus.js';
+import {selectIsoCanvasTarget} from './isoCanvasGestureActions.js';
+const current=iso=>iso.ciiRigidSpanPreview?.doc===iso.doc?iso.ciiRigidSpanPreview:{doc:iso.doc,element:'',station:'',tol:'',confirmed:false};
+export function renderCiiRigidSpan(iso){
+ const review=iso.doc.cii14SourceReview;
+ const candidates=review?.displayClosureReview?.discrepancies.filter(x=>x.owner==='RIGID'&&x.magnitudeMm>.02&&!review.rigidSpanReviews?.some(y=>y.element===x.element))??[],saved=review?.rigidSpanReviews??[];
+ if(!candidates.length&&!saved.length)return '';
+ const s=current(iso),r=candidates.find(x=>String(x.element)===s.element),p=s.preview?.receipt;
+ return `<details class="iso-warn-box" data-cii-rigid-span ${s.element||saved.length?'open':''}><summary>Correct native rigid span via an adjacent straight carrier</summary><p>Move only an unrestrained internal station, preserve native rigid length and transfer the remainder to straight pipe. No support or far endpoint moves. Explicit working geometry alternative, not production approval.</p>
+ ${saved.map(x=>`<p data-cii-rigid-span-saved>E${x.element}: ${x.oldRigidLengthMm.toFixed(6)} → ${x.newRigidLengthMm.toFixed(6)} mm; carrier E${x.pipeElement} ${x.oldPipeLengthMm.toFixed(6)} → ${x.newPipeLengthMm.toFixed(6)} mm. Production HOLD.</p>`).join('')}
+ ${candidates.length?`<label>Native rigid <select data-cii-rigid-span-element><option value="">Select discrepancy</option>${candidates.map(x=>`<option value="${x.element}" ${String(x.element)===s.element?'selected':''}>E${x.element} · ${x.from} → ${x.to}</option>`).join('')}</select></label>
+ ${r?`<label>Move endpoint station <select data-cii-rigid-span-station><option value="">Select endpoint</option>${[r.from,r.to].map(x=>`<option value="${x}" ${String(x)===s.station?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
+ <label>Maximum explicit correction (mm) <input type="number" data-cii-rigid-span-tol value="${esc(s.tol)}"></label><label><input type="checkbox" data-cii-rigid-span-confirm ${s.confirmed?'checked':''}> Confirm reviewed working geometry alternative only</label>
+ <button type="button" class="iso-mini-btn" data-cii-rigid-span-preview ${iso.editMode&&s.element&&s.station&&s.tol&&s.confirmed?'':'disabled'}>Preview rigid span correction</button>`:''}
+ ${s.error?`<p role="alert">${esc(s.error)}</p>`:''}
+ ${p?`<section data-cii-rigid-span-result><p>Move station ${p.station}: Δ ${p.correctionMm.map(x=>x.toFixed(6)).join(' / ')} mm; E${p.element} rigid ${p.oldRigidLengthMm.toFixed(6)} → ${p.newRigidLengthMm.toFixed(6)} mm; E${p.pipeElement} straight ${p.oldPipeLengthMm.toFixed(6)} → ${p.newPipeLengthMm.toFixed(6)} mm.</p><button type="button" class="iso-mini-btn" data-cii-rigid-span-focus>Focus affected carrier</button><button type="button" class="iso-apply-btn" data-cii-rigid-span-apply>Apply reviewed rigid span correction</button><button type="button" class="iso-mini-btn" data-cii-rigid-span-cancel>Cancel</button></section>`:''}</details>`;
+}
+export function bindCiiRigidSpan(root,state,commit,rerender){
+ const panel=root.querySelector('[data-cii-rigid-span]');if(!panel)return;const s=current(state.iso3d);state.iso3d.ciiRigidSpanPreview=s;
+ const live=()=>state.iso3d.doc===s.doc&&state.iso3d.ciiRigidSpanPreview===s;
+ const bind=(k,fn)=>{const el=panel.querySelector('[data-cii-rigid-span-'+k+']');if(el)el.onclick=fn;};
+ for(const [k,v] of [['element','element'],['station','station'],['tol','tol'],['confirm','confirmed']]){
+  const el=panel.querySelector('[data-cii-rigid-span-'+k+']');if(el)el.onchange=e=>{s[v]=k==='confirm'?e.target.checked:e.target.value;if(k==='element')s.station='';s.preview=null;s.error=null;rerender();};
+ }
+ bind('preview',async()=>{if(!state.iso3d.editMode)return;const p=await previewCii14RigidSpanRepair(s.doc,Number(s.element),Number(s.station),Number(s.tol),s.confirmed);if(!live())return;s.preview=p.ok?p:null;s.error=p.ok?null:p.reason;rerender();});
+ bind('apply',()=>{if(!live()||!state.iso3d.editMode)return;const d=applyCii14RigidSpanRepair(s.doc,s.preview);if(d)commit(d,'Applied explicit native rigid-span working geometry alternative');});
+ bind('cancel',()=>{s.preview=null;rerender();});
+ bind('focus',()=>{const iso=state.iso3d,seg=iso.doc.segments.find(m=>m.id===s.preview?.receipt.pipeMemberId);if(!seg)return;const next=selectIsoCanvasTarget(iso,{kind:'segment',seg});state.iso3d={...next,ciiRigidSpanPreview:{...s,doc:next.doc,preview:{...s.preview,doc:next.doc}}};rerender();});
+}
