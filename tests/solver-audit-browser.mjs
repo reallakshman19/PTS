@@ -183,12 +183,13 @@ try {
     assert.equal(await page.locator(':focus').getAttribute('id'), 'solver-results');
   }
   await tab('simp');
-  const previousLegCount = await page.locator('[data-simp-seg-id]').count();
+  await attribute('.bundle-shell', 'data-bundle-active', 'simp');
+  await at('[data-simp-seg-id]').waitFor();
   const addLeg=at('#simp_btn_add_seg');await addLeg.scrollIntoViewIfNeeded();
   const witness=await addLeg.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {rect:r.toJSON(),hit:hit?.outerHTML.slice(0,240),receivesPointer:hit===el||el.contains(hit),active:document.querySelector('.bundle-shell')?.dataset.bundleActive,disabled:el.disabled,legs:document.querySelectorAll('[data-simp-seg-id]').length};});
   await page.evaluate(()=>{window.__addLegEvents=[];document.addEventListener('click',e=>{window.__addLegEvents.push({id:e.target.id,target:e.target.outerHTML?.slice(0,240),connected:e.target.isConnected});},true);});
   await addLeg.click();
-  try{await page.waitForFunction(count => document.querySelectorAll('[data-simp-seg-id]').length === count, previousLegCount + 1);}catch(error){console.error('EB20_ADD_LEG_WITNESS '+JSON.stringify({before:witness,after:await page.evaluate(()=>({events:window.__addLegEvents,active:document.querySelector('.bundle-shell')?.dataset.bundleActive,legs:document.querySelectorAll('[data-simp-seg-id]').length,addButton:document.querySelector('#simp_btn_add_seg')?.outerHTML}))}));throw error;}
+  try{await page.waitForFunction(count => document.querySelectorAll('[data-simp-seg-id]').length === count, witness.legs + 1);}catch(error){console.error('EB20_ADD_LEG_WITNESS '+JSON.stringify({before:witness,after:await page.evaluate(()=>({events:window.__addLegEvents,active:document.querySelector('.bundle-shell')?.dataset.bundleActive,legs:document.querySelectorAll('[data-simp-seg-id]').length,addButton:document.querySelector('#simp_btn_add_seg')?.outerHTML}))}));throw error;}
   assert.equal(await page.locator('[data-simp-seg-id]').last().evaluate(editor => editor.open), true);
   await module('Section Designer');
   await page.getByRole('link', { name: 'Preview', exact: true }).click();
