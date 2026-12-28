@@ -49,8 +49,8 @@ export function renderRackEditors(state, solved, units) {
       select('pressureAxialBasis', 'Pressure axial basis', opts(['UNSPECIFIED', 'MEMBRANE_ONLY', 'CLOSED_END_EXTENSION', 'OPEN_END', 'AXIAL_INCLUDED_IN_FRAME'], row.pressureAxialBasis ?? 'UNSPECIFIED', value => value.toLowerCase().replaceAll('_', ' '))),
       `<label>Legacy drawing guide (${esc(length)})<input type="number" readonly data-rack-legacy-g value="${esc(row.guideDist)}"></label>`,
     ];
-    return `<details class="solver-editor" data-rack-row-id="${row.id}" data-n3-section="rack-line-${row.id}" ${index === 0 || index === state.rackRows.length - 1 ? 'open' : ''}>
-      <summary><strong>${line}</strong><span>NPS ${esc(row.nps || '—')} · Sch ${esc(row.sch || '—')}${row.linkedLineId ? ` · Copy of ${esc(row.linkedLineId)}` : ''}</span></summary>
+    return `<details class="solver-editor analysis-rack-line" id="rack-line-${esc(row.id)}" tabindex="-1" data-rack-row-id="${row.id}" data-n3-section="rack-line-${row.id}" ${index === 0 || index === state.rackRows.length - 1 ? 'open' : ''}>
+      <summary><strong>${line}</strong><span>NPS ${esc(row.nps || '—')} · Sch ${esc(row.sch || '—')}${row.linkedLineId ? ` · Copy of ${esc(row.linkedLineId)}` : ''}</span><span class="bundle-status-pill ${out.status==='PASS'?'pass':out.status==='FAIL'?'fail':''}">${esc(out.status??'UNAVAILABLE')}</span></summary>
       ${fieldset('Pipe and contents', pipe.join(''))}
       ${fieldset('Run and support spacing', geometry.join(''))}
       ${out.stationIssue ? `<p class="warn" id="${issueId}">${esc(out.stationIssue)}</p>` : ''}

@@ -18,9 +18,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20.x
-      - run: npm ci
+      - name: Install repository dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - run: npm install --no-save --package-lock=false playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node --test gates/pipetools-analysis-navigation.gate.test.js
-      - run: node tests/analysis-two-tab-browser.mjs
+      - name: Actual Analysis UI, light/dark and responsive evidence
+        env:
+          ANALYSIS_SCREENSHOT_DIR: analysis-screenshots
+        run: |
+          mkdir -p analysis-screenshots
+          node tests/analysis-two-tab-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: analysis-workspace-screenshots
+          path: analysis-screenshots
       - run: node tests/solver-workspace-browser.mjs

@@ -13,17 +13,36 @@ const popup=page.getByRole('dialog',{name:'Batch Rack',exact:true});
 const launch=page.getByRole('button',{name:'Batch Rack',exact:true});
 const close=page.getByRole('button',{name:'Close Batch Rack'});
 const summary=page.locator('.analysis-rack-summary tbody tr');
+const shot=async(name)=>{if(process.env.ANALYSIS_SCREENSHOT_DIR)await page.screenshot({path:process.env.ANALYSIS_SCREENSHOT_DIR+'/'+name+'.png'});};
+const checkModelGrid=async()=>{
+ const inputs=await page.locator('#solver-inputs').boundingBox(),drawing=await page.locator('#solver-drawing').boundingBox(),results=await page.locator('#solver-results').boundingBox();
+ assert.ok(inputs.x<drawing.x&&drawing.x<results.x,'desktop input / drawing / result columns');
+ assert.ok(drawing.width>=300&&drawing.height>=300,'drawing must be a primary workspace panel');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'no document overflow');
+};
 try{
  await page.goto('http://127.0.0.1:'+port+'/pipetools/index.html?fresh=1');
  await selectBrowserModule(page,'2D Bundle Calc');await active('loop');
  assert.deepEqual(await tabs.allTextContents(),['2D','3D']);
  assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
+ await page.locator('#canvas-loop[data-bundle-canvas-ready="true"]').waitFor();
+ await checkModelGrid();await shot('modern-2d-dark');
  await page.getByLabel('2D calculation',{exact:true}).selectOption('screening2d');await active('screening2d');
  await launch.click();await popup.waitFor();
  await page.locator('#canvas-rack-section[data-bundle-canvas-ready="true"]').waitFor();
  await page.locator('#canvas-rack-plan[data-bundle-canvas-ready="true"]').waitFor();
  assert.equal(await page.locator('#rack_out_status').textContent(),'PARTIAL');
  assert.match(await summary.first().innerText(),/30\.9\s+6,644\s+35\.74\s+PARTIAL/);
+ const drawing=await page.locator('#solver-drawing').boundingBox(),result=await page.locator('#solver-results').boundingBox();
+ assert.ok(drawing.y<result.y,'compact graphics precede results');
+ await shot('modern-rack-dark');
+ const editor=page.locator('[data-rack-row-id]').first();
+ await editor.locator(':scope > summary').click();assert.equal(await editor.evaluate(el=>el.open),false);
+ await summary.first().getByRole('link',{name:'L1'}).click();
+ assert.equal(await editor.evaluate(el=>el.open&&document.activeElement===el),true,'result row opens and focuses exact editor');
+ await page.locator('#theme-toggle-btn').click();await page.locator('html[data-theme="light"]').waitFor();
+ assert.equal(await page.locator('#rack_out_status').textContent(),'PARTIAL');await shot('modern-rack-light');
+ await page.locator('#theme-toggle-btn').click();await page.locator('html[data-theme="dark"]').waitFor();
  const reports=page.locator('[data-n3-section="rack-screening-table"]');
  assert.equal(await reports.evaluate(el=>el.open),false);
  await reports.locator('summary').click();assert.equal(await reports.evaluate(el=>el.open),true);
@@ -35,6 +54,9 @@ try{
  await page.locator('[data-bundle-independent]').click();await summary.first().waitFor();
  await close.press('Escape');await active('screening2d');
  await tabs.last().click();await active('simp');assert.equal(await launch.count(),0);
+ await page.locator('#canvas-simp-3d[data-bundle-canvas-ready="true"]').waitFor();await checkModelGrid();await shot('modern-3d-dark');
+ await page.setViewportSize({width:1280,height:800});await checkModelGrid();await shot('modern-3d-1280');
+ await page.setViewportSize({width:1440,height:900});
  await tabs.last().press('ArrowLeft');await active('screening2d');
  assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
  await page.getByLabel('Analysis utilities').selectOption('config');await active('config');
@@ -42,7 +64,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  await launch.click();await popup.waitFor();assert.ok(await close.isVisible());
  assert.ok(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'popup must fit narrow viewport');
- await close.click();await active('screening2d');
+ await shot('modern-rack-narrow');await close.click();await active('screening2d');
  assert.deepEqual(errors,[]);
  console.log('PASS two Analysis tabs, default numerical rack results, both rack modes, edit persistence, disclosures, utility return, keyboard and narrow popup');
 }finally{if(errors.length)console.error(errors);await browser.close();await new Promise(resolve=>server.close(resolve));}
