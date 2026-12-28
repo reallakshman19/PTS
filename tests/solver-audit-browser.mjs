@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { startStaticServer } from './browserHarness.mjs';
+import { startStaticServer,selectAnalysisTool} from './browserHarness.mjs';
 
 let failWorker = true, unblockWorker, workerRequests = 0, workerFailures = 0;
 const workerGate = new Promise(resolve => { unblockWorker = resolve; });
@@ -24,7 +24,7 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const at = (selector) => page.locator(selector).first();
 const module = (name) => at(`[data-module="${name}"]`).click();
-const tab = (name) => at(`[data-bundle-nav="${name}"]`).click();
+const tab = (name) => selectAnalysisTool(page,name);
 const change = async (selector, value) => {
   const control = at(selector);
   const previous = await control.inputValue();

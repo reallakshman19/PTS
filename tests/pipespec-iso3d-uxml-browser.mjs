@@ -141,7 +141,7 @@ try {
   assert.equal(await page.locator('#span-mode-report [data-formula-trace-frame] .formula-trace-watermark').count(), 3);
 
   await page.click('[data-module="2D Bundle Calc"]');
-  await page.click('[data-bundle-nav="screening2d"]');
+  await selectAnalysisTool(page,'screening2d');
   await page.click('[data-n3-section="screening-formula"] summary');
   const scrTrace = await page.evaluate(() => {
     const f = document.querySelector('[data-n3-section="screening-formula"] [data-formula-trace-frame]');

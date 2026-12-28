@@ -13,7 +13,7 @@ export async function runBundleToolbarReview(browser,origin,out){
   let hash=2166136261;for(let i=0;i<data.length;i++)hash=Math.imul(hash^data[i],16777619);
   return {scale:Number(viewScale),font:Number(viewFontScale),x:Number(viewPanX),y:Number(viewPanY),hash:hash>>>0,width:n.width,height:n.height};
  });
- const goto=async tab=>{const nav=page.locator('[data-bundle-nav="'+tab+'"]');if(await nav.getAttribute('aria-current')!=='page')await nav.click();await page.locator('[data-bundle-active="'+tab+'"]').waitFor();};
+ const goto=async tab=>{await selectAnalysisTool(page,tab);};
  const click=async(id,action)=>{
   const wrap=canvas(id).locator('..'),b=action==='reset'?wrap.locator('[data-canvas-reset],[data-rack-zoom="reset"]'):wrap.locator('[data-rack-zoom="'+action+'"]');
   await b.click();

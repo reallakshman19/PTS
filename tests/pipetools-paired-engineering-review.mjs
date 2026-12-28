@@ -97,9 +97,7 @@ async function bundleCases(browser,origin){
   await page.waitForFunction(()=>!document.querySelector('#module-stage')?.textContent.includes('Loading rack catalog'));
   const cases=[];
   for(const tab of ['loop','rack','simp']){
-   const nav=page.locator('[data-bundle-nav="'+tab+'"]');
-   if(await nav.getAttribute('aria-current')!=='page')await nav.click();
-   await page.locator('[data-bundle-active="'+tab+'"]').waitFor();
+   await selectAnalysisTool(page,tab);
    const key=tab==='loop'?'#loop_out_stress_a':tab==='rack'?'[data-n3-section="rack-screening-table"] tbody tr':'#simp_out_max_se';
    await page.locator(key).first().waitFor({state:'attached'});
    const fields=await page.locator('#module-stage [data-'+tab+'-field],#module-stage [data-bundle-global]').evaluateAll((ns,tab)=>ns.map(n=>({field:n.getAttribute('data-'+(n.hasAttribute('data-bundle-global')?'bundle-global':tab+'-field')),value:n.type==='checkbox'?n.checked:n.value})),tab);

@@ -95,7 +95,7 @@ export function renderRackSubView(state, solved) {
     <td>${intFmt(out.hydroBent)}</td><td>${intFmt(out.fricBent)}</td><td>${intFmt(out.fricAnch)}</td>
     <td>${intFmt(out.windBent)}</td><td>${num(out.thermalDisp, 2)}</td><td>${intFmt(out.force)}</td>
     <td>${num(out.stress, 1)}</td><td>${num(out.freq, 2)}</td>
-    <td><span class="bundle-status-pill ${out.status === 'PASS' ? 'pass' : 'fail'}">${esc(out.status)}</span></td>
+    <td><span class="bundle-status-pill ${out.status === 'PASS' ? 'pass' : out.status === 'FAIL' ? 'fail' : ''}">${esc(out.status)}</span></td>
   </tr>`).join('');
 
   return `<div class="solver-split">
@@ -109,7 +109,8 @@ export function renderRackSubView(state, solved) {
     <div class="solver-stack">
       <section class="bundle-card solver-result" id="solver-results" tabindex="-1">
         <div class="bundle-card-head"><h3>Rack screening results</h3><span class="bundle-status-pill ${solved.globalStatus === 'PASS' ? 'pass' : solved.globalStatus === 'FAIL' ? 'fail' : ''}" id="rack_out_status" role="status">${esc(solved.globalStatus)}</span></div>
-        ${solved.rows.map((result, index) => `<article class="solver-result-line"><div><strong>Line ${index + 1}</strong><span>${esc(result.status)}</span></div>${metrics([['Thermal stress', `${num(result.stress, 1)} ${u.stress}`], ['Operating load / bent', `${intFmt(result.opBent)} ${u.force}`], ['Frequency estimate', `${num(result.freq)} Hz`]])}</article>`).join('')}
+        <div class="bundle-table-scroll" tabindex="0" aria-label="Batch rack line summary"><table class="bundle-table analysis-rack-summary"><thead><tr><th>Line</th><th>Stress (${esc(u.stress)})</th><th>Op / bent (${esc(u.force)})</th><th>Freq (Hz)</th><th>Status</th></tr></thead><tbody>${solved.rows.map((result,index)=>`<tr><th scope="row">${index+1}</th><td>${num(result.stress,1)}</td><td>${intFmt(result.opBent)}</td><td>${num(result.freq)}</td><td><span class="bundle-status-pill ${result.status==='PASS'?'pass':result.status==='FAIL'?'fail':''}">${esc(result.status)}</span></td></tr>`).join('')}</tbody></table></div>
+        ${solved.rows.filter(row=>row.errors?.length||row.warnings?.length).length?`<p class="solver-notice" role="status">${solved.rows.filter(row=>row.errors?.length||row.warnings?.length).length} line(s) require review. See support schedules and load cases below.</p>`:''}
         <details class="solver-disclosure" data-n3-section="rack-screening-table"><summary>All estimated loads and stresses</summary>
           <p class="muted">Bent loads use straight spans. Friction, wind and frequency are screening estimates.</p>
           <div class="bundle-table-scroll" tabindex="0" aria-label="Estimated loads by line"><table class="bundle-table"><thead><tr><th class="sticky-col">Line</th><th>Dead (${esc(u.force)})</th><th>Op (${esc(u.force)})</th><th>Hydro (${esc(u.force)})</th><th>Fric/Bent (${esc(u.force)})</th><th>Fric/Anch (${esc(u.force)})</th><th>Wind (${esc(u.force)})</th><th>Δs (${esc(u.lenSm)})</th><th>Force (${esc(u.force)})</th><th>Stress (${esc(u.stress)})</th><th>Freq (Hz)</th><th>Status</th></tr></thead><tbody>${outRows}</tbody></table></div>

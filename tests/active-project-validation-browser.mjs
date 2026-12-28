@@ -1,5 +1,5 @@
 import {chromium} from 'playwright';
-import {startStaticServer,enableAdvancedWorkspace,openBenchmarkReports,selectBrowserModule} from './browserHarness.mjs';
+import {startStaticServer,enableAdvancedWorkspace,openBenchmarkReports,selectBrowserModule,selectAnalysisTool} from './browserHarness.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -59,7 +59,7 @@ async function exercise(page,width){
  compare('edit signed force to zero',await validation('zero-force'),source.rate,0);
  await nav('Section Designer');await page.locator('[data-sd-center-tab="structural3d"]').click();await page.locator('[data-rack-case-add]').waitFor({state:'attached'});await click('[data-rack-case-add]');
  await page.waitForFunction(()=>[...document.querySelectorAll('[data-rack-case-row]')].some(r=>r.textContent.includes('CASE1')));
- await nav('3D Stress & Network');await change('#n3d-rack-case','CASE1');await nav('2D Bundle Calc');await click('[data-bundle-nav="screening2d"]');await change('[data-scr-field="mode"]','RACK_LINKED_STATIC');await change('[data-scr-field="rackCaseId"]','CASE1');
+ await nav('3D Stress & Network');await change('#n3d-rack-case','CASE1');await nav('2D Bundle Calc');await selectAnalysisTool(page,'screening2d');await change('[data-scr-field="mode"]','RACK_LINKED_STATIC');await change('[data-scr-field="rackCaseId"]','CASE1');
  compare('named rack case across workspaces',await validation('named'),source.rate,0,'CASE1');
  // fresh=1 deliberately suppresses restoration. Reopen the normal production URL.
  const reopen=new URL(page.url());reopen.searchParams.delete('fresh');await page.goto(reopen.href);await openBenchmarkReports(page);

@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {startStaticServer,selectBrowserModule} from './browserHarness.mjs';
+
+const {server,port}=await startStaticServer();
+const browser=await chromium.launch({headless:true,...(process.env.ANALYSIS_CHROMIUM_PATH?{executablePath:process.env.ANALYSIS_CHROMIUM_PATH,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]}:{})});
+const page=await browser.newPage({viewport:{width:1440,height:900}});
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+page.setDefaultTimeout(15000);
+const tabs=page.getByRole('tablist',{name:'Analysis dimension'}).getByRole('tab');
+const active=id=>page.locator('[data-bundle-active="'+id+'"]').waitFor();
+const popup=page.getByRole('dialog',{name:'Batch Rack',exact:true});
+const launch=page.getByRole('button',{name:'Batch Rack',exact:true});
+const close=page.getByRole('button',{name:'Close Batch Rack'});
+const summary=page.locator('.analysis-rack-summary tbody tr');
+try{
+ await page.goto('http://127.0.0.1:'+port+'/pipetools/index.html?fresh=1');
+ await selectBrowserModule(page,'2D Bundle Calc');await active('loop');
+ assert.deepEqual(await tabs.allTextContents(),['2D','3D']);
+ assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
+ await page.getByLabel('2D calculation',{exact:true}).selectOption('screening2d');await active('screening2d');
+ await launch.click();await popup.waitFor();
+ await page.locator('#canvas-rack-section[data-bundle-canvas-ready="true"]').waitFor();
+ await page.locator('#canvas-rack-plan[data-bundle-canvas-ready="true"]').waitFor();
+ assert.equal(await page.locator('#rack_out_status').textContent(),'PARTIAL');
+ assert.match(await summary.first().innerText(),/30\.9\s+6,644\s+35\.74\s+PARTIAL/);
+ const reports=page.locator('[data-n3-section="rack-screening-table"]');
+ assert.equal(await reports.evaluate(el=>el.open),false);
+ await reports.locator('summary').click();assert.equal(await reports.evaluate(el=>el.open),true);
+ await reports.locator('summary').click();
+ await page.locator('#rack_btn_add_row').click();await page.waitForFunction(()=>document.querySelectorAll('.analysis-rack-summary tbody tr').length===2);
+ await close.click();await active('screening2d');assert.equal(await popup.count(),0);
+ await launch.click();await popup.waitFor();assert.equal(await summary.count(),2);
+ await page.locator('[data-bundle-whole-rack]').click();await page.locator('[data-bundle-whole-rack-panel]').waitFor();
+ await page.locator('[data-bundle-independent]').click();await summary.first().waitFor();
+ await close.press('Escape');await active('screening2d');
+ await tabs.last().click();await active('simp');assert.equal(await launch.count(),0);
+ await tabs.last().press('ArrowLeft');await active('screening2d');
+ assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
+ await page.getByLabel('Analysis utilities').selectOption('config');await active('config');
+ await page.getByRole('button',{name:'Back to calculation'}).click();await active('screening2d');
+ await page.setViewportSize({width:390,height:844});
+ await launch.click();await popup.waitFor();assert.ok(await close.isVisible());
+ assert.ok(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'popup must fit narrow viewport');
+ await close.click();await active('screening2d');
+ assert.deepEqual(errors,[]);
+ console.log('PASS two Analysis tabs, default numerical rack results, both rack modes, edit persistence, disclosures, utility return, keyboard and narrow popup');
+}finally{if(errors.length)console.error(errors);await browser.close();await new Promise(resolve=>server.close(resolve));}
