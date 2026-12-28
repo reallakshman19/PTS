@@ -1,3 +1,4 @@
+import {renderCiiConsumedCarrier,bindCiiConsumedCarrier} from './isoCiiConsumedCarrierView.js';
 import {renderCiiAnchorGroup,bindCiiAnchorGroup} from './isoCiiAnchorGroupView.js';
 import {renderCiiMicroSpan,bindCiiMicroSpan} from './isoCiiMicroSpanView.js';
 import {renderCiiContactLaw,bindCiiContactLaw} from './isoCiiContactLawView.js';
@@ -47,6 +48,7 @@ export function renderIsoTopologyAudit(iso,topo) {
     ${renderCiiReducerReview(iso)}
     ${renderCiiContactLaw(iso)}
     ${renderCiiAnchorGroup(iso)}
+    ${renderCiiConsumedCarrier(iso)}
     ${preview ? `<div data-iso-topology-plan>
       ${preview.result.error?`<small role="alert">${esc(preview.result.error)}</small>`:''}
       ${(preview.result.results ?? []).map(r=>`<label>${r.error?'':`<input type="checkbox" checked data-iso-topology-elbow="${esc(r.id)}"> `}
@@ -70,6 +72,7 @@ export function bindIsoTopologyAudit(root,state,commit,rerender) {
   bindCiiReducerReview(audit,state,commit,rerender);
   bindCiiContactLaw(audit,state,commit,rerender);
   bindCiiAnchorGroup(audit,state,commit,rerender);
+  bindCiiConsumedCarrier(audit,state,commit,rerender);
   const inputs=[...audit.querySelectorAll('[data-iso-topology-tolerance]')];
   const values=()=>Object.fromEntries(inputs.map(el=>[el.dataset.isoTopologyTolerance,el.value]));
   for (const input of inputs) input.oninput=()=>{
