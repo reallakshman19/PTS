@@ -1,3 +1,4 @@
+import {renderCiiMaterialReview,bindCiiMaterialReview} from './isoCiiMaterialReviewView.js';
 import { autoConnectIsoNodes } from '../../../src/iso3d/isoTopology.js';
 import { ISO_REVIEW_TOLERANCE_MM,planIsoSourceElbowRepairs } from '../../../src/iso3d/isoSourceElbowRepair.js';
 import { verifyCii14NativeReview } from '../../../src/iso3d/cii14/cii14NativeReview.js';
@@ -31,6 +32,7 @@ export function renderIsoTopologyAudit(iso,topo) {
       <button type="button" class="iso-mini-btn" data-iso-topology-preview="exact-elbows" ${editMode?'':'disabled'}>Preview exact source elbow ports</button>
       <small>${doc.cii14SourceReview.farTangentReviews.length} reviewed far-tangent placements · ${doc.cii14SourceReview.rigidReviews.length} reviewed dry rigid weights · ${doc.cii14SourceReview.exactElbowReviews?.length??0} exact elbow port reviews. No automatic support, fluid or stiffness assignment.</small>
       </div>`:''}
+    ${renderCiiMaterialReview(iso)}
     ${preview ? `<div data-iso-topology-plan>
       ${preview.result.error?`<small role="alert">${esc(preview.result.error)}</small>`:''}
       ${(preview.result.results ?? []).map(r=>`<label>${r.error?'':`<input type="checkbox" checked data-iso-topology-elbow="${esc(r.id)}"> `}
@@ -46,6 +48,7 @@ export function renderIsoTopologyAudit(iso,topo) {
 export function bindIsoTopologyAudit(root,state,commit,rerender) {
   const audit=root.querySelector('[data-iso-topology-audit]');
   if (!audit) return;
+  bindCiiMaterialReview(audit,state,commit,rerender);
   const inputs=[...audit.querySelectorAll('[data-iso-topology-tolerance]')];
   const values=()=>Object.fromEntries(inputs.map(el=>[el.dataset.isoTopologyTolerance,el.value]));
   for (const input of inputs) input.oninput=()=>{
