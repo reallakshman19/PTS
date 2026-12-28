@@ -40,7 +40,7 @@ export async function runIsoImportRepairBrowser(browser,origin,out) {
       assert.equal(await form.locator('[name="friction"]').inputValue(),'0.3');
       await form.locator('[name="mode"]').selectOption('ideal');
       await press('[data-iso-source-rest-form] button[type="submit"]');
-      assert.match(await form.locator('output').textContent(),/Confirm a nonnegative clearance/);
+      await form.locator("output").filter({hasText:"Confirm a nonnegative clearance"}).waitFor();
       await form.locator('[name="guideNeg"]').fill('3');
       await form.locator('[name="guidePos"]').fill('1');
       await press('[data-iso-source-rest-form] button[type="submit"]');

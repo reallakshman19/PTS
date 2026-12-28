@@ -28,7 +28,7 @@ export async function runIso3dBrowserReview(browser, origin, out) {
   const errors = [];
   const receipts = [];
 
-  for (const [width, height, theme] of [[390, 844, 'dark'], [320, 844, 'light'], [1440, 900, 'dark']]) {
+  for (const [width, height, theme] of [[320, 844, 'light'], [390, 844, 'dark'], [1440, 900, 'dark']]) {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 768 });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`${width}/${theme}: ${e.stack ?? e.message}`));
@@ -58,15 +58,16 @@ export async function runIso3dBrowserReview(browser, origin, out) {
 
       const pipeBodyPoint = async id => {
         await page.locator('#iso3d-canvas-host').scrollIntoViewIfNeeded();
-        const line = page.locator(`#iso3d-svg [data-seg-id="${id}"] line`).first();
-        const point = await line.evaluate((el,segmentId)=>{
+        const point = await page.waitForFunction(segmentId=>{
+          const el=document.querySelector('#iso3d-svg [data-seg-id="'+segmentId+'"] line');
+          if(!el?.getClientRects().length)return null;
           for (const fraction of [.5,.45,.55,.4,.6,.35,.65,.25,.75]) {
             const {x,y} = el.getPointAtLength(el.getTotalLength()*fraction).matrixTransform(el.getScreenCTM());
             const hit = document.elementFromPoint(x,y)?.closest('[data-iso-hit]');
             if (hit?.dataset.isoHit==='segment' && hit.dataset.isoHitId===segmentId) return {x,y};
           }
           return null;
-        },id);
+        },id,{timeout:5500}).then(handle=>handle.jsonValue());
         assert.ok(point,`${id} has a visible pipe-body hit target at ${width}px`);
         return point;
       };
@@ -144,8 +145,12 @@ export async function runIso3dBrowserReview(browser, origin, out) {
         await more();
         const handleToggle=page.locator('[data-iso-toggle-tool]');
         if (await handleToggle.getAttribute('aria-pressed')!=='true') await handleToggle.click();
+        const expanded=page.locator('[aria-controls="iso-hud-more-panel"][aria-expanded="true"]');
+        if(await expanded.isVisible())await expanded.click();
         await page.locator('#iso3d-canvas-host').scrollIntoViewIfNeeded();
         const active = page.locator('[data-iso-bubble="pipe"]');
+        await active.scrollIntoViewIfNeeded();
+        await active.click({trial:true,timeout:4500});
         const nodeBox = await bbox(active);
         assert.ok(nodeBox, 'Active node visible on canvas');
         const x = nodeBox.x + nodeBox.width / 2, y = nodeBox.y + nodeBox.height / 2;
@@ -244,17 +249,38 @@ export async function runIso3dBrowserReview(browser, origin, out) {
       assert.equal(await page.locator('#iso3d-svg [data-node-support="N1"]').count(), 1);
 
       await page.locator('#iso3d-canvas-host').scrollIntoViewIfNeeded();
-      const s4Loc = page.locator('#iso3d-svg [data-seg-id="S4"] line').first();
-      const s4Box = await bbox(s4Loc);
-      await page.mouse.dblclick(s4Box.x + s4Box.width / 2, s4Box.y + s4Box.height / 2);
-      await page.locator('[data-iso-gesture-editor="split"] [data-iso-gesture-apply]').click();
-      await page.locator('[data-iso-open="support"]').click();
+      if(width===320){
+        await press('[data-iso-open="support"]');
+        const field=page.locator('[data-iso-split-seg]');
+        const collapsed=field.locator('xpath=ancestor::details[not(@open)]/summary');
+        const apply=page.locator('[data-iso-apply-split]');
+        for(let attempt=0;attempt<4;attempt++){
+          if(await collapsed.count())await collapsed.first().click();
+          try{
+            if(await field.inputValue()!=='S4')await field.selectOption('S4',{timeout:1500});
+            if(await collapsed.count())continue;
+            assert.equal(await field.inputValue(),'S4');
+            await apply.press('Enter',{timeout:1500});
+          }catch(e){if(attempt===3||e.name!=='TimeoutError')throw e}
+          if(await page.locator('#iso3d-svg [data-seg-id]').count()===6)break;
+        }
+      }else{
+        const s4Point=await pipeBodyPoint('S4');
+        await page.mouse.dblclick(s4Point.x,s4Point.y);
+        await page.locator('[data-iso-gesture-editor="split"] [data-iso-gesture-apply]').click();
+        await page.locator('[data-iso-open="support"]').click();
+      }
+      assert.equal(await page.locator('#iso3d-svg [data-seg-id]').count(),6);
       const restPreset = page.getByRole('button', { name: 'Rest', exact: true });
       assert.equal(await restPreset.locator('svg').count(), 1);
       await page.locator('[data-iso-support-preset="GUIDE"]').click();
       assert.equal(await page.locator('#iso3d-svg .iso-support-glyph').count(), 2);
 
       // 5b. Preserve active right tab (Supports) when clicking geometry S1 on canvas
+      if(width===320){
+        await page.locator('.iso-view-controls [data-iso-action="fit"]').click();
+        await page.locator('#iso3d-canvas-host').evaluate(el=>el.scrollIntoView({block:"center"}));
+      }
       await clickPipeBody('S1');
       await page.locator('[data-iso-bubble="length"]').or(page.locator('[data-iso-gesture-editor="length"]')).first().waitFor();
       assert.equal(await page.locator('#iso-inspector-panel [data-iso-support-sheet]').isVisible(), true, 'Clicking canvas geometry must keep active Supports tab open');
@@ -370,10 +396,12 @@ export async function runIso3dBrowserReview(browser, origin, out) {
         await page.getByRole('button', { name: 'Show right panel' }).click();
         assert.equal(await page.locator('[data-iso-solver-panel]').isVisible(), true);
       }
+      if(!await page.locator('[data-iso-solver-select]').isVisible())await page.getByText('All methods and screening',{exact:true}).click();
       await page.locator('[data-iso-solver-select]').selectOption('spatial-frame-3d');
       await page.locator('[data-iso-run-solve]').click();
       await page.waitForFunction(() => !document.querySelector('[data-iso-cancel-solve]'));
       assert.doesNotMatch(await page.locator('.iso-kpi-row').textContent(), /Ratio\s*—/);
+      if(!await page.locator('[data-iso-solver-select]').isVisible())await page.getByText('All methods and screening',{exact:true}).click();
       await page.locator('[data-iso-solver-select]').selectOption('ISO_CASES');
       await page.locator('[data-iso-run-solve]').click();
       await page.waitForFunction(() => !document.querySelector('[data-iso-cancel-solve]'));
