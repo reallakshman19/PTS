@@ -16,7 +16,7 @@ import {
 } from './isoUxmlAttrHelper.js';
 const dist3 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 const ptKey = (pt) => pt.map((c) => Math.round(c * 2) / 2).join(',');
-export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaName, axesStated, sourceNodeIds, explicitAnchors=new Map() }) {
+export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaName, axesStated, sourceNodeIds, explicitAnchors=new Map(), skipPointElbows=false }) {
   const compById = new Map((g.components ?? []).map((c) => [c.id, c]));
   const anchorById = new Map((g.anchors ?? []).map((a) => [a.id, a]));
   const units = g.units ?? {};
@@ -140,7 +140,7 @@ export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaN
 
   if(sourceNodeIds){const bySource=new Map(nodes.map(n=>[n.meta.sourceNodeId,n.id]));for(const [aid,id] of sourceNodeIds)explicitAnchors.set(aid,bySource.get(id));}
   doc = importIsoSourceSupports(doc, g, { anchorById, compById, explicitAnchors, readPt, scale, axesStated });
-  for (const elb of sourceNodeIds?[]:g.components ?? []) {
+  for (const elb of sourceNodeIds||skipPointElbows?[]:g.components ?? []) {
     if (String(elb.type ?? '').toUpperCase() !== 'ELBOW' || elb.segmentIds?.length) continue;
     if (Object.hasOwn(elb.rawAttributes ?? {},ISO_ELBOW_REPAIR_ATTRIBUTE)) {
       const repair=fitImportedIsoElbow(doc,g,elb,scale,elb.rawAttributes[ISO_ELBOW_REPAIR_ATTRIBUTE]);
