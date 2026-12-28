@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {startStaticServer,selectBrowserModule} from './browserHarness.mjs';
+import {startStaticServer,selectBrowserModule,selectAnalysisTool} from './browserHarness.mjs';
 
 const {server,port}=await startStaticServer();
 const browser=await chromium.launch({headless:true,...(process.env.ANALYSIS_CHROMIUM_PATH?{executablePath:process.env.ANALYSIS_CHROMIUM_PATH,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]}:{})});
@@ -61,6 +61,12 @@ try{
  assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
  await page.getByLabel('Analysis utilities').selectOption('config');await active('config');
  await page.getByRole('button',{name:'Back to calculation'}).click();await active('screening2d');
+ // Repeat the hosted legacy module-transition case without a manual readiness sleep.
+ await selectBrowserModule(page,'Settings');
+ await page.locator('[data-setting-field="showAdvanced3d"]').waitFor();
+ await selectBrowserModule(page,'2D Bundle Calc');
+ await selectAnalysisTool(page,'simp');await active('simp');
+ await selectAnalysisTool(page,'screening2d');await active('screening2d');
  await page.setViewportSize({width:390,height:844});
  await launch.click();await popup.waitFor();assert.ok(await close.isVisible());
  assert.ok(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'popup must fit narrow viewport');

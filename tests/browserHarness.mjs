@@ -199,6 +199,9 @@ export async function selectAnalysisToolInDocument(tool){
  const wait=async(fn,label)=>{for(let i=0;i<160;i++){if(fn())return;await new Promise(r=>setTimeout(r,25));}throw Error('Analysis navigation: '+label);};
  const click=selector=>{const el=document.querySelector(selector);if(!el)throw Error(selector+' missing');el.click();};
  const select=(selector,value)=>{const el=document.querySelector(selector);if(!el||!Array.from(el.options).some(o=>o.value===value))throw Error(selector+' option '+value+' missing');el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));};
+ // Module changes render asynchronously; await the real Analysis controls and panel
+ // before issuing the first click (fast hosted Chromium can reach this first).
+ await wait(()=>document.querySelector('[data-analysis-tab="2d"]')&&document.querySelector('[data-analysis-tab="3d"]')&&active(),'workspace readiness');
  if(active()===tool)return true;
  const twoD=['loop','screening2d','rack'].includes(tool),threeD=['simp','project'].includes(tool);
  if(twoD||threeD){

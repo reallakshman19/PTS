@@ -63,3 +63,13 @@ Hosted setup correction: the next run passed dependency installation, but
 `ubuntu-latest` resolved to Ubuntu 26.04, unsupported by the repository's
 Playwright 1.51.1. Pin the dedicated workflow to Ubuntu 24.04 (supported
 by that Playwright version). This is a runner correction, not a test bypass.
+
+The hosted Ubuntu 24.04 run of `8a2b1f0` passed all five navigation
+gates and the actual Analysis UI journey, uploading six screenshots
+([evidence](https://github.com/reallakshman19/PipingTools_Analysis/actions/runs/52359637366/artifacts/18076773026)).
+The extended legacy browser journey then failed when the test helper queried
+the 3D tab immediately after returning from Settings, before the asynchronous
+module render had inserted the Analysis controls. The helper now waits for
+both real dimension controls and the active Analysis panel before operating
+them. The dedicated actual browser test repeats this Settings-to-Analysis
+transition without a manual sleep. No application or numerical change.
