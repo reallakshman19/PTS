@@ -32,6 +32,7 @@ export async function previewCiiWContactPeerReference(doc,ref,confirmed,loadMate
    members.push({id:l.id,startNodeId:l.startNodeId,endNodeId:l.endNodeId,type:s.type,element:l.element,sourceRecordId:l.sourceRecordId,arc});
   }
   const expected=buildCii14WContactInput({nodes,members,native:raw,materialReview:review.materialReview,contactReview:review.contactLawReview,rigidReview:review.rigidReviews?{rows:review.rigidReviews}:null,reducerReview:review.reducerReview,options:ref.options,origin});
+  if(ref.solverVariant){need(ref.solverVariant==='precision-cold-reference-v2'&&ref.precisionManifestSha256==='4412269e10726ec55df94f0494ea290953073ba273f09cb8c5628841411144f1','Unknown optional reference solver or precision manifest.');Object.assign(expected.input.baseSettings,{contactRecovery:true,contactMaxIterations:320});}
   const sha=await ciiPeerInputSha(ref.input);need(sha===ref.inputSha256,'Peer canonical input digest differs.');
   // Reference coordinates are preserved after source physical match; any remaining
   // computation differences must be floating-point geometry only, never settings.
