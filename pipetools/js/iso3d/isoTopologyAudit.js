@@ -1,3 +1,4 @@
+import {renderCiiMicroSpan,bindCiiMicroSpan} from './isoCiiMicroSpanView.js';
 import {renderCiiContactLaw,bindCiiContactLaw} from './isoCiiContactLawView.js';
 import {renderCiiReducerReview,bindCiiReducerReview} from './isoCiiReducerReviewView.js';
 import {renderCiiExactBendGroup,bindCiiExactBendGroup} from './isoCiiExactBendGroupView.js';
@@ -41,6 +42,7 @@ export function renderIsoTopologyAudit(iso,topo) {
     ${renderCiiDisplayClosure(iso)}
     ${renderCiiRigidSpan(iso)}
     ${renderCiiExactBendGroup(iso)}
+    ${renderCiiMicroSpan(iso)}
     ${renderCiiReducerReview(iso)}
     ${renderCiiContactLaw(iso)}
     ${preview ? `<div data-iso-topology-plan>
@@ -62,6 +64,7 @@ export function bindIsoTopologyAudit(root,state,commit,rerender) {
   bindCiiDisplayClosure(audit,state,commit,rerender);
   bindCiiRigidSpan(audit,state,commit,rerender);
   bindCiiExactBendGroup(audit,state,commit,rerender);
+  bindCiiMicroSpan(audit,state,commit,rerender);
   bindCiiReducerReview(audit,state,commit,rerender);
   bindCiiContactLaw(audit,state,commit,rerender);
   const inputs=[...audit.querySelectorAll('[data-iso-topology-tolerance]')];
