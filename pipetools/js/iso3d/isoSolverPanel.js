@@ -1,3 +1,4 @@
+import {renderCiiOperatingVector,bindCiiOperatingVector} from './isoCiiOperatingVectorView.js';
 import {renderCiiBilinearW,bindCiiBilinearW} from './isoCiiBilinearWReferenceView.js';
 import {renderCiiWContactPeer,bindCiiWContactPeer} from './isoCiiWContactReferenceView.js';
 import {renderCiiWhReference,bindCiiWhReference} from './isoCiiWhReferenceView.js';
@@ -58,6 +59,7 @@ export function renderIsoSolverPanelHtml(iso) {
     ${renderCiiWhReference(iso)}
     ${renderCiiWContactPeer(iso)}
     ${renderCiiBilinearW(iso)}
+    ${renderCiiOperatingVector(iso)}
 
     <div class="iso-solver-controls" role="group" aria-label="Analysis mode">
       ${['AUTO','spatial-frame-3d'].map(id=>`<button type="button" data-analysis-mode="${id}" aria-pressed="${iso.solverMode===id}" class="${iso.solverMode===id?'iso-apply-btn':'iso-mini-btn'}">${ISO3D_UI_SOLVER_MODES.find(m=>m.id===id).label}</button>`).join('')}
@@ -140,6 +142,7 @@ export function bindIsoSolverPanel(host, state, rerender, onMutate) {
   bindCiiWhReference(host,state,rerender,downloadText);
   bindCiiWContactPeer(host,state,rerender,downloadText);
   bindCiiBilinearW(host,state,rerender,downloadText);
+  bindCiiOperatingVector(host,state,rerender,downloadText);
   for(const button of host.querySelectorAll('[data-analysis-mode]'))button.onclick=()=>{
     if(state.iso3d.solverMode===button.dataset.analysisMode)return;
     invalidateIsoResults(state);
