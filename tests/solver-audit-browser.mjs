@@ -174,7 +174,9 @@ try {
   for (const [tool, field] of [['loop', 'data-loop-field'], ['rack', 'data-rack-field'], ['simp', 'data-simp-seg-field'], ['screening2d', 'data-scr-field']]) {
     await tab(tool);
     await attribute('.bundle-shell', 'data-bundle-active', tool);
-    assert.equal(await page.getByRole('navigation', { name: 'Analysis tools' }).count(), 1);
+    const nav=page.getByRole('navigation', { name: 'Analysis workspace' });
+    assert.equal(await nav.count(), 1);
+    assert.deepEqual(await nav.getByRole('tablist', {name:'Analysis dimension'}).getByRole('tab').allTextContents(), ['2D','3D']);
     assert.equal(await page.locator(`table [${field}]`).count(), 0, `${tool} inputs do not require a scrolling grid`);
     await page.getByRole('link', { name: 'Inputs', exact: true }).click();
     assert.equal(await page.locator(':focus').getAttribute('id'), 'solver-inputs');

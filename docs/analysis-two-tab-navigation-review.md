@@ -90,3 +90,21 @@ errors). The hosted 3D Iso Draw slider/overlay advisory reported clipped
 mobile overlay controls; this is separately recorded, not hidden or
 treated as Analysis qualification. The 3D Iso Draw module is outside
 the two-tab UI scope; no changes to its implementation are included.
+
+Hosted `a319a56`: the dedicated Analysis, general CI, Source Expansion
+and packaged PipeSpec workspace workflows passed. The packaged workflow
+replayed all 20 canvas toolbar actions and three lifecycle checks with
+zero errors; its paired advisory also matched all 2,742 Analysis
+numerical leaves and all three Pipe Span cases. The three Section
+Designer records still reported six catalog-revision identity differences
+against the historical baseline; no comparison was relaxed.
+
+The extended Pipe Span Chromium suite then exposed a legacy test locator
+for the old accessible navigation name `Analysis tools`. The product
+now exposes the intended `Analysis workspace` nav with precisely two
+dimension tabs. The audit asserts the new accessible name and exact
+`2D` / `3D` tab labels on every route at its 538px viewport. The
+complete local solver audit subsequently passed, including genuine catalog
+outage and worker HTTP failure/retry, all four calculation routes, focus,
+narrow layout, and Section Designer round-trip. This correction is
+test-only; no application or numerical code changed.
