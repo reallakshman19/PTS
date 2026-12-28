@@ -181,7 +181,13 @@ export async function exerciseIsoLandscape(page,url,out) {
   const panel = await page.locator('.iso-side-col').boundingBox();
   assert.ok(panel.x>=canvas.x+canvas.width-1);
   assert.ok(canvas.width>panel.width);
-  await assertDocked(page,'.iso-tool-group :is(button,select), [data-iso-hud-slot] :is(button,select,input)');
+  // Check the docked controls with its optional label menu closed. A
+  // closed disclosure's input boxes can retain layout in Chromium but
+  // are intentionally not hit-testable. The label menu is exercised separately.
+  const labels=page.locator('[data-iso-label-menu]');
+  if(await labels.evaluate(el=>el.open))await labels.locator('summary').click();
+  assert.equal(await labels.evaluate(el=>el.open),false);
+  await assertDocked(page,'.iso-tool-group :is(button,select), [data-iso-hud-slot] :is(button,select,input):not([data-iso-label-field])');
   await page.screenshot({path:path.join(out,'iso-hud-landscape-844.png')});
   await exerciseSplitHud(page,out,844,true);
 }
