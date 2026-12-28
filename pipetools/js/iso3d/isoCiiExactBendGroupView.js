@@ -24,7 +24,7 @@ export function renderCiiExactBendGroup(iso){
  ${p.chainPlans?.map(x=>`<p>Native bend E${x.element} exact R ${x.radiusMm} mm; ${x.rigids.length} rigid members translated unchanged; carrier E${x.tail.element} ${x.tail.oldLengthMm.toFixed(6)} → ${x.tail.newLengthMm.toFixed(6)} mm.</p>`).join('')??''}
  ${p.nativeStations?.map(x=>`<p>Original native station ${x.station}: ${x.records.length} force/restraint records · ${x.aliasOnly?'coincident station alias only':'station identity retained'} · mechanics HOLD.</p>`).join('')??''}
  ${p.roundingMoves.map(x=>`<p>Station ${esc(x.station)} · correction ${x.correctionMm.toFixed(6)} mm.</p>`).join('')}
- ${p.shortSpans.map(x=>`<p>HOLD · ${esc(x.sourceComponentId)} · retained ${x.lengthMm.toFixed(9)} mm micro-span; not deleted or merged.</p>`).join('')}
+ ${p.shortSpans.map(x=>`<p>HOLD · ${esc(x.sourceComponentId)} · original ${x.lengthMm.toFixed(9)} mm micro-span; ${review.microSpanReviews?.some(r=>r.pipeId===x.memberId)?'explicit shared tangent repair saved':'retained pending review'}.</p>`).join('')}
  ${saved?'<p>Saved exact-radius group. Production remains HOLD.</p>':'<button type="button" class="iso-apply-btn" data-cii-exact-group-apply>Apply reviewed exact bend group</button><button type="button" class="iso-mini-btn" data-cii-exact-group-cancel>Cancel</button>'}</section>`:''}</details>`;
 }
 export function bindCiiExactBendGroup(root,state,commit,rerender){

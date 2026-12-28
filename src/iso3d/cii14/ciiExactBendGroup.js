@@ -74,9 +74,19 @@ export function applyCii14ExactBendGroup(doc,p){
 export async function verifyCii14ExactBendGroupArchive(doc){
  const saved=doc.cii14SourceReview?.exactBendGroup;if(!saved)return true;
  const {fromIsoUxmlXml}=await import('../isoUxmlCodec.js');const original=fromIsoUxmlXml(doc.cii14SourceReview.rawText),p=await previewCii14ExactBendGroup(original,saved.selected,{rounding:saved.rounding,retainNativeStations:saved.retainNativeStations,chainRequests:saved.chainRequests??[]});
- if(!p.ok||stableJson(p.review)!==stableJson(saved))throw Error('CII14 exact bend group archive differs from original native radius reconstruction.');
+ const sweepEqual=p.ok&&p.review.receipts.length===saved.receipts.length&&p.review.receipts.every((x,i)=>Number.isFinite(saved.receipts[i].exactSweepRad)&&Math.abs(x.exactSweepRad-saved.receipts[i].exactSweepRad)<=8*Number.EPSILON*Math.max(1,Math.abs(x.exactSweepRad)));
+ const normalized=r=>({...r,receipts:r.receipts.map(x=>({...x,exactSweepRad:0}))});
+ if(!sweepEqual||stableJson(normalized(p.review))!==stableJson(normalized(saved)))throw Error('CII14 exact bend group archive differs from original native radius reconstruction.');
  // Independent later rigid weight metadata may differ but arc/short span geometry must remain exact.
+ let expectedDoc=applyCii14ExactBendGroup(original,p);
+ const savedMicro=doc.cii14SourceReview.microSpanReviews??[];
+ if(savedMicro.length){
+  const {previewCii14MicroSpan,applyCii14MicroSpan,matchCiiMicroSpanReceipt}=await import('./ciiMicroSpanReview.js');
+  const micro=previewCii14MicroSpan(expectedDoc,savedMicro.map(r=>r.pipeId),true);
+  if(!micro.ok||micro.receipts.length!==savedMicro.length||!micro.receipts.every((r,i)=>matchCiiMicroSpanReceipt(r,savedMicro[i],true)))throw Error('CII14 shared tangent review differs from original reconstruction.');
+  expectedDoc=applyCii14MicroSpan(expectedDoc,micro);
+ }
  const current=new Map(doc.nodes.map(n=>[n.id,n]));
- for(const q of p.nodes){const n=current.get(q.id),r=doc.cii14SourceReview.rigidSpanReviews?.find(x=>x.nodeId===q.id&&dist(x.oldPoint,xyz(q))<=1e-6),expected=r?.newPoint??xyz(q);if(!n||dist(expected,xyz(n))>1e-6)throw Error('CII14 reviewed exact bend node differs from archived group.');}
+ for(const q of expectedDoc.nodes){const n=current.get(q.id),r=doc.cii14SourceReview.rigidSpanReviews?.find(x=>x.nodeId===q.id&&dist(x.oldPoint,xyz(q))<=1e-6),expected=r?.newPoint??xyz(q);if(!n||dist(expected,xyz(n))>1e-6)throw Error('CII14 reviewed exact bend node differs from archived group.');}
  return true;
 }
