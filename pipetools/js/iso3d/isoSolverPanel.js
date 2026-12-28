@@ -1,3 +1,4 @@
+import {renderCiiWContactPeer,bindCiiWContactPeer} from './isoCiiWContactReferenceView.js';
 import {renderCiiWhReference,bindCiiWhReference} from './isoCiiWhReferenceView.js';
 import { isoMaterialLoading, isoMaterialSolverConfig } from './isoMaterialLoader.js';
 import { serializeIsoCanvasSvg } from './isoSvgDownload.js';
@@ -54,6 +55,7 @@ export function renderIsoSolverPanelHtml(iso) {
     ${(blockers.length||iso.job?.status==='ERROR'||iso.job?.raw?.contactFailure||['FAILED','PARTIAL'].includes(iso.job?.raw?.status))?'<button type="button" class="iso-mini-btn" data-engineering-repair>Resolve in Engineering Table</button>':''}
     ${renderIsoBulkFixPanel(iso)}
     ${renderCiiWhReference(iso)}
+    ${renderCiiWContactPeer(iso)}
 
     <div class="iso-solver-controls" role="group" aria-label="Analysis mode">
       ${['AUTO','spatial-frame-3d'].map(id=>`<button type="button" data-analysis-mode="${id}" aria-pressed="${iso.solverMode===id}" class="${iso.solverMode===id?'iso-apply-btn':'iso-mini-btn'}">${ISO3D_UI_SOLVER_MODES.find(m=>m.id===id).label}</button>`).join('')}
@@ -134,6 +136,7 @@ export function bindIsoSolverPanel(host, state, rerender, onMutate) {
   bindIsoCaseControls(host,state,onMutate,rerender); bindIsoSupportIssueLinks(host,state,rerender);
   bindIsoContactSettings(host,state,rerender);
   bindCiiWhReference(host,state,rerender,downloadText);
+  bindCiiWContactPeer(host,state,rerender,downloadText);
   for(const button of host.querySelectorAll('[data-analysis-mode]'))button.onclick=()=>{
     if(state.iso3d.solverMode===button.dataset.analysisMode)return;
     invalidateIsoResults(state);
