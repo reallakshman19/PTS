@@ -1,6 +1,7 @@
+import {EVENT_SCHEDULE_DEFAULTS} from './isoRustEventSchedule.js';
 import {isoMaterialSolverConfig} from './isoMaterialLoader.js';
 export const getCiiPayload=doc=>doc?.sourceMap?.graph?.sources?.find(s=>s.kind==='cii14-source-v1')?.payload??null;
-const fixed={engine:'EXISTING',source:'LIVE',formula:'W',auto:false};
+const fixed={engine:'EXISTING',source:'LIVE',formula:'W',auto:false,scheduleMode:'NATIVE_AUTO',...EVENT_SCHEDULE_DEFAULTS};
 export const rustOptions=iso=>({...fixed,...iso.rustOptions});
 export const rustSelected=iso=>rustOptions(iso).engine!=='EXISTING';
 const physicalConfig=iso=>JSON.stringify(isoMaterialSolverConfig(iso));

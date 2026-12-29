@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {eventBenchmark,eventCases,eventOracle} from '../tests/fixtures/iso3d-event-analytical.mjs';
+import {prepareIsoRustModel} from '../pipetools/js/iso3d/isoRustCanonical.js';
+import {solveIsoRustPrepared} from '../pipetools/js/iso3d/isoRustEngine.js';
+import {projectIsoRustReference} from '../pipetools/js/iso3d/isoRustProjection.js';
+import {prepareIsoRustReview} from '../pipetools/js/iso3d/isoRustRun.js';
+import {applyNodeSupport} from '../src/iso3d/isoSupportModel.js';
+const wasm=readFileSync(new URL('../pipetools/vendor/rust-pipe-stress/wasm-pkg-seq/fea_kernel_rs_bg.wasm',import.meta.url));
+const cfg={accelerationMmS2:[0,0,-9806.65]};
+const near=(a,b,tol)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=tol,`${a} vs ${b}, allowed ${tol}`);
+const vector=(a,b,t)=>{assert.equal(a.length,b.length);a.forEach((v,i)=>near(v,b[i],t));};
+function model(c){
+  const {E,G,D,t,rho,fluid,ins,insrho,L,N}=eventBenchmark;
+  const C=Math.cos(c.angle*Math.PI/180),S=Math.sin(c.angle*Math.PI/180);
+  const p={unit:'mm',nodes:[],segments:[],history:{past:[],future:[]}};
+  for(let i=0;i<=N;i++){
+    const id='N'+i;p.nodes.push({id,x:L*1000*C*i/N,y:0,z:L*1000*S*i/N,restraint:i===0?'ANCHOR':'FREE'});
+    if(i<N)p.segments.push({id:'P'+i,type:'PIPE',startNodeId:id,endNodeId:'N'+(i+1),diameter:D*1000,thickness:t*1000,material:'AUTHORED-EXPLICIT',meta:{
+      modulusMPa:E/1e6,explicitModulusOverride:true,poisson:E/(2*G)-1,densityKgM3:rho,fluidDensityKgM3:fluid,insulationMm:ins*1000,insulationDensityKgM3:insrho}});
+  }
+  const r=applyNodeSupport(p,'N'+N,{preset:'REST',tangentAxis:'X',sourceSupportId:'AUTHORED-TIP',frictionCoefficient:c.mu,
+    clearances:[{role:'rest',axis:'Z',neg:c.gapM*1000,pos:'free'}]});
+  assert.ok(r.ok,r.error);return r.doc;
+}
+const prepare=c=>prepareIsoRustModel(model(c),cfg,'W');
+async function event(c,options={}){
+  const p=prepare(c);p.eventSchedule=options;
+  const solved=await solveIsoRustPrepared(p,wasm);
+  const {signed}=projectIsoRustReference(p,solved.result);
+  return {p,solved,signed,tip:signed.supportRows.find(x=>x.id==='N'+eventBenchmark.N),
+    root:signed.supportRows.find(x=>x.id==='N0'),u:signed.nodeRows.find(x=>x.id==='N'+eventBenchmark.N)};
+}
+
+for(const c of eventCases)test('critical analytical native event path: '+c.id,async()=>{
+    const e=eventOracle(c),{p,solved,tip,root,u}=await event(c),receipt=solved.scheduleReceipt;
+    const accepted=solved.result.caseHistory.filter(x=>x.accepted);
+    assert.ok(['APPLIED','NO_OBSERVED_EVENTS'].includes(receipt.status),c.id+' '+(solved.warnings??[]).join(' '));
+    if(receipt.status==='APPLIED')assert.deepEqual(solved.receipt.spec.referenceCase.loadFractions,accepted.map(x=>x.fraction));
+    assert.deepEqual(receipt.acceptedFractions,accepted.map(x=>x.fraction));
+    if(e.eventFraction>0&&e.eventFraction<1){
+      const b=receipt.events.find(q=>q.observed.some(s=>s.from==='OPEN'));
+      assert.ok(b,c.id+' first closure');
+      near((b.fromFraction+b.toFraction)/2,e.eventFraction,2e-6);
+      assert.ok(b.bracketWidth<=receipt.fractionTolerance);
+    }
+    // Force and root moment components are signed, with absolute 0.05 N / 0.05 N·m error targets.
+    vector(tip.forceN,e.reactionN,.05);vector(root.forceN,e.rootForceN,.05);vector(root.momentNmm,e.rootMomentNmm,50);
+    vector(u.displacementMm,e.displacementMm,.0001);near(p.massKg,e.massKg,1e-7);
+    assert.ok(e.branch==='OPEN'?tip.status==='CONTACT_OPEN':e.branch==='SLIP'?tip.status==='SLIDING':tip.status===e.branch,c.id+' '+tip.status);
+    assert.ok(accepted.every(x=>x.residual<=1e-6));
+    assert.ok(solved.result.caseResults[0].equilibrium.forceRelative<=1e-6);
+    console.log('Native event evidence',JSON.stringify({case:c.id,events:receipt.events.length,probes:receipt.probes,maxForceErrorN:Math.max(...tip.forceN.map((v,i)=>Math.abs(v-e.reactionN[i])))}));
+});
+
+test('critical: unchanged default native schedule; event-aligned actual first contact fixes >16 N history bias',async()=>{
+  const c=eventCases.find(x=>x.angle===30&&x.mu===.2),e=eventOracle(c),p=prepare(c);
+  const baseline=await solveIsoRustPrepared(p,wasm),before=projectIsoRustReference(p,baseline.result).signed.supportRows.find(r=>r.id==='N4');
+  const {tip,solved}=await event(c);
+  assert.equal(baseline.scheduleReceipt,undefined);
+  assert.deepEqual(baseline.result.caseHistory.map(h=>h.fraction),[.125,.25,.375,.5,.625,.75,.875,1]);
+  assert.ok(Math.abs(before.forceN[0]-e.reactionN[0])>16);
+  near(tip.forceN[0],e.reactionN[0],.05);
+  assert.equal(solved.receipt.engineeringQualified,false);
+});
+
+test('critical negative: exhausted event budget retains fully accepted original schedule and warns',async()=>{
+  const c=eventCases[1],{solved}=await event(c,{maxProbeCalls:1});
+  assert.equal(solved.scheduleReceipt.status,'NOT_APPLIED');assert.match(solved.warnings.join(' '),/budget exhausted/);
+  assert.deepEqual(solved.scheduleReceipt.acceptedFractions,solved.scheduleReceipt.originalAcceptedFractions);
+  assert.equal(solved.result.caseHistory.at(-1).fraction,1);
+});
+
+test('general: prior explicit schedule immutable and model/spec not mutated',async()=>{
+  const p=prepare(eventCases[1]);p.spec.referenceCase.loadFractions=[.2,1];p.eventSchedule={};
+  const before=structuredClone(p.spec),r=await solveIsoRustPrepared(p,wasm);
+  assert.deepEqual(p.spec,before);assert.equal(r.scheduleReceipt.status,'NOT_APPLIED');
+  assert.deepEqual(r.receipt.spec.referenceCase.loadFractions,[.2,1]);
+});
+
+test('general: optional schedule settings part of exact review digest and invalid controls warn with native output',async()=>{
+  const doc=model(eventCases[1]),base={source:'LIVE',formula:'W',engine:'RUST'};
+  const a=await prepareIsoRustReview(doc,cfg,base),b=await prepareIsoRustReview(doc,cfg,{...base,scheduleMode:'EVENT_ALIGNED',fractionTolerance:1e-6});
+  const c=await prepareIsoRustReview(doc,cfg,{...base,scheduleMode:'EVENT_ALIGNED',fractionTolerance:1e-7});
+  assert.notEqual(a.key,b.key);assert.notEqual(b.key,c.key);
+  const {solved}=await event(eventCases[1],{fractionTolerance:0});
+  assert.equal(solved.scheduleReceipt.status,'NOT_APPLIED');assert.match(solved.warnings.join(' '),/outside supported/);
+});

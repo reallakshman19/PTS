@@ -96,6 +96,7 @@ export function isoModelTableRows(iso) {
     const mappedId=node.meta?.isoSupport?.sourceSupportId;
     const original=graphSupports.find(s=>s.id===mappedId || s.id===node.meta?.unresolvedSourceSpring?.id || (labelId && s.componentId===labelId));
     if (original) shown.add(original.id);
+    const sourceIssue=original&&(doc.exchangeRestraintIssues??[]).find(w=>w.startsWith(original.id+':'));
     const restraint=resolveSupportSpec(node)?.[1] ?? original?.restraint;
     const rows=[restraint,...(restraint?.additionalRestraints ?? [])];
     const contact=node.meta?.contacts?.[0];
@@ -103,7 +104,7 @@ export function isoModelTableRows(iso) {
       type:support.name,host:goodHost(original ?? {})?.componentId ?? row.connections,
       frame:supportFrame(rows),direction:support.rows.length?support.rows.map(r=>supportClearanceLabels(r,iso.drawingUpAxis)).flat().join(' · '):restraint?.direction,
       way:supportWay(rows), stiffness:node.meta?.springs?.z ?? contact?.normalStiffnessNPerMm ?? restraint?.stiffness,
-      friction:contact?.frictionCoefficient ?? restraint?.frictionCoefficient,status:support.unresolved?'Stiffness unset':support.unconfirmedGaps.length?'Confirm gap sides':'Applied' }];
+      friction:contact?.frictionCoefficient ?? restraint?.frictionCoefficient,status:sourceIssue?`Partially applied / source review: ${sourceIssue}`:support.unresolved?'Stiffness unset':support.unconfirmedGaps.length?'Confirm gap sides':'Applied' }];
   });
   for (const support of graphSupports) {
     if (shown.has(support.id)) continue;

@@ -11,7 +11,7 @@ import { autoConnectIsoNodes } from '../../../src/iso3d/isoTopology.js';
 import { ISO_REVIEW_TOLERANCE_MM,planIsoSourceElbowRepairs } from '../../../src/iso3d/isoSourceElbowRepair.js';
 import { verifyCii14NativeReview } from '../../../src/iso3d/cii14/cii14NativeReview.js';
 import { planCii14ExactElbows } from '../../../src/iso3d/cii14/ciiExactElbowReview.js';
-import { planCii14RigidReview } from '../../../src/iso3d/cii14/ciiRigidReview.js';
+import { planCii14RigidReview,nativeRigidFallbackIds } from '../../../src/iso3d/cii14/ciiRigidReview.js';
 import { CII_REVIEW_HOLD } from '../../../src/iso3d/cii14/ciiReviewCustody.js';
 import { assertIsoEditMode } from '../../../src/iso3d/isoEditGuard.js';
 
@@ -37,6 +37,7 @@ export function renderIsoTopologyAudit(iso,topo) {
     ${doc.cii14SourceReview ? `<div data-iso-cii-review class="iso-warn-box"><strong>Original CII14 Source Review · HOLD</strong><p>${esc(CII_REVIEW_HOLD)}</p>
       <label><input type="checkbox" data-iso-cii-far-tangent ${iso.ciiFarTangentRequested?'checked':''} ${editMode?'':'disabled'}> Include only verified native far-tangent support relocation</label>
       <button type="button" class="iso-mini-btn" data-iso-topology-preview="rigids" ${editMode?'':'disabled'}>Preview native rigid weights</button>
+      ${nativeRigidFallbackIds(doc).length?`<button type="button" class="iso-mini-btn" data-iso-topology-preview="rigids-fallback" ${editMode?'':'disabled'}>Preview ${nativeRigidFallbackIds(doc).length} unresolved rigid axes</button>`:''}
       <button type="button" class="iso-mini-btn" data-iso-topology-preview="exact-elbows" ${editMode?'':'disabled'}>Preview exact source elbow ports</button>
       <small>${doc.cii14SourceReview.farTangentReviews.length} reviewed far-tangent placements · ${doc.cii14SourceReview.rigidReviews.length} reviewed dry rigid weights · ${doc.cii14SourceReview.exactElbowReviews?.length??0} exact elbow port reviews. No automatic support, fluid or stiffness assignment.</small>
       </div>`:''}
@@ -86,7 +87,7 @@ export function bindIsoTopologyAudit(root,state,commit,rerender) {
   const cancellation=audit.querySelector('[data-iso-topology-cancel]');if(cancellation)cancellation.onclick=()=>{state.iso3d={...state.iso3d,topologyPreview:null};rerender();};
   const plan=(doc,key,current,selection,native,relocateFarTangent)=>key==='rigids'?planCii14RigidReview(doc,native,selection):key==='exact-elbows'?planCii14ExactElbows(doc,native,selection):planners[key](doc,current[key],selection,{native,relocateFarTangent});
   for (const button of audit.querySelectorAll('[data-iso-topology-preview]')) button.onclick=async()=>{
-    const iso=state.iso3d,key=button.dataset.isoTopologyPreview,doc=iso.doc;
+    const iso=state.iso3d,requested=button.dataset.isoTopologyPreview,key=requested==='rigids-fallback'?'rigids':requested,doc=iso.doc;
     if (!assertIsoEditMode(iso,label[key]??'preview native rigid weights').ok) return;
     const current=values(),relocateFarTangent=!!farInput?.checked;
     let native=null,result;
@@ -95,7 +96,7 @@ export function bindIsoTopologyAudit(root,state,commit,rerender) {
       if(state.iso3d.doc!==doc||!!state.iso3d.ciiFarTangentRequested!==relocateFarTangent)return;
       if(native.status!=='VERIFIED_ORIGINAL_BYTES')result={ok:false,error:'Original embedded CII verification failed: '+(native.message??native.status)};
     }
-    result??=plan(doc,key,current,null,native,relocateFarTangent);
+    result??=plan(doc,key,current,requested==='rigids-fallback'?nativeRigidFallbackIds(doc):null,native,relocateFarTangent);
     state.iso3d={...state.iso3d,topologyPreview:{doc,key,values:current,result,native,relocateFarTangent}};
     rerender();
   };

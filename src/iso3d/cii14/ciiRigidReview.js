@@ -3,6 +3,11 @@ import {pushIsoHistory} from '../isoRouteModel.js';
 const fail=error=>({ok:false,error});
 const tol=(w)=>w===0?0:.5000001*10**(Math.floor(Math.log10(w))-5);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+/** Only declared fallback rigid-axis owners, never an unrelated working pipe. */
+export function nativeRigidFallbackIds(doc){
+ const graph=doc.sourceMap?.graph,components=new Map((graph?.components??[]).map(c=>[c.id,c])),spans=new Map((graph?.segments??[]).map(s=>[s.id,s]));
+ return [...new Set(doc.segments.filter(s=>s.type==='PIPE'&&s.meta?.sourceRigidReview&&spans.get(s.meta.sourceSegmentId)?.type==='RIGID_AXIS'&&spans.get(s.meta.sourceSegmentId)?.componentId===s.meta.sourceComponentId).map(s=>components.get(s.meta.sourceComponentId)?.rawAttributes).filter(a=>a?.SOURCE==='cii-to-uxml'&&a['CII-ELEMENT-TYPE']==='RIGID'&&Number.isInteger(Number(a['CII-ELEMENT']))&&Number(a['CII-ELEMENT'])>0).map(a=>String(a['CII-ELEMENT'])))];
+}
 // The native records are verified before the preview. No converter type
 // fallback or catalogue mass is used to define these explicit rigid bodies.
 export function planCii14RigidReview(doc,native,selectedIds=null){

@@ -1,5 +1,6 @@
 import {renderCiiOperatingVector,bindCiiOperatingVector} from './isoCiiOperatingVectorView.js';
 import {renderCiiBilinearW,bindCiiBilinearW} from './isoCiiBilinearWReferenceView.js';
+import {renderIsoCyclicBilinear,bindIsoCyclicBilinear} from './isoCyclicBilinearView.js';
 import {renderCiiWContactPeer,bindCiiWContactPeer} from './isoCiiWContactReferenceView.js';
 import {renderCiiWhReference,bindCiiWhReference} from './isoCiiWhReferenceView.js';
 import { renderIsoRustPanel,bindIsoRustPanel } from './isoRustPanel.js';
@@ -62,6 +63,7 @@ export function renderIsoSolverPanelHtml(iso) {
     ${renderCiiWhReference(iso)}
     ${renderCiiWContactPeer(iso)}
     ${renderCiiBilinearW(iso)}
+    ${renderIsoCyclicBilinear(iso)}
     ${renderCiiOperatingVector(iso)}
 
     ${renderIsoRustPanel(iso)}
@@ -146,6 +148,7 @@ export function bindIsoSolverPanel(host, state, rerender, onMutate) {
   bindCiiWhReference(host,state,rerender,downloadText);
   bindCiiWContactPeer(host,state,rerender,downloadText);
   bindCiiBilinearW(host,state,rerender,downloadText);
+  bindIsoCyclicBilinear(host,state,rerender,downloadText);
   bindCiiOperatingVector(host,state,rerender,downloadText);
   bindIsoRustPanel(host,state,rerender,downloadText);
   for(const button of host.querySelectorAll('[data-analysis-mode]'))button.onclick=()=>{
