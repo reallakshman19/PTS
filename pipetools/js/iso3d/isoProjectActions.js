@@ -77,6 +77,7 @@ export function commitIsoDoc(state, doc, infoBanner, actions, { addedComponent =
     bubbleHandleHidden:iso.activeDrawer==='support' && Boolean(nextDoc.selectedNodeId),
     reroutePreview: null,
     caseProfileDraft:null,
+    rustReview:null,rustError:null,rustReviewRunning:false,rustReviewToken:null,
     ...(addedComponent && !iso.activeDrawer && !iso.sidePanelHidden ? { lastDrawerTab:'spec' } : {}),
     ...(keepRouting ? { toolMode:'DRAW',drawToolArmed:true,drawType:'PIPE',extendNodeId:nextDoc.activeNodeId } : {}),
   };

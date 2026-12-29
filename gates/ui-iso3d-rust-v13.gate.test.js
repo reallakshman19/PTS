@@ -10,6 +10,7 @@ import {applyNodeSupport} from '../src/iso3d/isoSupportModel.js';
 import {prepareIsoRustPrior,digestBytes,digestText} from '../pipetools/js/iso3d/isoRustPrior.js';
 import {canonicalPriorEvidenceJson} from '../pipetools/vendor/rust-pipe-stress/pipeStressPriorEvidence.js';
 import {createInitialIso3dState} from '../pipetools/js/iso3d/state.js';
+import {engineeringRows} from '../pipetools/js/iso3d/isoEngineeringRows.js';
 import {rustOptions,rustReady} from '../pipetools/js/iso3d/isoRustOptions.js';
 const base=new URL('../pipetools/vendor/rust-pipe-stress/',import.meta.url),read=p=>readFileSync(new URL(p,base));
 const wasm=read('wasm-pkg-seq/fea_kernel_rs_bg.wasm'),hash=b=>createHash('sha256').update(b).digest('hex');
@@ -61,6 +62,11 @@ test('unsupported loads/material/scope, unknown source gap and zero-length hard 
  const load=doc();load.nodes[1].meta={loads:{x:20}};assert.throws(()=>prepareIsoRustModel(load,cfg,'W'),/only explicitly positive upward H/);
  const movement=doc();movement.nodes[1].meta={movement:{z:.5}};assert.throws(()=>prepareIsoRustModel(movement,cfg,'W'),/imposed movement/);
  const gap=doc();gap.nodes[1].meta={isoSupport:{preset:'REST',unconfirmedGaps:[{role:'rest'}]}};assert.throws(()=>prepareIsoRustModel(gap,cfg,'W'),/gap.*unresolved|clearances/);
+ const eccentric=doc();eccentric.segments[0].type='REDUCER';Object.assign(eccentric.segments[0].meta,{outletOdMm:88.9,outletWallMm:5,subtype:'ECCENTRIC'});assert.throws(()=>prepareIsoRustModel(eccentric,cfg,'W'),/concentric/);
+ const offset=doc();offset.segments[0].meta.rigidEndOffsetsMm={start:10};assert.throws(()=>prepareIsoRustModel(offset,cfg,'W'),/unsupported/);
+ assert.throws(()=>prepareIsoRustModel(doc(),{...cfg,componentFactors:{PIPE:2}},'W'),/component stiffness factor/);
+ const flex=doc();flex.segments[0].meta.bendingFlexibility=2;assert.throws(()=>prepareIsoRustModel(flex,cfg,'W'),/flexibility/);
+ assert.throws(()=>prepareIsoRustModel(doc(),{...cfg,caseMechanicalFactor:.5},'W'),/factor 1/);
  const zero=doc();zero.nodes[1].x=0;assert.throws(()=>prepareIsoRustModel(zero,cfg,'W'),/length|coincident/i);
 });
 test('source custody, exact paired prior replay, source-only results and tamper refusal',async()=>{
@@ -81,4 +87,11 @@ test('source custody, exact paired prior replay, source-only results and tamper 
  await assert.rejects(prepareIsoRustPrior(tampered,payload,false),/canonical reviewed input digest/i);
  const peer=structuredClone(files);peer.peer.lastConvergedStep='different';
  await assert.rejects(prepareIsoRustPrior(peer,payload,false),/receipts must match/);
+});
+
+test('cold review blocker routes to existing Engineering Table exact object and field',()=>{
+ const d=doc(),rustError='Rust cold reference HOLD · S1 · supply reviewed explicit or exact-source Poisson ratio';
+ const state={doc:d,solverConfig:cfg,rustError,job:{status:'IDLE'}};
+ const issue=engineeringRows(state,{doc:d,config:cfg},'AUTO').groups.Issues.rows.find(row=>row.id===rustError);
+ assert.equal(issue.cells[0],'Blocked');assert.equal(issue.jump,'Members');assert.equal(issue.target,'S1');assert.equal(issue.field,'meta.poisson');
 });

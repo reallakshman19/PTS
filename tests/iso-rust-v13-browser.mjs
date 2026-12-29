@@ -21,6 +21,7 @@ const browser=await chromium.launch({headless:true,...(process.env.RUST_CHROMIUM
 const ctx=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
 const page=await ctx.newPage();page.setDefaultTimeout(60000);const errors=[],external=[],receipts=[];
 page.on('pageerror',e=>errors.push(e.message));
+page.on('dialog',d=>d.accept());
 let delayWasm=false,wasmRequests=[];
 await page.route('**/*',async route=>{
  const url=route.request().url();
@@ -34,7 +35,6 @@ const project=(invalid=false)=>{
  return {schema:'pipetools-iso3d-project/v1',doc,solverMode:'AUTO',solverConfig:{accelerationMmS2:[0,0,-9806.65],tInstall:70}};
 };
 async function importProject(invalid){
- page.once('dialog',d=>d.accept());
  await page.locator('input[data-iso-uxml-file]').setInputFiles({name:'synthetic-rust-v13.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project(invalid)))});
  await page.locator('.iso-banner').filter({hasText:'Opened synthetic-rust-v13.json'}).first().waitFor();
  if(!await page.locator('[data-rust-engine]').isVisible())await click('[data-iso-open="solver"]');
@@ -78,30 +78,22 @@ try{
  const initial=await saveEditable('iso-rust-live-before.uxml');
  const length=d=>{const e=d.segments[0],a=d.nodes.find(n=>n.id===e.startNodeId),b=d.nodes.find(n=>n.id===e.endNodeId);return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);};
  assert.ok(Math.abs(length(initial.doc)-1000)<1e-8);assert.equal(initial.doc.nodes[0].restraint,'ANCHOR');
- await click('[data-iso-strip] [data-iso-toggle-edit-mode]');
- if(await page.locator('[data-iso-close-drawer]').isVisible())await click('[data-iso-close-drawer]');
- await page.locator('#iso3d-canvas-host').scrollIntoViewIfNeeded();
- const hit=await page.waitForFunction(()=>{
-  const line=document.querySelector('#iso3d-svg [data-seg-id="S1"] line');if(!line)return null;
-  for(const f of [.5,.4,.6,.3,.7]){
-   const p=line.getPointAtLength(line.getTotalLength()*f).matrixTransform(line.getScreenCTM());
-   if(document.elementFromPoint(p.x,p.y)?.closest('[data-iso-hit]')?.dataset.isoHitId==='S1')return [p.x,p.y];
-  }return null;
- }).then(h=>h.jsonValue());
- await page.mouse.click(...hit);
- await page.locator('[data-seg-id="S1"].is-selected').waitFor({state:'attached'});
- await click('[data-iso-bubble="length"]');
- const len=page.locator('[data-iso-gesture-editor="length"] [data-iso-gesture-field="length"]');
- if(!await len.isVisible())await click('[data-iso-canvas-command="length"]');
- await page.locator('[data-iso-gesture-editor="length"] [data-iso-gesture-field="fixedEnd"]').selectOption('start');
- await len.fill('1200');await click('[data-iso-gesture-apply]');
- await page.locator('.iso-banner').filter({hasText:'Resized S1'}).first().waitFor();
+ await click('[data-engineering-table]');
+ const engineer=page.getByRole('dialog',{name:'Engineering Table'});
+ await engineer.waitFor();
+ if(await engineer.getByRole('button',{name:'Enter Edit',exact:true}).isVisible())await engineer.getByRole('button',{name:'Enter Edit',exact:true}).click();
+ await engineer.getByRole('button',{name:/^Nodes · /}).click();
+ await engineer.getByRole('cell',{name:'N2',exact:true}).click();
+ await engineer.getByRole('textbox',{name:'x',exact:true}).fill('1200');
+ await engineer.getByRole('button',{name:'Stage row',exact:true}).click();
+ await engineer.getByRole('button',{name:'Apply changes',exact:true}).click();
+ await page.locator('.iso-banner').filter({hasText:'Engineering inputs updated.'}).first().waitFor();
  const edited=await saveEditable('iso-rust-live-edited.uxml');
  assert.ok(Math.abs(length(edited.doc)-1200)<1e-8);assert.equal(edited.doc.nodes.find(n=>n.restraint==='ANCHOR').x,0);
  await click('[data-iso-action="undo"]');
  await page.locator('.iso-banner').filter({hasText:'Undone last edit'}).first().waitFor();
  const undone=await saveEditable('iso-rust-live-undone.uxml');assert.ok(Math.abs(length(undone.doc)-1000)<1e-8);
- page.once('dialog',d=>d.accept());await page.locator('input[data-iso-uxml-file]').setInputFiles(edited.target);
+ await page.locator('input[data-iso-uxml-file]').setInputFiles(edited.target);
  await page.locator('.iso-banner').filter({hasText:'Imported UXML'}).first().waitFor();
  const reopened=await saveEditable('iso-rust-live-reopened.uxml');assert.ok(Math.abs(length(reopened.doc)-1200)<1e-8);
  assert.equal(reopened.doc.nodes.find(n=>n.restraint==='ANCHOR').x,0);
@@ -115,4 +107,8 @@ try{
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  await writeFile(path.join(out,'iso-rust-v13-browser.json'),JSON.stringify({receipts,wasmRequests,errors,external},null,2)+'\n');
  console.log('Rust V1.3 actual packaged UI PASS:',receipts);
+}catch(error){
+ await page.screenshot({path:path.join(out,'iso-rust-v13-failure.png')}).catch(()=>{});
+ await writeFile(path.join(out,'iso-rust-v13-failure.txt'),await page.locator('body').innerText().catch(()=>String(error))).catch(()=>{});
+ throw error;
 }finally{await ctx.close();await browser.close();server.close();}

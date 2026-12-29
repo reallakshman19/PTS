@@ -29,9 +29,10 @@ no engineering qualification.** PipingTools_Analysis baseline
   no fabricated code authority. Explicit independent Auto option instead of
   the prior schedule is a distinct run.
 - `isoRustPanel.js`, `isoRustOptions.js`, `isoSolverPanel.js`,
-  `isoSolveJob.js`, `isoSolveWorker.js`: existing backend remains selected
+  `isoSolveJob.js`, `isoSolveWorker.js`, `isoEngineeringRows.js`: existing backend remains selected
   by default; optional Rust and Compare Both. Review and explicit confirmation
-  precede isolated worker launch. No fallback; worker termination, stale input
+  precede isolated worker launch. Cold errors link to exact Engineering Table
+  row/field, user repairs remain undoable. No fallback; worker termination, stale input
   rejection, exact result receipt and signed JSON downloads.
 - `isoRustEngine.js`, `isoRustRun.js`, `isoRustProjection.js`,
   `src/iso3d/isoReviewResult.js`: verify binary bytes before initialization;
@@ -89,8 +90,36 @@ Legacy and Rust same compiled W test independently matched displacement,
 force, moment and nominal stress. The exact same closed-form assertions
 and negative support/custody tests ran locally.
 
-Static packaged build verified local standalone artifact closure and no
-changes to public raw database policy. Hosted CI and final exact candidate
+Local inherited 449/449 repository tests and six focused actual-WASM /
+engineering authoring gates passed. The earlier 13 existing engineering
+tests also passed in a combined targeted run. Optional bounded scale command:
+`node tests/iso-rust-v13-scale.mjs 1000` (or 5000 / 10000).
+All three solve the same freely deflecting 10 m synthetic cantilever using
+increasing physical member count, actual app compiler and local WASM:
+
+| Members / DOFs | Compile | Solve + receipt | Process RSS | Hand tip relative error | Force / moment physical relative residual |
+|---|---:|---:|---:|---:|---:|
+| 1,000 / 6,006 | 0.899 s | 1.017 s | 109 MB | 3.39e-16 | 3.69e-15 / 9.26e-16 |
+| 5,000 / 30,006 | 1.854 s | 4.342 s | 227 MB | 5.09e-16 | 4.20e-15 / 2.89e-16 |
+| 10,000 / 60,006 | 1.695 s | 17.389 s | 368 MB | 3.39e-16 | 7.10e-14 / 2.89e-16 |
+
+All Auto 1/1, no rejects, same independent −0.327169240426 m hand
+deflection. Wall timings are indicative local process measurements only;
+these are straight, anchored synthetic members, not 10k arbitrary contact/
+branch model or browser UI scale qualification.
+
+Static packaged build verified local standalone artifact closure (2,070
+files; 1,025 scanned; 3,059 dependencies; 43 approved public data artifacts;
+package revision `a41a606a2dff5650d6dd47a434dec3629dadf953b1d548dcc562e46cc592438d`)
+and no changes to public raw database policy. Final candidate actual packaged
+browser **3/3** passed: real optional Rust / Compare Both worker with cancel
+and restart, signed native result tables and accepted receipt; explicit
+Engineering Table node X edit 1,000→1,200 mm, standard editable UXML export,
+toolbar undo to 1,000 mm, and actual edited UXML reopen retaining 1,200 mm and
+anchor location; missing OD/wall HOLD with Existing independently selectable.
+All resources stayed local; no external requests or page errors. This
+bounded synthetic editable-model test is distinct from the archival original
+UXML byte download for the three private source-only benchmark replays. Hosted CI and final exact candidate
 review are separate gates; green CI alone does not establish qualification.
 
 ## Independent review prompt (do not relax criteria)
@@ -128,9 +157,11 @@ regression and the no-merge/no-release restrictions.
   only the already verified canonical reviewed model and does not convert an
   arbitrary original UXML into a solved analysis. Full UI-driven engineering
   correction and operating-case source authority are separate tasks.
-- Unchanged-source archival byte export is verified. Editable UXML
-  source-independent full round-trip requires the existing appropriate
-  topology and engineering review; do not infer it from archival bytes.
+- Unchanged-source archival byte export is verified for all three original
+  UXML files. The bounded synthetic editable UXML user edit/undo/reopen is also
+  verified. Arbitrary imported source-dependent edited geometry requires the
+  existing appropriate topology and engineering review; do not infer full
+  imported-model round-trip from these bounded checks.
 - Existing solver remains default and separate. No cross-app dependency.
   Any engine version update, solver-default change, merge/deploy or release
   requires separate owner approval.

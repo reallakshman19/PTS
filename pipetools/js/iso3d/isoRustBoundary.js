@@ -12,6 +12,7 @@ export function compileRustBoundaries(geometry,base,model,formula){
   const put=(id,q)=>{need(!supportIds.includes(id),id,'duplicate physical support ID');supportIds.push(id);supports.push(q);};
   const reject=['wind','junctions','nodeLoadTerms','rackCompatibilityMovements','pressureThrusts','pressureSurfaces'];
   for(const k of reject)need(!nonempty(base[k]),'Settings.'+k,'not in supported cold reference');
+  need(base.caseMechanicalFactor==null||base.caseMechanicalFactor===1,'Settings.caseMechanicalFactor','cold W/W+H reference requires full gravity factor 1');
   need(!geometry.junctions?.length,'Junctions','local junction flexibility not qualified');
   need(base.assumeUndefinedSupportGaps!==true,'Supports','confirm source gaps instead of assuming zero');
   need(!base.accelerationMmS2||JSON.stringify(base.accelerationMmS2)==='[0,0,-9806.65]','Settings.accelerationMmS2','only canonical gravity is supported');
@@ -20,7 +21,11 @@ export function compileRustBoundaries(geometry,base,model,formula){
     need(!nonempty(m.unresolvedSourceSpring)&&!m.isoSupport?.unconfirmedGaps?.length&&!m.assumedZeroSupportGaps?.length,n.id,'resolve spring and signed clearances in Supports');
     need(!any(m.movement)&&!nonempty(m.componentPointMasses)&&!any({mass:m.massKg??0})&&!nonempty(m.equipmentLoads),n.id,'imposed movement, nodal mass or equipment load not supported');
     need(n.restraint==null||SUPPORT_PRESETS.includes(n.restraint)||n.restraint==='SUPPORT'||m.sketcherSupport?.restraint,n.id,'review unknown restraint preset');
-    const mask=modelRestraint(n);const fixed=DOF_KEYS.filter(k=>mask[k]===true||Object.hasOwn(m.movement??{},k));
+    need(base.includeMovements!==false||!nonempty(m.movement),n.id,'explicit movement mask disabled by settings; review source boundary');
+    need(base.includeNodeLoads!==false||!any(m.loads),n.id,'explicit node loads disabled by settings; review source H');
+    const mask=modelRestraint(n);
+    need(Object.entries(mask).every(([k,v])=>DOF_KEYS.includes(k)&&typeof v==='boolean'),n.id,'invalid or unrepresented restraint mask');
+    const fixed=DOF_KEYS.filter(k=>mask[k]===true||Object.hasOwn(m.movement??{},k));
     fixedByNode.set(n.id,fixed);
     if(fixed.length===6)put('anchor:'+n.id,{kind:'anchor',nodeIndex:i});
     else for(const k of fixed){const id='dof:'+n.id+':'+k;put(id,{kind:'fixed_dof',nodeIndex:i,dof:map[k]});constraints.push({id,terms:[{nodeId:n.id,dof:k,coefficient:1}],value:0});}

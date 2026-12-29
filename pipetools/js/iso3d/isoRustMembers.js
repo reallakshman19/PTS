@@ -27,7 +27,7 @@ export function compileRustMembers(geometry,base,model) {
     const p=nodesM[a],q=nodesM[b],L=Math.hypot(...q.map((x,i)=>x-p[i]));
     need(L>1e-6,id,'zero, sub-millimetric or invalid member length');
     need(!m.sourceRigidReview,id,'review original rigid body in Engineering Table');
-    need(!m.branchFitting&&!m.sourceTeeEnd&&!m.localSolid&&!m.nativeArc&&!m.generatedRigidArm,id,'unsupported local fitting/junction/mesh mechanics');
+    need(!m.branchFitting&&!m.sourceTeeEnd&&!m.localSolid&&!m.nativeArc&&!m.generatedRigidArm&&!m.componentStiffness&&!m.rigidEndOffsetsMm,id,'unsupported local fitting/junction/mesh mechanics');
     need(!count(m.memberLoads)&&!count(m.distributedLoads)&&!m.wind,id,'member loads outside the named cold case');
     need(!m.stiffnessFactor||m.stiffnessFactor===1,id,'unrepresented stiffness factor');
     const isRigid=m.rigid===true||s.type==='RIGID';
@@ -37,6 +37,7 @@ export function compileRustMembers(geometry,base,model) {
       const mi=resolveMassInputs(m,cold);
       need(positive(s.diameter)&&positive(s.thickness)&&s.diameter>2*s.thickness,id,'explicit rigid OD/wall required for legacy comparison');
       need(finite(m.massKg)&&m.massKg>=0&&m.massSource&&m.massBasis!=='UNAVAILABLE',id,'review explicitly owned rigid dry mass');
+      need(m.massCenter==null,id,'local-axis rigid COG override needs explicit resolved global source review');
       need(finite(m.massCenterFraction)&&m.massCenterFraction>=0&&m.massCenterFraction<=1&&Array.isArray(m.massCenterOffsetMm)&&m.massCenterOffsetMm.length===3&&m.massCenterOffsetMm.every(finite),id,'review explicit COG centreline fraction and XYZ offset');
       need(finite(mi.fluid.value)&&mi.fluid.value>=0&&finite(mi.thickness.value)&&mi.thickness.value>=0,id,'review fluid/insulation quantities');
       const rw=rigidWeight(s,sourceNodes.get(s.startNodeId),sourceNodes.get(s.endNodeId),[0,0,-9806.65],cold);
@@ -52,9 +53,13 @@ export function compileRustMembers(geometry,base,model) {
     const type=s.type;
     need(['PIPE','ELBOW','REDUCER'].includes(type),id,'only straight pipe, reviewed chord elbows and concentric taper supported');
     need(s.material,id,'explicit material identity required');
+    need(m.massCenter==null&&m.massCenterFraction==null&&m.massCenterOffsetMm==null,id,'elastic mass COG override not represented by the distributed reference');
+    need(m.arc==null||type==='ELBOW',id,'arc geometry attached to a non-elbow member');
+    need((m.bendingFlexibility??base.bendingFlexibility??1)===1&&(m.bendingStressFactor??base.bendingStressFactors?.[type]??1)===1&&!m.bendFactors,id,'non-unit or directional flexibility/SIF not represented');
     need(!(m.corrosionMm>0||m.millTolerance>0||base.corrosionMm>0||base.millTolerance>0)||base.structuralWallBasis==='NOMINAL',id,'effective-wall stiffness is not the nominal cold reference; select reviewed nominal basis');
     const mech=resolveMemberConstitutive(s,cold);
     const E=mech.E,nu=mech.poisson;
+    need(mech.sec.factor===1,id,'non-unit component stiffness factor not represented');
     need(['USER_OVERRIDE','DECLARED_EXACT_SOURCE'].includes(mech.modulusBasis)&&positive(E),id,'supply reviewed explicit or exact-source cold elastic modulus');
     need(['USER_OVERRIDE','DECLARED_EXACT_SOURCE'].includes(mech.trace.poissonBasis)&&finite(nu)&&nu>=0&&nu<.5,id,'supply reviewed explicit or exact-source Poisson ratio');
     need(Math.abs(mech.G-E/(2*(1+nu)))<=1e-8*E,id,'independent shear modulus law not represented');
@@ -80,7 +85,7 @@ export function compileRustMembers(geometry,base,model) {
       massKg+=mesh.physicalLengthM*weight(od/1000,t/1000,rho,fluid,ins,ir);
     }else if(type==='REDUCER'){
       const od2=m.outletOdMm,t2=m.outletWallMm;
-      need(positive(od2)&&positive(t2)&&od2>2*t2&&m.eccentric!==true&&!m.reducerSection,id,'review concentric taper dimensions; local section/eccentric basis held');
+      need(positive(od2)&&positive(t2)&&od2>2*t2&&m.eccentric!==true&&!m.eccentricFlatSide&&!/ECCENTRIC/i.test(m.subtype??m.component?.subtype??'')&&!m.reducerSection,id,'review concentric taper dimensions; local section/eccentric basis held');
       put({...bpart,fittingKind:'reducer',physicalTaper:{endOuterDiameterMm:od2,endWallThicknessMm:t2,concentric:true,sifInPlane:1,sifOutOfPlane:1,endInsulationMassKgM:ir*annulus(od2/1000+2*ins,ins)}});
       Object.assign(old.meta,{outletOdMm:od2,outletWallMm:t2});
       massKg+=L*(weight(od/1000,t/1000,rho,fluid,ins,ir)+4*weight((od+od2)/2000,(t+t2)/2000,rho,fluid,ins,ir)+weight(od2/1000,t2/1000,rho,fluid,ins,ir))/6;

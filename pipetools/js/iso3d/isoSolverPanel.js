@@ -39,6 +39,7 @@ export function renderIsoSolverPanelHtml(iso) {
       <div><strong>Isolated 3D Solvers</strong> <span class="iso-pill">${esc(ready.resolvedSolverId)}</span></div>
       <button type="button" class="iso-mini-btn" data-iso-close-drawer>✕</button>
     </div>
+    ${rustSelected(iso)?'<p>Current drawing / existing solver readiness (separate from the named cold reference).</p>':''}
     <div class="iso-readiness-strip" aria-label="Required solver settings">
       ${readinessPill(ck.geometryOk, 'Route', 'draw')}
       ${readinessPill(ck.specsOk, 'OD & Wall', 'spec')}
@@ -56,7 +57,7 @@ export function renderIsoSolverPanelHtml(iso) {
     ${renderIsoBulkFixPanel(iso)}
 
     ${renderIsoRustPanel(iso)}
-    <div class="iso-solver-controls" role="group" aria-label="Analysis mode">
+    ${!rustSelected(iso)?`<div class="iso-solver-controls" role="group" aria-label="Analysis mode">
       ${['AUTO','spatial-frame-3d'].map(id=>`<button type="button" data-analysis-mode="${id}" aria-pressed="${iso.solverMode===id}" class="${iso.solverMode===id?'iso-apply-btn':'iso-mini-btn'}">${ISO3D_UI_SOLVER_MODES.find(m=>m.id===id).label}</button>`).join('')}
     </div>
     ${spatial?`<label>Spatial load path <select data-spatial-path>${SPATIAL_PATHS.map(([id,label])=>`<option value="${id}" ${path===id?'selected':''}>${label}</option>`).join('')}</select></label>
@@ -70,17 +71,17 @@ export function renderIsoSolverPanelHtml(iso) {
           return `<option value="${m.id}" ${iso.solverMode === m.id ? 'selected' : ''}>${esc(tag ? m.label + ' [' + tag + ']' : m.label)}</option>`;
         }).join('')}
       </select>
-    </details>
+    </details>`:''}
     <div class="iso-solver-controls">
       ${running
         ? `<button type="button" class="iso-cancel-btn" data-iso-cancel-solve>Cancel</button>`
-        : `<button type="button" class="iso-apply-btn" data-iso-run-solve ${canSolve ? '' : 'disabled'}>Solve Isolated</button>`}
+        : `<button type="button" class="iso-apply-btn" data-iso-run-solve ${canSolve ? '' : 'disabled'}>${rustSelected(iso)?'Solve reviewed cold reference':'Solve Isolated'}</button>`}
       <button type="button" class="iso-mini-btn ${iso.overlay.heatmap ? 'is-on' : ''}" data-iso-overlay="heatmap">Stress</button>
       <button type="button" class="iso-mini-btn ${iso.overlay.displaced ? 'is-on' : ''}" data-iso-overlay="displaced">Displ</button>
       <button type="button" class="iso-mini-btn ${iso.overlay.reactions ? 'is-on' : ''}" data-iso-overlay="reactions" title="Toggle support load and reaction vectors">Supports</button>
       <button type="button" class="iso-mini-btn" data-iso-cycle-scale title="Cycle deflection scale">${(iso.overlay.dispScaleMode ?? 'auto') === 'auto' ? '×Auto' : `×${iso.overlay.dispScaleMode}`}</button>
     </div>
-    ${renderIsoContactSettings(iso)}${renderIsoCaseSelector(iso.job)}${renderIsoCaseInputViews(iso)}
+    ${renderIsoContactSettings(iso)}${renderIsoCaseSelector(iso.job)}${rustSelected(iso)?'':renderIsoCaseInputViews(iso)}
     ${fresh&&iso.job.raw?.contactAnalysis?`<div class="${failed?'iso-warn-box':'iso-solver-controls'}">
       ${failed?'<b>Contact equilibrium incomplete</b>':''}
       ${failed||iso.solverConfig?.contactFriction!==false?`<button type="button" class="iso-mini-btn" data-contact-review>${failed?'Review convergence':'Friction sensitivity'}</button>`:''}</div>`:''}

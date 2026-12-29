@@ -4,13 +4,13 @@ import {invalidateIsoResults} from './isoSolveJob.js';
 import {rustOptions,rustSelected,rustReviewCurrent,refs,matches,getCiiPayload} from './isoRustOptions.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(value,label,actual)=>`<option value="${value}" ${actual===value?'selected':''}>${label}</option>`;
-const fileRow=(iso,key,label,accept)=>`<label>${label} <input type="file" accept="${accept}" data-rust-file="${key}"> ${esc(iso.rustFileNames?.[key]??'No file')}</label>`;
+const fileRow=(iso,key,label,accept)=>`<label>${label} <input type="file" style="max-width:100%" accept="${accept}" data-rust-file="${key}"> ${esc(iso.rustFileNames?.[key]??'No file')}</label>`;
 export function renderIsoRustPanel(iso){
  const o=rustOptions(iso),on=rustSelected(iso),prior=o.source==='PRIOR',review=rustReviewCurrent(iso)?iso.rustReview:null,s=review?.summary;
  const ref=iso.job?.raw?.rustReference,done=iso.job?.status==='DONE'&&ref;
  const fractions=ref?.receipt?.result?.caseHistory?.filter(h=>h.accepted).map(h=>h.fraction)??[];
  const rejected=ref?.receipt?.result?.caseHistory?.filter(h=>!h.accepted).length??0;
- return `<section class="iso-rust-panel" style="display:grid;gap:6px" data-rust-panel>
+ return `<section class="iso-rust-panel" style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;overflow-wrap:anywhere" data-rust-panel>
  <label>Solver engine <select data-rust-engine aria-label="Solver engine">
  ${opt('EXISTING','Existing (default)',o.engine)}${opt('RUST','Rust V1.3 High Precision',o.engine)}${opt('COMPARE','Compare Both (cold reference)',o.engine)}</select></label>
  ${on?`<p>Cold mechanical reference only. OPE / pressure / thermal / EXP / OCC and B31.3 code checks are NOT EVALUATED. No automatic fallback.</p>
@@ -33,7 +33,7 @@ export function renderIsoRustPanel(iso){
  ${done?`<div data-rust-receipt><strong>Accepted numerical cold reference · code NOT EVALUATED</strong><p>Mass ${ref.massKg.toFixed(6)} kg · ${fractions.length} accepted · ${rejected} rejected · ${esc(ref.route)}</p>
  <p>Receipt SHA-256: ${esc(ref.receipt.receiptSha256)}</p>
  ${ref.route==='PRIOR_SOURCE_REFERENCE'?'<p>Separate signed reference; no canvas overlay or current-drawing qualification.</p>':''}
- ${ref.comparison?`<details data-iso-case-detail="rust-compare"><summary>Existing solver comparison · ${esc(ref.comparison.status)}</summary><pre style="white-space:pre-wrap">${esc(JSON.stringify(ref.comparison,null,2))}</pre></details>`:''}
+ ${ref.comparison?`<details data-iso-case-detail="rust-compare"><summary>Existing solver comparison · ${esc(ref.comparison.status)}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%">${esc(JSON.stringify(ref.comparison,null,2))}</pre></details>`:''}
  <button type="button" class="iso-mini-btn" data-rust-download>Download accepted Rust receipt JSON</button>
  <button type="button" class="iso-mini-btn" data-rust-signed>Download signed source-axis results JSON</button>
  </div>`:''}`:''}</section>`;
