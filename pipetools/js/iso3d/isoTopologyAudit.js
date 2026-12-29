@@ -1,3 +1,4 @@
+import {renderCiiExternalObservation,bindCiiExternalObservation} from './isoCiiExternalObservationView.js';
 import {renderCiiConsumedCarrier,bindCiiConsumedCarrier} from './isoCiiConsumedCarrierView.js';
 import {renderCiiAnchorGroup,bindCiiAnchorGroup} from './isoCiiAnchorGroupView.js';
 import {renderCiiMicroSpan,bindCiiMicroSpan} from './isoCiiMicroSpanView.js';
@@ -44,6 +45,7 @@ export function renderIsoTopologyAudit(iso,topo) {
     ${renderCiiMaterialReview(iso)}
     ${renderCiiDisplayClosure(iso)}
     ${renderCiiRigidSpan(iso)}
+    ${renderCiiExternalObservation(iso)}
     ${renderCiiExactBendGroup(iso)}
     ${renderCiiMicroSpan(iso)}
     ${renderCiiReducerReview(iso)}
@@ -68,6 +70,7 @@ export function bindIsoTopologyAudit(root,state,commit,rerender) {
   bindCiiMaterialReview(audit,state,commit,rerender);
   bindCiiDisplayClosure(audit,state,commit,rerender);
   bindCiiRigidSpan(audit,state,commit,rerender);
+  bindCiiExternalObservation(audit,state,rerender);
   bindCiiExactBendGroup(audit,state,commit,rerender);
   bindCiiMicroSpan(audit,state,commit,rerender);
   bindCiiReducerReview(audit,state,commit,rerender);
