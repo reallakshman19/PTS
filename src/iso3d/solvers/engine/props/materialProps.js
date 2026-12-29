@@ -72,7 +72,7 @@ export function isoBundleMaterialChoices(){
 export function isoScreeningMaterialDensity(seg,settings){
  const meta=seg.meta??{}, material=String(seg.material??'').trim();
  if(settings.isoMaterialMassScreening!==true || meta.rigid || meta.dryMassUnavailable ||
-   !(meta.sourceComponentId||meta.materialBasis==='user'||meta.materialBasis==='catalogue'&&STAINLESS_PIPE_GRADES.SS.includes(material)) ||
+   !(meta.sourceDensityScreening===true||meta.materialBasis==='user'||meta.materialBasis==='catalogue'&&STAINLESS_PIPE_GRADES.SS.includes(material)) ||
    !['PIPE','ELBOW','REDUCER','TEE'].includes(seg.type))return null;
  if(materialSourceRecord(settings.engineeringData,material))return null;
  const family=material?normalizeMaterialKey(material):'Carbon Steel';

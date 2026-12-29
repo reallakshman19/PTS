@@ -98,6 +98,10 @@ export function importIsoSourceSupports(doc, g, { anchorById, compById, explicit
     if(host.host.confidence==='EXPLICIT_ENGINEERING'&&compById.get(host.host.componentId)?.rawAttributes?.SOURCE==='pipetools-iso3d')explicitAnchors.set(sup.supportAnchorId,targetNodeId);
     const r = sup.restraint ?? {};
     const source = compById.get(sup.componentId), editorPreset = source?.rawAttributes?.['PIPETOOLS-SUPPORT-PRESET'];
+    const label=source?.rawAttributes?.['PIPETOOLS-SUPPORT-LABEL'];
+    const generatedHost=/^(?:ISO-EDIT:)*SUP_N\d+$/.test(source?.id??'')&&compById.get(host.host.componentId)?.rawAttributes?.SOURCE==='pipetools-iso3d';
+    const supportLabel=source?.rawAttributes?.SOURCE==='pipetools-iso3d'&&typeof label==='string'&&label.trim()?label:
+      generatedHost&&typeof source?.name==='string'&&source.name.trim()?source.name:sup.componentId;
     const legacy = !editorPreset && /^SUP_N\d+$/.test(source?.id ?? '') && compById.get(host.host.componentId)?.rawAttributes?.SOURCE === 'pipetools-iso3d';
     const marked = isoVerticalSupport(editorPreset), mapped = mapSupportPreset(sup);
     const additional = Array.isArray(r.additionalRestraints) ? r.additionalRestraints : [];
@@ -162,7 +166,7 @@ export function importIsoSourceSupports(doc, g, { anchorById, compById, explicit
     const res = applyNodeSupport(doc, targetNodeId, {
       preset, tangentAxis:tangent, stiffnessNPerMm: stiffness, sideFriction, sourceVectors:vectors,
       gapMm: input?.gapMm ?? r.gap, frictionCoefficient: bearing?.frictionCoefficient ?? r.frictionCoefficient,
-      normalStiffnessNPerMm: input?.normalStiffnessNPerMm ?? r.normalStiffness, supportLabel: sup.componentId,
+      normalStiffnessNPerMm: input?.normalStiffnessNPerMm ?? r.normalStiffness, supportLabel,
       ...(input?.mappedRest ? { sourceSupportId:sup.id } : {}),
       clearances:clearances?.length ? clearances : undefined, unconfirmedGaps,
     });

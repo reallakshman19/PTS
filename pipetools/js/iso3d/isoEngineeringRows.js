@@ -23,6 +23,7 @@ export function engineeringRows(iso,{doc,config},mode) {
       {nodeId:d?.nodeId??'',reason:d?.reason??''},{note:issue+' · Source coordinates '+JSON.stringify(anchor?.point??anchor?.coords??null),canRemove:!!d});
   });
   const runtime=[];
+  if(iso.rustError)runtime.push(iso.rustError);
   if(iso.job?.status==='ERROR'&&iso.job.error)runtime.push(iso.job.error);
   if(iso.job?.status==='DONE'){
     if(iso.job.raw?.contactFailure)runtime.push('Contact equilibrium failed. '+iso.job.raw.contactFailure.reason);
@@ -41,8 +42,11 @@ export function engineeringRows(iso,{doc,config},mode) {
       /pipe segment|wall|reducer|rigid link|arc |temperature|material|section/i.test(b)?'Members':
       /restrain|mechanism|support near|stable|rigid body/i.test(b)?'Supports':
       /contact|control|friction|default|increment|tolerance|stiffness|ramp|gap/i.test(b)?'Settings':'Inputs';
-    const historical=!ready.blockers.includes(b);
-    return row(b,[historical?'Last run':'Blocked',sheet,b],b,{jump:sheet,target:/HYD/.test(b)?'hydrotest':/OPE2/.test(b)?'OPE2':target?.id,readonly:true,
+    const historical=!ready.blockers.includes(b)&&iso.rustError!==b;
+    const field=iso.rustError===b?(/Poisson ratio/i.test(b)?'meta.poisson':/elastic modulus/i.test(b)?'meta.modulusMPa':
+      /rigid dry mass/i.test(b)?'meta.massKg':/COG centreline|COG override/i.test(b)?'meta.massCenterFraction':
+      /clearance|source gaps|gap and friction/i.test(b)?'clearances':/finite normal stiffness/i.test(b)?'normalStiffnessNPerMm':undefined):undefined;
+    return row(b,[historical?'Last run':'Blocked',sheet,b],b,{jump:sheet,target:/HYD/.test(b)?'hydrotest':/OPE2/.test(b)?'OPE2':target?.id,field,readonly:true,
       note:historical?'Previous solve only. Apply any corrections and run Check again.':null});
   });
   const residuals=iso.job?.status==='DONE'?[iso.job.raw,...Object.values(iso.job.cases??{})]
@@ -73,6 +77,7 @@ export function engineeringRows(iso,{doc,config},mode) {
   const last=iso.job?.raw;
   const notices=new Set(ready.warnings);
   if(iso.job?.error)notices.add('Last run · '+iso.job.error);
+  if(iso.rustError)notices.add('Rust cold reference · '+iso.rustError);
   if(last){
     notices.add('Last run · '+iso.job.status+' · '+last.status);
     for(const w of last.raw?.warnings??last.warnings??[])notices.add('Last run · '+w);

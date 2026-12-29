@@ -1,5 +1,6 @@
 import { DEFAULT_BUNDLE_DEFAULTS } from '../settings/settingsStore.js';
 import { BUNDLE_SUBTABS } from './bundleConfig.js';
+import { rememberAnalysisView } from './analysisNavigationModel.js';
 import { convertValue, defaultMaterialKey } from './bundleMath.js';
 
 const VALID_TABS = new Set(BUNDLE_SUBTABS.map((t) => t.id));
@@ -87,7 +88,7 @@ export function createSimpSegment(axis = 'X', len = 5) {
 
 export function setBundleSubTab(state, tabId) {
   if (!VALID_TABS.has(tabId)) return state;
-  return { ...state, activeSubTab: tabId };
+  return rememberAnalysisView(state, tabId);
 }
 
 export function toggleBundleUnits(state, nextUnits) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {findBrowserExecutable,startStaticServer,launchBrowserCdp} from './browserHarness.mjs';
+import {findBrowserExecutable,startStaticServer,launchBrowserCdp,selectAnalysisToolInDocument} from './browserHarness.mjs';
 
 test('headless browser visual QA across all 28 DXF fixture cards and live PipeTools UI', async (t) => {
   const exe = findBrowserExecutable();
@@ -393,11 +393,11 @@ test('headless browser visual QA across all 28 DXF fixture cards and live PipeTo
         }
         const iframeCountOnBundle = document.querySelectorAll('iframe').length;
 
-        document.querySelector('[data-bundle-nav="rack"]')?.click();
+        await (${selectAnalysisToolInDocument.toString()})('rack');
         await new Promise((r) => setTimeout(r, 180));
         const rackCanvasReady = Boolean(document.getElementById('canvas-rack-plan')?.width > 100);
 
-        document.querySelector('[data-bundle-nav="simp"]')?.click();
+        await (${selectAnalysisToolInDocument.toString()})('simp');
         await new Promise((r) => setTimeout(r, 180));
         const simpCanvasReady = Boolean(document.getElementById('canvas-simp-3d')?.width > 100);
 
@@ -489,7 +489,7 @@ test('headless browser visual QA across all 28 DXF fixture cards and live PipeTo
           bundleSync.dispatchEvent(new Event('change', { bubbles: true }));
           await new Promise((r) => setTimeout(r, 120));
         }
-        document.querySelector('[data-bundle-nav="screening2d"]')?.click();
+        await (${selectAnalysisToolInDocument.toString()})('screening2d');
         await new Promise((r) => setTimeout(r, 150));
         const bundleScreeningReady = /Screening results|Linked static results/i.test(document.getElementById('solver-results')?.textContent || '');
 

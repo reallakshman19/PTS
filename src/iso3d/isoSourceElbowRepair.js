@@ -1,7 +1,9 @@
 import { ciiNodeId } from './isoCiiNodeIdentity.js';
 import { isIsoNodeUnrestrained } from './isoFittingFitters.js';
 import { pushIsoHistory } from './isoRouteModel.js';
-import { computeElbowArcMeta, externalFittingMaterial, resolveComponentOdWall } from './isoUxmlAttrHelper.js';
+import { restoreGeneratedElbowMass } from './isoDryMassAuthority.js';
+import { computeElbowArcMeta, externalFittingMaterial, resolveComponentOdWall,extractExternalProcessMeta } from './isoUxmlAttrHelper.js';
+import {ciiFarTangentWitness,validateCiiFarCarrier} from './cii14/ciiFarTangentReview.js';
 import { isoCornerStatus } from './isoCornerReview.js';
 
 // Only used to initialize the editable preview. Never apply it silently on import.
@@ -24,7 +26,7 @@ const rounded = value => Number(value.toFixed(3));
 const asTolerance = raw => typeof raw==='string' && !raw.trim() || raw==null ? NaN : Number(raw);
 const validTolerance = n => Number.isFinite(n) && n>=0 && n<=500;
 
-export function fitImportedIsoElbow(doc,graph,component,scale,rawTolerance) {
+export function fitImportedIsoElbow(doc,graph,component,scale,rawTolerance,options={}) {
   const tolerance = asTolerance(rawTolerance);
   if (!validTolerance(tolerance)) return fail('Enter an elbow tolerance from 0 to 500 mm.');
   const anchors = new Map(graph.anchors.map(anchor=>[anchor.id,anchor]));
@@ -36,8 +38,9 @@ export function fitImportedIsoElbow(doc,graph,component,scale,rawTolerance) {
   const corners = doc.nodes.filter(node=>(!sourceBendId || node.meta?.sourceNodeId === sourceBendId) && distance(xyz(node),cp)<=FLOOR_MM);
   if (corners.length!==1 || !isIsoNodeUnrestrained(corners[0])) return fail('The source corner is ambiguous or carries a restraint.');
   const [corner]=corners, center=xyz(corner);
+  const far=ciiFarTangentWitness(doc,graph,component,corner,options);
   if (corner.meta?.equipmentLoads?.length || corner.meta?.loads || corner.meta?.movement || corner.meta?.nodeName ||
-      corner.meta?.equipmentJoint || corner.meta?.flangeJoint || doc.caseInputs?.OPE2?.nodeOverrides?.[corner.id] || graph.supports.some(support=>{
+      corner.meta?.equipmentJoint || corner.meta?.flangeJoint || doc.caseInputs?.OPE2?.nodeOverrides?.[corner.id] || !far&&graph.supports.some(support=>{
     const at=point(anchors.get(support.supportAnchorId)?.point,scale);
     return at && distance(at,center)<=FLOOR_MM;
   })) return fail('The source corner has a node name, support, equipment or case-specific input that needs review.');
@@ -61,10 +64,12 @@ export function fitImportedIsoElbow(doc,graph,component,scale,rawTolerance) {
     return candidates.length===1?{...candidates[0],takeout}:null;
   });
   if (portsOnRays.some(ray=>!ray) || portsOnRays[0].seg===portsOnRays[1].seg) return fail('Source ports do not identify the two pipe axes.');
+  if(far&&!validateCiiFarCarrier(graph,component,portsOnRays))return fail('Original incoming/far carrier ownership is ambiguous.');
   const detail=portsOnRays.map(ray=>`${ray.seg.id} ${rounded(ray.span)} mm / C2E ${rounded(ray.takeout)} mm`).join(' · ');
   const eps=1e-8;
   if (portsOnRays.some(ray=>ray.span+eps<ray.takeout-tolerance)) return fail(detail+' · Leg shortfall exceeds tolerance.');
   const ends=portsOnRays.map(ray=>Math.abs(ray.span-ray.takeout)<=tolerance+eps);
+  if(far&&ends[1])return fail('Far support tangent already occupied; station cannot be merged.');
   const snapped=portsOnRays.filter((_,i)=>ends[i]);
   const cut=snapped[0]?.span ?? portsOnRays[0].takeout;
   if (portsOnRays.some((ray,i)=>Math.abs(cut-ray.takeout)>tolerance+eps ||
@@ -77,12 +82,13 @@ export function fitImportedIsoElbow(doc,graph,component,scale,rawTolerance) {
   const tangentNodes=portsOnRays.map((ray,i)=>{
     if (ends[i]) return ray.other;
     const [x,y,z]=along(center,ray.u,cut);
-    const node={id:`N${nextNodeSeq++}`,x,y,z,meta:{fittingKind:'ELBOW_PORT'}};
+    const node=far&&i===1?{...corner,x,y,z,meta:{...corner.meta,fittingKind:'ELBOW_PORT',ciiReviewedFarTangent:{element:far.element,originalCorner:center}}}:{id:'N'+nextNodeSeq++,x,y,z,meta:{fittingKind:'ELBOW_PORT'}};
     nextNodes.push(node);
     return node;
   });
   const arc=computeElbowArcMeta(xyz(tangentNodes[0]),center,xyz(tangentNodes[1]),cut);
   if (!arc.arc) return fail(detail+' · The source tangent ports do not form an arc.');
+  if(far&&(Math.abs(arc.bendRadiusMm-far.sourceRadiusMm)>1e-6||distance(xyz(tangentNodes[1]),ep2)>FLOOR_MM))return fail('Protected support requires its exact original far tangent and radius.');
   const nextSegments=doc.segments.filter(seg=>!portsOnRays.some((ray,i)=>ends[i] && ray.seg.id===seg.id)).map(seg=>{
     const i=portsOnRays.findIndex(ray=>ray.seg.id===seg.id);
     return i<0 ? seg : {...seg,[portsOnRays[i].atStart?'startNodeId':'endNodeId']:tangentNodes[i].id};
@@ -105,14 +111,16 @@ export function fitImportedIsoElbow(doc,graph,component,scale,rawTolerance) {
   const fittingMaterial=externalFittingMaterial(component);
   nextSegments.push({id:bendId,type:'ELBOW',startNodeId:tangentNodes[0].id,endNodeId:tangentNodes[1].id,diameter,thickness,
     material:fittingMaterial?fittingMaterial.material:incoming.material,
-    meta:{...meta,...fittingMaterial?.meta,...arc,sourceComponentId:component.id,sourceSegmentId:null,sourceLineRef:component.pipelineRef,absorbedSourceEnds,
+    meta:{...restoreGeneratedElbowMass(meta,extractExternalProcessMeta(component).meta,component),...fittingMaterial?.meta,...arc,sourceComponentId:component.id,sourceSegmentId:null,sourceLineRef:component.pipelineRef,absorbedSourceEnds,
       ...(raw['PIPETOOLS-LINE-NO']?{lineNo:raw['PIPETOOLS-LINE-NO']}:{}),
       ...(raw['PIPETOOLS-BULK-ELBOW-RATIO']?{bulkTopologyRatio:Number(raw['PIPETOOLS-BULK-ELBOW-RATIO'])}:{}),
       ...(raw['BEND-FACTOR-METHOD']?{bendFactorMethod:raw['BEND-FACTOR-METHOD']}:{}),
       ...(raw['BEND-PRESSURE-CORRECTION']?{bendPressureCorrection:raw['BEND-PRESSURE-CORRECTION']}:{}),
       pipe:{od_mm:diameter,wall_mm:thickness},od_mm:diameter,wall_mm:thickness,c2eMm:cut,
       sectionUnavailable:thickness==null,catalogFittingBasis:'SOURCE_BEND_C2E',catalogRowId:raw['CATALOGUE-RECORD-ID'] ?? null}});
-  return {ok:true,detail:detail+(snapped.length?' · Reuse '+snapped.map(ray=>ray.other.id).join(', '):' · Trim both legs'),
+  const farReceipt=far?{...far,recordId:component.id,nodeId:corner.id,originalCorner:center,farTangent:xyz(tangentNodes[1]),authority:'EXPLICIT_NATIVE_FAR_TANGENT_REVIEW_ONLY'}:null;
+  const radiusText=' · radius '+rounded(Number(raw['BEND-RADIUS-MM']??arc.bendRadiusMm))+' → '+rounded(arc.bendRadiusMm)+' mm';
+  return {ok:true,farReceipt,detail:detail+(snapped.length?' · Reuse '+snapped.map(ray=>ray.other.id).join(', '):' · Trim both legs')+radiusText+(far?' · station '+far.station+' support: '+center.join(' / ')+' → '+xyz(tangentNodes[1]).join(' / ')+' mm':''),
     doc:{...doc,nodes:nextNodes,segments:nextSegments,nextNodeSeq,nextSegSeq:doc.nextSegSeq+1,
       activeNodeId:tangentNodes[1].id,selectedNodeId:null,selectedSegmentId:bendId}};
 }
@@ -128,7 +136,7 @@ export function includeIsoInsertedElbows(graph,insertedElbows) {
     anchors:[...graph.anchors,...insertedElbows.flatMap(record=>record.anchors)]};
 }
 
-export function planIsoSourceElbowRepairs(doc,rawTolerance,selectedIds=null) {
+export function planIsoSourceElbowRepairs(doc,rawTolerance,selectedIds=null,options={}) {
   const tolerance=asTolerance(rawTolerance);
   if (!validTolerance(tolerance)) return fail('Enter an elbow tolerance from 0 to 500 mm.');
   const source=doc.sourceMap, baseline=doc.sourceTopologyBaseline ?? source;
@@ -137,17 +145,18 @@ export function planIsoSourceElbowRepairs(doc,rawTolerance,selectedIds=null) {
   const candidates=source.graph.components.filter(component=>component.type==='ELBOW' && !component.segmentIds?.length &&
     doc.importWarnings?.some(message=>message.startsWith(component.id+':') && message.endsWith('Source corner retained.')));
   const selected=selectedIds && new Set(selectedIds);
-  const results=[], repairs={...baseline.repairs};
+  const results=[], repairs={...baseline.repairs},farReceipts=[];
   let live=doc, original={...doc,nodes:baseline.nodes,segments:baseline.segments};
   for (const component of candidates) {
     if (selected && !selected.has(component.id)) continue;
-    const candidate=fitImportedIsoElbow(live,source.graph,component,source.scale,tolerance);
-    const baseFit=candidate.ok && fitImportedIsoElbow(original,source.graph,component,source.scale,tolerance);
+    const candidate=fitImportedIsoElbow(live,source.graph,component,source.scale,tolerance,options);
+    const baseFit=candidate.ok && fitImportedIsoElbow(original,source.graph,component,source.scale,tolerance,options);
     if (!candidate.ok || !baseFit?.ok) { results.push({id:component.id,error:candidate.error ?? baseFit.error}); continue; }
     live=candidate.doc;
     original=baseFit.doc;
     repairs[component.id]=tolerance;
-    results.push({id:component.id,detail:candidate.detail});
+    if(candidate.farReceipt)farReceipts.push(candidate.farReceipt);
+    results.push({id:component.id,detail:candidate.detail,farReceipt:candidate.farReceipt});
   }
   const fixed=results.filter(result=>!result.error);
   if (!fixed.length) return { ...fail(results.length?'No selected source elbow fits within tolerance.':'No unresolved source elbows found.'),results };
@@ -160,6 +169,7 @@ export function planIsoSourceElbowRepairs(doc,rawTolerance,selectedIds=null) {
     else if (!original.nodes.some(n=>n.id===anchors[anchor.id])) delete anchors[anchor.id];
   }
   return {ok:true,results,doc:{...live,history:pushIsoHistory(doc).history,
+    ...(farReceipts.length?{cii14SourceReview:{...doc.cii14SourceReview,farTangentReviews:[...(doc.cii14SourceReview.farTangentReviews??[]),...farReceipts]}}:{}),
     importWarnings:doc.importWarnings.filter(message=>!fixed.some(({id})=>message.startsWith(id+':') && message.endsWith('Source corner retained.'))),
     sourceTopologyBaseline:{...(baseline.insertedElbows?{insertedElbows:baseline.insertedElbows}:{}),
       nodes:original.nodes,segments:original.segments,anchors,repairs}}};

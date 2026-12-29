@@ -10,6 +10,7 @@ const present = value => value != null && value !== '';
 
 export function validateIsoFrameSettings(config = {}) {
   const issues = [];
+  if (config.isoMaterialMassScreening!=null&&typeof config.isoMaterialMassScreening!=='boolean')issues.push('Choose whether to allow dry-density screening.');
   if (present(config.pressureAxialBasis) && !PRESSURE_AXIAL_BASIS_OPTIONS.includes(config.pressureAxialBasis)) {
     issues.push('Choose a supported default pressure axial basis.');
   }

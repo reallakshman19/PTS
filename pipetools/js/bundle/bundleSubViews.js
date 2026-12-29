@@ -26,7 +26,7 @@ export function renderLoopSubView(state, solved) {
   const material = bundleMaterialChoices(state,lp);
   const materialIssue = material.issues.find(issue=>issue.field==='mat')?.message;
   const legacy = lp.model === 'LEGACY_WORKBOOK';
-  return `<div class="solver-split">
+  return `<div class="solver-split analysis-model-grid">
     <section class="bundle-card" id="solver-inputs" tabindex="-1">
       <div class="bundle-card-head"><h3>Loop inputs</h3></div>
       ${legacy ? '<div class="solver-notice solver-actions"><strong>Saved workbook study</strong><button type="button" data-loop-use-physical>Use physical route</button></div>' : ''}
@@ -58,16 +58,16 @@ export function renderLoopSubView(state, solved) {
       </fieldset>
     </section>
     <div class="solver-stack">
+      <section class="bundle-canvas-wrap" id="solver-drawing" tabindex="-1">
+        <div class="bundle-canvas-bar"><h3>Loop plan</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-loop">Reset view</button></div></div>
+        <canvas id="canvas-loop" aria-label="Plan of the expansion loop, dimensions in ${esc(u.lenLg)}"></canvas>
+      </section>
       <section class="bundle-card solver-result" id="solver-results" tabindex="-1">
         <div class="bundle-card-head"><h3>${legacy?'Archived worksheet result':'Loop results'}</h3><span class="bundle-status-pill ${solved.valid && solved.status === 'PASS' ? 'pass' : !solved.valid || solved.status === 'FAIL' ? 'fail' : ''}" id="loop_out_status" role="status">${esc(solved.valid ? solved.status : legacy ? 'NOT APPLICABLE' : 'INPUTS NEEDED')}</span></div>
         <p class="solver-result-basis">${solved.physical?'Physical '+esc(solved.shape??'')+(solved.stressBasis?' · '+esc(solved.stressBasis):''):'Four-elbow U worksheet'}</p>
         ${solved.valid ? `<p class="solver-result-basis">Method used · ${esc(staticMethodLabel(solved.methodId))} · Stress ${solved.utilization==null?'unassessed':'assessed'}</p>${metrics([[`Screening stress (${u.stress})`, num(solved.saDisplay, 1), 'loop_out_stress_a'], [`Thermal growth (${u.lenSm})`, num(solved.netExpDisplay, 2), 'loop_out_ds'], [`Peak axial force (${u.force})`, intFmt(solved.fxDisplay), 'loop_out_fx']])}` : ''}
         ${renderSolverDiagnostics(solved,{targets:legacy?{}:{s:'loop_inp_s',h:'loop_inp_h',w:'loop_inp_w',sch:'loop_inp_sch',mat:'loop_inp_mat',temp:'loop_inp_temp',installTemp:'loop-install-temperature',guideLeft:'loop-guide-left',guideRight:'loop-guide-right'}})}
         ${solved.valid ? `<details class="solver-disclosure" data-n3-section="loop-decision"><summary>Governing case and engineering decision</summary>${renderDesignDecision(loopDecision(solved),{loop:true,stressUnit:u.stress,forceUnit:u.force})}</details>` : ''}
-      </section>
-      <section class="bundle-canvas-wrap" id="solver-drawing" tabindex="-1">
-        <div class="bundle-canvas-bar"><h3>Loop plan</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-loop">Reset view</button></div></div>
-        <canvas id="canvas-loop" aria-label="Plan of the expansion loop, dimensions in ${esc(u.lenLg)}"></canvas>
       </section>
     </div>
   </div>
@@ -95,10 +95,10 @@ export function renderRackSubView(state, solved) {
     <td>${intFmt(out.hydroBent)}</td><td>${intFmt(out.fricBent)}</td><td>${intFmt(out.fricAnch)}</td>
     <td>${intFmt(out.windBent)}</td><td>${num(out.thermalDisp, 2)}</td><td>${intFmt(out.force)}</td>
     <td>${num(out.stress, 1)}</td><td>${num(out.freq, 2)}</td>
-    <td><span class="bundle-status-pill ${out.status === 'PASS' ? 'pass' : 'fail'}">${esc(out.status)}</span></td>
+    <td><span class="bundle-status-pill ${out.status === 'PASS' ? 'pass' : out.status === 'FAIL' ? 'fail' : ''}">${esc(out.status)}</span></td>
   </tr>`).join('');
 
-  return `<div class="solver-split">
+  return `<div class="solver-split analysis-rack-grid">
     <section class="bundle-card" id="solver-inputs" tabindex="-1">
       <div class="bundle-card-head"><h3>Rack lines</h3><button class="solver-primary" type="button" id="rack_btn_add_row">Add line</button></div>
       ${state.rackRows.length ? renderRackEditors(state, solved, u) : '<p>Add a line or copy one from Section Designer to begin.</p>'}
@@ -107,19 +107,20 @@ export function renderRackSubView(state, solved) {
       </details>
     </section>
     <div class="solver-stack">
+      <div id="solver-drawing" class="bundle-rack-canvases" tabindex="-1">
+        <section class="bundle-canvas-wrap"><div class="bundle-canvas-bar"><h3>Rack cross-section</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-rack-section">Reset view</button></div></div><canvas id="canvas-rack-section" aria-label="Pipe arrangement in rack cross-section"></canvas></section>
+        <section class="bundle-canvas-wrap"><div class="bundle-canvas-bar"><h3>Loop plan</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" aria-label="Decrease drawing text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" aria-label="Increase drawing text size">F+</button><button class="detail-icon-btn" type="button" data-rack-zoom="reset">Reset view</button></div></div><canvas id="canvas-rack-plan" aria-label="Plan view of the rack and expansion loops"></canvas></section>
+      </div>
       <section class="bundle-card solver-result" id="solver-results" tabindex="-1">
         <div class="bundle-card-head"><h3>Rack screening results</h3><span class="bundle-status-pill ${solved.globalStatus === 'PASS' ? 'pass' : solved.globalStatus === 'FAIL' ? 'fail' : ''}" id="rack_out_status" role="status">${esc(solved.globalStatus)}</span></div>
-        ${solved.rows.map((result, index) => `<article class="solver-result-line"><div><strong>Line ${index + 1}</strong><span>${esc(result.status)}</span></div>${metrics([['Thermal stress', `${num(result.stress, 1)} ${u.stress}`], ['Operating load / bent', `${intFmt(result.opBent)} ${u.force}`], ['Frequency estimate', `${num(result.freq)} Hz`]])}</article>`).join('')}
+        <div class="bundle-table-scroll" tabindex="0" aria-label="Batch rack line summary"><table class="bundle-table analysis-rack-summary"><thead><tr><th>Line</th><th>Stress (${esc(u.stress)})</th><th>Op / bent (${esc(u.force)})</th><th>Freq (Hz)</th><th>Status</th></tr></thead><tbody>${solved.rows.map((result,index)=>`<tr><th scope="row">${solverLink('rack-line-'+esc(result.id),'L'+(index+1),'analysis-line-link')}</th><td>${num(result.stress,1)}</td><td>${intFmt(result.opBent)}</td><td>${num(result.freq)}</td><td><span class="bundle-status-pill ${result.status==='PASS'?'pass':result.status==='FAIL'?'fail':''}">${esc(result.status)}</span></td></tr>`).join('')}</tbody></table></div>
+        ${solved.rows.filter(row=>row.errors?.length||row.warnings?.length).length?`<p class="solver-notice" role="status">${solved.rows.filter(row=>row.errors?.length||row.warnings?.length).length} line(s) require review. See support schedules and load cases below.</p>`:''}
         <details class="solver-disclosure" data-n3-section="rack-screening-table"><summary>All estimated loads and stresses</summary>
           <p class="muted">Bent loads use straight spans. Friction, wind and frequency are screening estimates.</p>
           <div class="bundle-table-scroll" tabindex="0" aria-label="Estimated loads by line"><table class="bundle-table"><thead><tr><th class="sticky-col">Line</th><th>Dead (${esc(u.force)})</th><th>Op (${esc(u.force)})</th><th>Hydro (${esc(u.force)})</th><th>Fric/Bent (${esc(u.force)})</th><th>Fric/Anch (${esc(u.force)})</th><th>Wind (${esc(u.force)})</th><th>Δs (${esc(u.lenSm)})</th><th>Force (${esc(u.force)})</th><th>Stress (${esc(u.stress)})</th><th>Freq (Hz)</th><th>Status</th></tr></thead><tbody>${outRows}</tbody></table></div>
         </details>
         ${solverLink('rack-support-schedules', 'View support schedules')}
       </section>
-      <div id="solver-drawing" class="bundle-rack-canvases" tabindex="-1">
-        <section class="bundle-canvas-wrap"><div class="bundle-canvas-bar"><h3>Rack cross-section</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-rack-section">Reset view</button></div></div><canvas id="canvas-rack-section" aria-label="Pipe arrangement in rack cross-section"></canvas></section>
-        <section class="bundle-canvas-wrap"><div class="bundle-canvas-bar"><h3>Loop plan</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" aria-label="Decrease drawing text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" aria-label="Increase drawing text size">F+</button><button class="detail-icon-btn" type="button" data-rack-zoom="reset">Reset view</button></div></div><canvas id="canvas-rack-plan" aria-label="Plan view of the rack and expansion loops"></canvas></section>
-      </div>
     </div>
   </div>
   <section class="bundle-card">
@@ -161,7 +162,7 @@ export function renderSimpSubView(state, solved) {
     :legResults.length&&legResults.every(row=>row.status==='PASS')?'within allowable':'unassessed';
   const tone = solved.valid && solved.pass ? 'pass' : ['INVALID', 'SCREEN EXCEEDS LIMIT', 'UNAVAILABLE'].includes(status) ? 'fail' : '';
   const legs = state.simpSegments.map((seg, index) => renderSimpleLegEditor(seg, h, state.pipeCatalogRows, u.lenLg, solved.rows?.[index], u, index, state.simpSegments.length));
-  return `<div class="solver-split">
+  return `<div class="solver-split analysis-model-grid">
     <section class="bundle-card" id="solver-inputs" tabindex="-1">
       <div class="bundle-card-head"><h3>Route legs</h3><button class="solver-primary" type="button" id="simp_btn_add_seg">Add leg</button></div>
       <details class="solver-disclosure" data-n3-section="simple-pipe-defaults"><summary>Route settings · NPS ${esc(h.nps || '—')} · Sch ${esc(h.sch || '—')}</summary>
@@ -182,6 +183,7 @@ export function renderSimpSubView(state, solved) {
       ${legs.join('') || '<p>Add a leg with a direction and length to start the route.</p>'}
     </section>
     <div class="solver-stack">
+      <section class="bundle-canvas-wrap" id="solver-drawing" tabindex="-1"><div class="bundle-canvas-bar"><h3>Isometric route</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-simp-3d">Reset view</button></div></div><canvas id="canvas-simp-3d" aria-label="Isometric view of connected route"></canvas></section>
       <section class="bundle-card solver-result" id="solver-results" tabindex="-1">
         <div class="bundle-card-head"><h3>Route screening results</h3><span class="bundle-status-pill ${tone}" id="simp_out_status" role="status">${esc(status)}</span></div>
         ${solved.valid?`<p class="solver-result-basis">Connected Frame · Method used · ${esc(staticMethodLabel(solved.methodId))} · Stress ${assessment}</p>`:''}
@@ -189,7 +191,6 @@ export function renderSimpSubView(state, solved) {
         ${renderSolverDiagnostics({errors:solved.pending||solved.valid?[]:solved.errors??[solved.error],warnings:solved.warnings},{targets:{mat:'simp_inp_mat',sch:'simp_inp_sch',temp:'simp_inp_temp',installTemp:'simp-install-temperature'}})}
         ${solved.executionError ? solverLink('solver-execution', 'Open run settings to retry') : ''}
       </section>
-      <section class="bundle-canvas-wrap" id="solver-drawing" tabindex="-1"><div class="bundle-canvas-bar"><h3>Isometric route</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-simp-3d">Reset view</button></div></div><canvas id="canvas-simp-3d" aria-label="Isometric view of connected route"></canvas></section>
     </div>
   </div>
   <section class="bundle-card"><div class="bundle-card-head"><h3>Engineering detail</h3></div>

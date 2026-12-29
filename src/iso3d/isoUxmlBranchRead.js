@@ -25,7 +25,7 @@ export function importIsoTeeAssembly({component:c,source:s,sourceParts,anchorByI
   const bOd=e.branchOdMm??d.branchOdMm, bWall=e.branchWallThicknessMm??d.branchWallMm;
   const ports=ends.every(Boolean)&&classifyIsoBranchPorts(ends.map(node=>relative(node,center)));
   const exact=ports?.branch===2 && section(od,wall) && section(bOd,bWall) && baseMeta.sectionBasis!=='preliminary';
-  const mass=baseMeta.massKg??baseMeta.weightKg, generated=c.rawAttributes?.SOURCE==='pipetools-iso3d';
+  const generated=c.rawAttributes?.SOURCE==='pipetools-iso3d', mass=generated?baseMeta.massKg:baseMeta.massKg??baseMeta.weightKg;
   center.meta={...center.meta,fittingKind:'WELDING_TEE',teeComponentId:c.id,...(exact?readIsoSourceBranchCatalog(c):{})};
   const branchPart=sourceParts.find(part=>part.type==='TEE_BRANCH' && [part.startAnchorId,part.endAnchorId].includes(anchors.get('BP')));
   for (let i=0;i<roles.length;i++) {

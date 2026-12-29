@@ -100,7 +100,14 @@
     "pipetools/data/validation/benchmarks/PS-B08.pdf",
     "pipetools/data/validation/benchmarks/PS-B08-OPERATING.project.json",
     "pipetools/data/validation/benchmarks/PS-B08-EMPTY.project.json",
-    "pipetools/data/validation/benchmarks/PS-B08-HYDROTEST.project.json"
+    "pipetools/data/validation/benchmarks/PS-B08-HYDROTEST.project.json",
+    "pipetools/vendor/rust-pipe-stress/manifest.json",
+    "pipetools/vendor/rust-pipe-stress/LICENSE-GPL-3.0.txt",
+    "pipetools/vendor/rust-pipe-stress/source/crates/fea-kernel-rs/Cargo.lock",
+    "pipetools/vendor/rust-pipe-stress/wasm-pkg-seq/fea_kernel_rs.js",
+    "pipetools/vendor/rust-pipe-stress/wasm-pkg-seq/fea_kernel_rs_bg.wasm",
+    "src/iso3d/cii14/native-cyclic/authored_cyclic_condensed.wasm",
+    "pipetools/js/iso3d/isoRustRun.js"
   ],
   "forbiddenPublishedPaths": [
     "docs/Pipedata/Database"

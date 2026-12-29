@@ -3,6 +3,7 @@ import { resolveSupportSpec, supportGapAttributes } from './isoSupportExchange.j
 import { writeIsoAxes } from './isoUxmlAxes.js';
 import { generatedSupportHost } from './isoGeneratedSupportHost.js';
 import { assertIsoSourceCanRegenerate, reconcileIsoSource } from './isoSourceMap.js';
+import { isoSourceComponents,isoSourceDensityScreening } from './isoDryMassAuthority.js';
 import { buildAttrs, inferBore } from './isoUxmlWriteAttributes.js';
 import { isoLineNo } from './isoDesignations.js';
 import { ISO_ELBOW_REPAIR_ATTRIBUTE, ISO_ELBOW_REPAIR_TOLERANCE_MM } from './isoSourceElbowRepair.js';
@@ -29,6 +30,7 @@ const SEG_KIND = Object.freeze({
 
 /** Convert 3D Iso sketch doc into canonical WT01_C2 piping-adapter/v1 AdapterGraph. */
 export function isoDocToPipingAdapterGraph(doc, { now = new Date().toISOString() } = {}) {
+  if(doc?.cii14SourceReview)throw Error('CII14_REVIEW_SOURCE_HOLD: export the versioned native review project instead.');
   const graph=writeIsoSourceBranchCatalog(doc,buildAdapterGraph(doc,now));
   return writeIsoBranchReviews(doc,writeIsoCornerReviews(doc,writeIsoAxes(graph,doc?.sourceMap?.graph)));
 }
@@ -45,7 +47,8 @@ function buildAdapterGraph(doc, now) {
   if (source?.graph) return source.graph;
   assertIsoSourceCanRegenerate(doc,source);
   const defaultLineRef = doc.segments.find((s) => s.meta?.sourceRackLineId)?.meta.sourceRackLineId || 'ISO3D-LINE';
-  const workSegs = structuredClone(doc.segments);
+  const sourceComponents=isoSourceComponents(doc);
+  const workSegs = structuredClone(doc.segments).map(s=>({...s,meta:{...s.meta,sourceDensityScreening:isoSourceDensityScreening(s,sourceComponents)}}));
   const workNodes = new Map(doc.nodes.map((n) => [n.id, { ...n }]));
   const previews = [];
 
@@ -123,7 +126,7 @@ function buildAdapterGraph(doc, now) {
     anchors.push({ id: aid, componentId: cid, role: 'SUPPORT_POINT', point: ptObj(n), meta:nodeMeta(n), sourceField: 'SUPPORT_POINT', confidence: 'EXACT_SOURCE', derivationMethod: 'CEG_ANCHOR', diagnostics: [] });
     ports.push({ id: `${cid}:SUPPORT_POINT`, componentId: cid, anchorId: aid, role: 'SUPPORT_POINT', bore: 200, connectsTo: 'ENDPOINT', maxDegree: 1, diagnostics: [] });
     segments.push({ id: `${cid}:SEG`, componentId: cid, type: 'SUPPORT_ASSOCIATION', startAnchorId: aid, endAnchorId: '', supportAnchorId: '', bore: 200, length: null, lengthUnit: 'MM', diagnostics: [] });
-    components.push({ id: cid, sourceRefs: [{ format: 'CEG', componentId: cid }], type: 'SUPPORT', normalizedType: 'SUPPORT', pipelineRef: lineRef, lineKey: '', refNo: '', seqNo: '', name: n.meta?.isoSupport?.supportLabel || cid, bore: 200, branchBore: null, boreUnit: 'MM', sizeRaw: '200', skey: '', ca: {}, rawAttributes: { 'SUPPORT-KIND': kind, 'PIPELINE-REFERENCE': lineRef, ...supportGapAttributes(n), ...(kind === 'REST' || n.meta?.isoSupport?.preset === 'GUIDE_STOP' ? { 'PIPETOOLS-SUPPORT-PRESET': n.meta?.isoSupport?.preset ?? 'VERTICAL' } : {}) }, normalized: { type: 'SUPPORT', subtype: kind, nps: '', dn: '', schedule: '', classRating: '', facing: '', endType: '', supportKind: kind }, derived: { bore: 200, outletBore: null, branchBore: null, sourceAnchorRolesExplicit: true }, anchorIds: [aid], portIds: [`${cid}:SUPPORT_POINT`], segmentIds: [`${cid}:SEG`], supportId: `${cid}:SUPPORT`, confidence: 'EXACT_SOURCE', diagnostics: [] });
+    components.push({ id: cid, sourceRefs: [{ format: 'CEG', componentId: cid }], type: 'SUPPORT', normalizedType: 'SUPPORT', pipelineRef: lineRef, lineKey: '', refNo: '', seqNo: '', name: n.meta?.isoSupport?.supportLabel || cid, bore: 200, branchBore: null, boreUnit: 'MM', sizeRaw: '200', skey: '', ca: {}, rawAttributes: { SOURCE:'pipetools-iso3d', 'SUPPORT-KIND': kind, 'PIPELINE-REFERENCE': lineRef, ...(n.meta?.isoSupport?.supportLabel?{'PIPETOOLS-SUPPORT-LABEL':n.meta.isoSupport.supportLabel}:{}), ...supportGapAttributes(n), ...(kind === 'REST' || n.meta?.isoSupport?.preset === 'GUIDE_STOP' ? { 'PIPETOOLS-SUPPORT-PRESET': n.meta?.isoSupport?.preset ?? 'VERTICAL' } : {}) }, normalized: { type: 'SUPPORT', subtype: kind, nps: '', dn: '', schedule: '', classRating: '', facing: '', endType: '', supportKind: kind }, derived: { bore: 200, outletBore: null, branchBore: null, sourceAnchorRolesExplicit: true }, anchorIds: [aid], portIds: [`${cid}:SUPPORT_POINT`], segmentIds: [`${cid}:SEG`], supportId: `${cid}:SUPPORT`, confidence: 'EXACT_SOURCE', diagnostics: [] });
     supports.push({ id: `${cid}:SUPPORT`, componentId: cid, supportAnchorId: aid, supportKind: kind, hostCandidates: association?[association.candidate]:[], restraint: rest, diagnostics: association?[]:[{severity:'WARNING',code:'UNRESOLVED_SUPPORT_HOST',message:'No compatible incident member for editor restraint.'}] });
   }
 

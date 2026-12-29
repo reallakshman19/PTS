@@ -6,6 +6,7 @@ import {ISO_BRANCH_REVIEW_LOSS} from '../../../src/iso3d/isoBranchReview.js';
 export const hasIsoCaseInputs = doc=>Boolean(doc.caseInputs||doc.segments.some(seg=>
  ISO_CASE_ALLOWABLE_FIELDS.some(key=>seg.meta?.[key]!=null)||seg.meta?.scMaterialId)||doc.nodes.some(node=>node.meta?.isoCornerDecision)||doc.branchReviews?.length);
 export function buildIsoExchange(doc) {
+ if(doc.cii14SourceReview)return {xml:toIsoUxmlXml(doc),warning:'Downloaded versioned CII14 review project. Original CII and all review evidence retained; analysis remains BLOCKED.',project:true};
  let graph;
  try { graph=isoDocToPipingAdapterGraph(doc); }
  catch(error) {

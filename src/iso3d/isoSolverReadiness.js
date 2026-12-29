@@ -1,4 +1,5 @@
 /** Pre-flight solver readiness & geometry compiler for 3D Iso Draw (isolated solvers). */
+import { CII_REVIEW_HOLD,isCiiReviewGraph } from './cii14/ciiReviewCustody.js';
 import {engineeringReadiness} from './isoEngineeringReadiness.js';
 import {frameOptions} from './isoEngineeringSettings.js';
 import { classifyGeometryApplicability } from './solvers/validation/qualificationRouter.js';
@@ -12,6 +13,7 @@ import { describeIsoOutletAttachment } from './isoOutletFitting.js';
 import { isoFittingRows } from './isoFittingRows.js';
 import { resolveIsoSourceRigids } from './isoSourceRigid.js';
 import { mergeIsoMaterialRegistry } from './isoMaterialLibrary.js';
+import { isoSourceComponents,isoSourceDensityScreening } from './isoDryMassAuthority.js';
 import { applyIsoUndefinedSupportGapDefault } from './isoSupportGapDefaults.js';
 function geometryNodeMeta(node,doc,config) {
   const {isoCornerDecision,sourceBranchCatalog,assumedZeroSupportGaps,...physical}=node.meta??{};
@@ -35,8 +37,10 @@ export function compileIsoToGeometry(doc, solverConfig = {}) {
     ...(n.restraint && n.restraint !== 'FREE' ? { restraint: n.restraint } : {}),
     meta: geometryNodeMeta(n,doc,solverConfig),
   }));
+  const sourceComponents=isoSourceComponents(doc);
   const segments = resolveIsoSourceRigids(doc).map((s) => {
     const m = structuredClone(s.meta ?? {});
+    m.sourceDensityScreening=isoSourceDensityScreening(s,sourceComponents);
     if (!Number.isFinite(m.tInstall)) {
       m.tInstall = Number.isFinite(solverConfig.tInstall) ? solverConfig.tInstall : ISO_PROCESS_DEFAULTS.tInstall;
       m.tInstallBasis = Number.isFinite(solverConfig.tInstall) ? 'SOLVER_INPUT' : 'PROJECT_DEFAULT';
@@ -59,7 +63,7 @@ export function compileIsoToGeometry(doc, solverConfig = {}) {
       meta: m,
     };
   });
-  const baseSettings = {...frameOptions(solverConfig),...isoContactEngineSettings(solverConfig),isoMaterialMassScreening:true};
+  const baseSettings = {...frameOptions(solverConfig),...isoContactEngineSettings(solverConfig),isoMaterialMassScreening:solverConfig.isoMaterialMassScreening!==false};
   const contacts = isoModelContacts(nodes,baseSettings);
   if (solverConfig.structuralWallBasis === 'NOMINAL') baseSettings.structuralWallBasis = 'NOMINAL';
   const registry=mergeIsoMaterialRegistry(doc?.caseInputs?.registry,solverConfig.bundledMaterialRegistry);
@@ -133,6 +137,7 @@ export function evaluateIsoReadiness(doc, requestedMode = 'AUTO', solverConfig =
     .map((s) => s.id);
   const {blockers,repairs,issues,review,supportProblems}=engineeringReadiness(doc,geometry,baseSettings,solverConfig,requestedMode,
     resolvedSolverId,{missingSpecs,badReducers,geomDiags,unrestrainedOnly,hasMass});
+  if(doc?.cii14SourceReview||isCiiReviewGraph(doc?.sourceMap?.graph))blockers.unshift(CII_REVIEW_HOLD);
   const audit=validateIsoTopology(doc);
   const retained=(doc?.importWarnings??[]).filter(message=>!issues.resolved.has(message)&&
     (!doc.exchangeRestraintIssues?.includes(message)||review.pending.includes(message)));

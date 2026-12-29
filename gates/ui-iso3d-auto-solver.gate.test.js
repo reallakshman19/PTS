@@ -32,7 +32,7 @@ const near = (actual,expected,tol=1e-6) => assert.ok(Math.abs(actual-expected)<t
 
 test('source pipes carry a declared screening dry-weight basis while explicit and unknown densities retain precedence',()=>{
   const model=doc();
-  model.segments=model.segments.map(seg=>({...seg,material:null,meta:{...seg.meta,sourceComponentId:'file:'+seg.id,fluidDensityKgM3:0}}));
+  model.segments=model.segments.map(seg=>({...seg,material:null,meta:{...seg.meta,sourceComponentId:'file:'+seg.id,sourceDensityScreening:true,fluidDensityKgM3:0}}));
   const out=runIsoSolver(model,'AUTO',{...config,contactFriction:false});
   const sus=frame(out,'SUS'),m=sus.elementResults.S1.mass;
   const kg=Math.PI/4*(219.1**2-(219.1-2*8.18)**2)*2000e-9*7850;

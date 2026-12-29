@@ -29,9 +29,14 @@ export function updateIsoBulkPopup(slot,markup) {
   const prior=slot.querySelector('.iso-bulk-popup-body');
   const scroll=prior?.querySelector('.iso-bulk-fields')?.scrollTop??0;
   const shown=new Map(Array.from(prior?.querySelectorAll('[data-iso-bulk-detail]')??[],detail=>[detail.dataset.isoBulkDetail,detail.open]));
-  slot.innerHTML=`<div class="iso-bulk-popup-body">${markup}</div>
+  // Keep the shell and resize grip mounted while catalogue/inspector updates
+  // repaint the form. A pointer or keyboard interaction must not lose its
+  // live resize target during an asynchronous render.
+  if (!prior) slot.innerHTML=`<div class="iso-bulk-popup-body"></div>
     <button type="button" class="iso-inspector-pop-grip iso-bulk-resize" data-iso-bulk-resize aria-label="Resize bulk editor"
       title="Drag or use arrow keys to resize"></button>`;
+  const body=prior??slot.querySelector('.iso-bulk-popup-body');
+  body.innerHTML=markup;
   slot.hidden=false;
   if (typeof slot.showPopover==='function' && !slot.matches(':popover-open')) slot.showPopover();
   const layout=slot._isoBulkLayout??={request:null};

@@ -5,6 +5,7 @@ import { clearIsoCanvasAction } from './isoCanvasGestureActions.js';
 import { isoStagedInputs } from './isoProjectState.js';
 import { resolveIsoSourceRigids } from '../../../src/iso3d/isoSourceRigid.js';
 import { isoContactSourceChanges } from '../../../src/iso3d/isoContactSourceReceipt.js';
+import { rustOptions,rustSelected,rustReady,rustWorkerRequest } from './isoRustOptions.js';
 import { workerIssueInputs } from '../../../src/iso3d/isoEngineeringIssues.js';
 
 const jobs = new WeakMap();
@@ -18,11 +19,12 @@ const input = iso => ({
   nodes:iso.doc.nodes, segments:iso.doc.segments, cases:iso.doc.caseInputs, mode:iso.solverMode,
   decisions:iso.doc.restraintDecisions, issues:iso.doc.exchangeRestraintIssues, sourceMap:iso.doc.sourceMap, effectiveSegments:resolveIsoSourceRigids(iso.doc),
   config:JSON.stringify(solveConfig(iso)), rows:JSON.stringify(rowsFor(iso)),
+  rust:rustSelected(iso)?{options:JSON.stringify(rustOptions(iso)),review:iso.rustReview?.key,files:iso.rustFiles}:null,
 });
 const current = (iso, snapshot) => iso.doc.nodes===snapshot.nodes && iso.doc.segments===snapshot.segments &&
   iso.doc.restraintDecisions===snapshot.decisions && iso.doc.exchangeRestraintIssues===snapshot.issues && iso.doc.sourceMap===snapshot.sourceMap && iso.doc.caseInputs===snapshot.cases &&
   iso.solverMode===snapshot.mode && JSON.stringify(solveConfig(iso))===snapshot.config &&
-  JSON.stringify(rowsFor(iso))===snapshot.rows;
+  JSON.stringify(rowsFor(iso))===snapshot.rows && (snapshot.rust ? rustSelected(iso)&&snapshot.rust.options===JSON.stringify(rustOptions(iso))&&snapshot.rust.review===iso.rustReview?.key&&snapshot.rust.files===iso.rustFiles : !rustSelected(iso));
 function stop(state, kind) {
   const channel=runtime(state).channels[kind];
   if (channel) { channel.worker?.terminate(); delete runtime(state).channels[kind]; }
@@ -45,7 +47,9 @@ export function invalidateIsoResults(state) {
 function fingerprint(snapshot) {
   // Deterministic local identity, not a cryptographic evidence digest.
   let h=2166136261;
-  const str=JSON.stringify([snapshot.nodes,snapshot.effectiveSegments,snapshot.cases,snapshot.mode,snapshot.config,snapshot.rows,snapshot.issues,snapshot.decisions]);
+  const values=[snapshot.nodes,snapshot.effectiveSegments,snapshot.cases,snapshot.mode,snapshot.config,snapshot.rows,snapshot.issues,snapshot.decisions];
+  if(snapshot.rust)values.push(snapshot.rust.options,snapshot.rust.review);
+  const str=JSON.stringify(values);
   for (let i=0;i<str.length;i++) h=Math.imul(h^str.charCodeAt(i),16777619);
   return (h>>>0).toString(16).padStart(8,'0');
 }
@@ -58,9 +62,10 @@ function run(state, kind, rerender, comparison) {
   const iso=state.iso3d, rt=runtime(state), snapshot=input(iso), id=++rt.sequence;
   stop(state,kind);
   if (kind==='solve') stop(state,'preview');
-  const identity={id,kind,inputFingerprint:fingerprint(snapshot),profileVersion:'iso-existing-solver/v1',mode:iso.solverMode};
+  const identity={id,kind,inputFingerprint:fingerprint(snapshot),profileVersion:kind==='solve'&&rustSelected(iso)?'iso-rust-v1.3-reference':'iso-existing-solver/v1',mode:iso.solverMode};
   const payload={...identity, doc:{...iso.doc,...workerIssueInputs(iso.doc),segments:snapshot.effectiveSegments,history:undefined,sourceMap:undefined},
     solverMode:iso.solverMode,solverConfig:structuredClone(isoMaterialSolverConfig(iso)),componentRows:rowsFor(iso)};
+  if(kind==='solve'&&rustSelected(iso))payload.rustRequest=rustWorkerRequest(iso);
   if(comparison)payload.solverConfig.contactFriction=false;
   if (kind==='solve') {
     state.iso3d={...iso,activeDrawer:'solver',errorBanner:null,livePreview:null,
@@ -96,7 +101,7 @@ function run(state, kind, rerender, comparison) {
       solverId:msg.projected?.solverId??iso.solverMode,result:msg.ok?msg.projected:null,cases:msg.cases,
       error:msg.ok?(msg.out?.ok?null:msg.out?.warnings?.[0]??'Check missing inputs'):msg.error,
       raw:msg.out,elapsedMs:msg.elapsedMs,identity,solverConfig:payload.solverConfig};
-    const next=job.status==='DONE' && job.result?.ok
+    const next=job.status==='DONE' && job.result?.ok && !job.result.referenceOnly
       ? {...clearIsoCanvasAction(state.iso3d),editMode:false,toolMode:'PICK'}
       : state.iso3d;
     state.iso3d={...next,job};rerender();
@@ -116,7 +121,8 @@ function run(state, kind, rerender, comparison) {
 export function startIsoSolveJob(state,rerender) {
   const iso=state.iso3d;
   if (!isIsoUiSolverMode(iso.solverMode)) return;
-  if(isoMaterialLoading(iso)){state.iso3d={...iso,errorBanner:'Material data is loading. Run Check when loading completes.'};rerender();return;}
+  if(rustSelected(iso)&&!rustReady(iso)){state.iso3d={...iso,errorBanner:'Review and confirm the exact cold Rust input first.'};rerender();return;}
+  if(!rustSelected(iso)&&isoMaterialLoading(iso)){state.iso3d={...iso,errorBanner:'Material data is loading. Run Check when loading completes.'};rerender();return;}
   if (isoStagedInputs(iso)) {
     state.iso3d={...iso,errorBanner:'Apply or cancel pending edits before running Check.'};
     rerender();
@@ -126,6 +132,6 @@ export function startIsoSolveJob(state,rerender) {
 }
 export function scheduleIsoLivePreview(state,nextDoc,rerender) {
   if (!nextDoc?.segments?.length || nextDoc.segments.some(s=>!(s.diameter>0&&s.thickness>0))) return;
-  if (state.iso3d.job?.status==='RUNNING'||isoMaterialLoading(state.iso3d)) return;
+  if (state.iso3d.job?.status==='RUNNING'||isoMaterialLoading(state.iso3d)||rustSelected(state.iso3d)) return;
   run(state,'preview',rerender);
 }

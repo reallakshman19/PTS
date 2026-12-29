@@ -153,6 +153,7 @@ export async function launchBrowserCdp(exe,{advanced=true}={}) {
 
 
 export async function selectBrowserModule(page, name) {
+  if(name!=='2D Bundle Calc'){const rack=page.locator('[data-analysis-rack-close]');if(await rack.isVisible())await rack.click();}
   const tab = page.locator(`#module-tabs [data-module="${name}"]`);
   await tab.waitFor({state:'attached'});
   const menu = page.locator('#mobile-module-trigger');
@@ -190,3 +191,29 @@ export async function openBenchmarkReports(page){
  }
  await summary.waitFor({state:'visible',timeout:60000});return summary;
 }
+
+// Follow the actual grouped Analysis controls; no session manipulation or
+// hidden legacy buttons. This function is also serializable for CDP fixtures.
+export async function selectAnalysisToolInDocument(tool){
+ const active=()=>document.querySelector('[data-bundle-active]')?.dataset.bundleActive;
+ const wait=async(fn,label)=>{for(let i=0;i<160;i++){if(fn())return;await new Promise(r=>setTimeout(r,25));}throw Error('Analysis navigation: '+label);};
+ const click=selector=>{const el=document.querySelector(selector);if(!el)throw Error(selector+' missing');el.click();};
+ const select=(selector,value)=>{const el=document.querySelector(selector);if(!el||!Array.from(el.options).some(o=>o.value===value))throw Error(selector+' option '+value+' missing');el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));};
+ // Module changes render asynchronously; await the real Analysis controls and panel
+ // before issuing the first click (fast hosted Chromium can reach this first).
+ await wait(()=>document.querySelector('[data-analysis-tab="2d"]')&&document.querySelector('[data-analysis-tab="3d"]')&&active(),'workspace readiness');
+ if(active()===tool)return true;
+ const twoD=['loop','screening2d','rack'].includes(tool),threeD=['simp','project'].includes(tool);
+ if(twoD||threeD){
+  const group=twoD?'2d':'3d';
+  click('[data-analysis-tab="'+group+'"]');
+  await wait(()=>document.querySelector('[data-analysis-tab="'+group+'"]')?.getAttribute('aria-selected')==='true'&&!document.querySelector('#analysis-rack-popup'),'dimension');
+  if(active()!==tool){
+   if(tool==='rack')click('[data-bundle-nav="rack"]');
+   else select('[data-analysis-mode]',tool);
+  }
+ }else select('[data-analysis-utility]',tool);
+ await wait(()=>active()===tool,'tool '+tool);return true;
+}
+export const selectAnalysisTool=(page,tool)=>page.evaluate(selectAnalysisToolInDocument,tool);
+export const selectAnalysisToolCdp=(evaluate,tool)=>evaluate('('+selectAnalysisToolInDocument.toString()+')('+JSON.stringify(tool)+')');
