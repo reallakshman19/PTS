@@ -4,7 +4,12 @@ import {solveContactHistoryKernel} from '../src/iso3d/solvers/engine/frame/conta
 import {c27Cases,c27Input,c27Reference} from '../tests/fixtures/contact-event-c27-analytical.mjs';
 import {hiddenInput,hiddenReference} from '../tests/fixtures/contact-event-hidden-analytical.mjs';
 import {fallbackFixture} from '../tests/fixtures/contact-event-fallback.mjs';
-const kernels=[['PTS',solveContactHistoryKernel]];
+import {createPrecisionReferenceEngine} from '../src/iso3d/precision-solvers/precisionReferenceEngine.js';
+import {runNetworkSolverJob} from '../pipetools/js/network3d/networkSolveJob.js';
+const precision=createPrecisionReferenceEngine();
+const kernels=[['PTS',solveContactHistoryKernel],
+ ['PTS-precision',input=>precision.runSolver('contact-history',input)],
+ ['PTS-network',payload=>runNetworkSolverJob({method:'contact-history',payload})]];
 const near=(a,b,t,label)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=t,label+': '+a+' vs '+b+' (tol '+t+')');
 for(const [app,run] of kernels){
  const counts={histories:0,checkpoints:0,completeProofs:0,expectedEvents:0,events:0,unresolved:0,liftReseatHistories:0,force:0,disp:0,ref:0,moment:0,frictionWorkEstimateNmm:0};

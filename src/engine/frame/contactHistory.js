@@ -3,12 +3,13 @@ import {solveSpatialFrameKernel} from './solveSpatialFrame.js';
 import {settingsFor} from './loadCases.js';
 import {resolveContactSpecs} from './contactSpecs.js';
 import {exactContactInputKey,unchangedContactIncrement} from './unchangedContactIncrement.js';
+import {affineContactLeg,localizeContactEvents} from '../../iso3d/solvers/engine/frame/contactEventHistory.js';
 const finite=Number.isFinite,dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0),sub=(a,b)=>a.map((v,i)=>v-b[i]);
 function contactsOf(geometry,settings){return resolveContactSpecs(geometry.nodes??[],settings);}
 function normalOf(c){const k=['x','y','z'].indexOf(c.axis),v=c.normal??[0,1,2].map(i=>i===k?(c.sign??1):0);const m=Math.hypot(...v);return m>0?v.map(x=>x/m):null;}
 export function solveContactHistoryKernel({geometry,baseSettings={},steps=[]}={}){
- const warnings=['Quasi-static displacement-referenced Coulomb increments; no dynamic impact, wear or continuous event-location integration. Specify sufficiently small load steps, particularly near recontact.'];
- const records=[],seen=new Set();let state=new Map(),totalDissipationNmm=0,previous=null,acceptedFrame=null,acceptedKey=null;
+ const warnings=['Quasi-static displacement-referenced Coulomb increments; no dynamic impact or wear. Explicit stable affine load legs localize bracketed normal contact events; other paths and continuous tangential slip work remain increment approximations.'];
+ const records=[],seen=new Set();let state=new Map(),totalDissipationNmm=0,previous=null,acceptedFrame=null,acceptedKey=null,acceptedSettings=null;
  for(const step of steps){
   if(!step?.id||seen.has(step.id)){warnings.push('Missing or duplicate history step ID.');continue;}seen.add(step.id);
   if(Object.hasOwn(step,'unresolvedCaseId')){records.push({id:step.id,status:'UNDEFINED',warnings:['Load history case is not selected or no longer exists: '+step.unresolvedCaseId]});break;}
@@ -23,21 +24,28 @@ export function solveContactHistoryKernel({geometry,baseSettings={},steps=[]}={}
    });
    const key=exactContactInputKey(settings);
    const retained=key!==null&&key===acceptedKey?unchangedContactIncrement(acceptedFrame,mapped):null;
-   const frame=retained??solveSpatialFrameKernel(geometry,{...settings,contacts:mapped,incrementalContact:true,modalAnalysis:false});
+   const eligible=!retained&&acceptedFrame&&(mapped.some(c=>!c.bilateral&&c.frictionCoefficient>0)||mapped.filter(c=>!c.bilateral).length>1);
+   const event=eligible?localizeContactEvents({previous:acceptedFrame,mapped,settings,
+    interpolate:affineContactLeg(acceptedSettings,settings),
+    solve:(at,contacts)=>solveSpatialFrameKernel(geometry,{...at,contacts,contactSeed:null,incrementalContact:true,modalAnalysis:false})}):null;
+   if(event?.warnings)warnings.push(...event.warnings.map(w=>step.id+': '+w));
+   const effectiveMapped=event?.mapped??mapped;
+   const frame=event?.frame??retained??solveSpatialFrameKernel(geometry,{...settings,contacts:mapped,incrementalContact:true,modalAnalysis:false});
    const result=frame.results,converged=result.contact.converged&&frame.status!=='UNDEFINED',next=new Map(),transitions=[];
    let incrementDissipation=0;
    for(const c of result.contact.records){
-    const spec=specById.get(c.id),old=state.get(c.id),u=result.nodeResults[c.nodeId].displacement.slice(0,3),ref=mapped.find(x=>x.id===c.id).referenceDisplacementMm;
+    const spec=specById.get(c.id),old=state.get(c.id),u=result.nodeResults[c.nodeId].displacement.slice(0,3),ref=effectiveMapped.find(x=>x.id===c.id).referenceDisplacementMm;
     const du=sub(u,ref),friction=c.frictionGlobalN??[0,0,0];
     const dissipation=c.tangentialStiffnessNPerMm!=null?frictionIncrementWork(c):c.mode==='SLIP'?Math.max(0,-dot(friction,du)):0;
-    incrementDissipation+=dissipation;
-    if(old?.mode==='OPEN'&&c.active)warnings.push(step.id+'/'+c.id+': recontact within increment; slip onset approximated at previous displacement.');
-    transitions.push({id:c.id,nodeId:c.nodeId,from:old?.mode??'INITIAL',to:c.mode,normalReactionN:c.normalReactionN,frictionGlobalN:friction,displacementMm:u,incrementalDissipationNmm:dissipation,tangentialStiffnessNPerMm:c.tangentialStiffnessNPerMm??null,plasticReferenceMm:c.plasticReferenceMm??null,tangentialElasticDisplacementMm:c.tangentialElasticDisplacementMm??null,tangentialSpringEnergyNmm:c.tangentialSpringEnergyNmm??0});
+    const prior=event?.priorWork?.get(c.id)??0;
+    incrementDissipation+=dissipation+prior;
+    if(old?.mode==='OPEN'&&c.active&&!event?.eventReceipt?.events?.some(e=>e.id===c.id&&e.kind==='SEAT'))warnings.push(step.id+'/'+c.id+': recontact within increment; slip onset approximated at previous displacement.');
+    transitions.push({id:c.id,nodeId:c.nodeId,from:old?.mode??'INITIAL',to:c.mode,normalReactionN:c.normalReactionN,frictionGlobalN:friction,displacementMm:u,incrementalDissipationNmm:dissipation+prior,tangentialStiffnessNPerMm:c.tangentialStiffnessNPerMm??null,plasticReferenceMm:c.plasticReferenceMm??null,tangentialElasticDisplacementMm:c.tangentialElasticDisplacementMm??null,tangentialSpringEnergyNmm:c.tangentialSpringEnergyNmm??0});
     next.set(c.id,{nodeId:c.nodeId,normal:spec.n,mode:c.mode,displacement:u,reference:nextFrictionReference(c,u)});
    }
-   if(converged){state=next;totalDissipationNmm+=incrementDissipation;previous=step.id;acceptedFrame=frame;acceptedKey=key;}
+   if(converged){state=next;totalDissipationNmm+=incrementDissipation;previous=step.id;acceptedFrame=frame;acceptedKey=key;acceptedSettings=settings;}
    else warnings.push(step.id+': nonconverged contact state not used as history reference; subsequent increments not advanced.');
-   records.push({id:step.id,status:converged?frame.status:'PARTIAL',frame,transitions,incrementDissipationNmm:converged?incrementDissipation:null,totalDissipationNmm:converged?totalDissipationNmm:null,referenceStep:records.at(-1)?.id??null,...(retained?{equilibriumBasis:'UNCHANGED_ACCEPTED_EQUILIBRIUM'}:{})});
+   records.push({id:step.id,status:converged?frame.status:'PARTIAL',frame,transitions,incrementDissipationNmm:converged?incrementDissipation:null,totalDissipationNmm:converged?totalDissipationNmm:null,referenceStep:records.at(-1)?.id??null,...(event?.eventReceipt?{contactEventReceipt:event.eventReceipt}:{}),...(retained?{equilibriumBasis:'UNCHANGED_ACCEPTED_EQUILIBRIUM'}:{})});
    if(!converged)break;
   }catch(e){records.push({id:step.id,status:'UNDEFINED',warnings:[e.message],referenceStep:previous});break;}
  }

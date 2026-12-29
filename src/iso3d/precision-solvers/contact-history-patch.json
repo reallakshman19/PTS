@@ -1,0 +1,24 @@
+{
+  "schema": "pipingtools-contact-history-c26-c27-patch/v1",
+  "scope": [
+    "ISO authored contact history",
+    "optional precision-cold-reference-v2 contact history",
+    "3D Stress & Network shared engine contact history"
+  ],
+  "baseCommit": "1ff70fd53e6f47593c6c8bc74acc158ba7e14176",
+  "baseTree": "3ba27291ce2654f8a9720919cc4cca331ff73549",
+  "historicalPrecisionManifest": {
+    "path": "src/iso3d/precision-solvers/manifest.json",
+    "fileSha256": "19026ecdd9a2adc85d1515111674edab1a490c517da9018e9a8d8d9e56f72f60",
+    "canonicalSha256": "4412269e10726ec55df94f0494ea290953073ba273f09cb8c5628841411144f1",
+    "preserved": true
+  },
+  "sourceFiles": {
+    "src/iso3d/solvers/engine/frame/contactHistory.js": "f9f8aecee336b298ac65d5bf4078880737d516945892037225d4b6a85714f825",
+    "src/iso3d/solvers/engine/frame/contactEventHistory.js": "65d2ec13b8bd4074fceb95ffccbd1b50cc8d778d3f5cc0c427c5ae3279b5ec62",
+    "src/iso3d/precision-solvers/engine/frame/contactHistory.js": "9c5c04c96ca271b95c44a403c05726e31a12e4650db782b18d1dd774d70080e5",
+    "src/engine/frame/contactHistory.js": "4422af3e865ebf608791ab752b8153e898f9ef558fba8cfab5f25bee6708d311"
+  },
+  "mechanicalBasis": "One shared event localizer; each route retains its own existing spatial-frame solve, case settings, existing increment policy and solver selection. Bracketed normal events only; original requested increment fallback on unresolved localization. Continuous slip work not qualified. No full precision re-vendor or native binary change.",
+  "defaultSolverChanged": false
+}

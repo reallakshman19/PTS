@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {solveContactHistoryKernel} from '../src/iso3d/solvers/engine/frame/contactHistory.js';
 import {cases,fixture,oracle,tolerances} from '../tests/fixtures/contact-event-c26-analytical.mjs';
-const kernels=[['PTS',solveContactHistoryKernel]];
+import {createPrecisionReferenceEngine} from '../src/iso3d/precision-solvers/precisionReferenceEngine.js';
+import {runNetworkSolverJob} from '../pipetools/js/network3d/networkSolveJob.js';
+const precision=createPrecisionReferenceEngine();
+const kernels=[['PTS',solveContactHistoryKernel],
+ ['PTS-precision',input=>precision.runSolver('contact-history',input)],
+ ['PTS-network',payload=>runNetworkSolverJob({method:'contact-history',payload})]];
 const near=(a,b,t,label)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=t,label+': '+a+' vs '+b+' (tol '+t+')');
 for(const [app,run] of kernels){
  const counts={histories:0,increments:0,events:0,maxForceN:0,maxMm:0,maxMomentNmm:0,maxFraction:0,maxReferenceMm:0,unresolved:0};
