@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {eventBenchmark,eventCases,eventOracle} from '../tests/fixtures/iso3d-event-analytical.mjs';
+import {coupledEventCases} from '../tests/fixtures/iso3d-coupled-event.mjs';
+import {checkCoupledEvent} from '../tests/fixtures/iso3d-coupled-event-checks.mjs';
 import {prepareIsoRustModel} from '../pipetools/js/iso3d/isoRustCanonical.js';
 import {solveIsoRustPrepared} from '../pipetools/js/iso3d/isoRustEngine.js';
 import {projectIsoRustReference} from '../pipetools/js/iso3d/isoRustProjection.js';
@@ -86,4 +88,60 @@ test('general: optional schedule settings part of exact review digest and invali
   assert.notEqual(a.key,b.key);assert.notEqual(b.key,c.key);
   const {solved}=await event(eventCases[1],{fractionTolerance:0});
   assert.equal(solved.scheduleReceipt.status,'NOT_APPLIED');assert.match(solved.warnings.join(' '),/outside supported/);
+});
+
+function coupledModel(c){
+ const {E,G,D,t,rho,fluid,ins,insrho,L,N}=eventBenchmark,C=Math.cos(c.angle*Math.PI/180),S=Math.sin(c.angle*Math.PI/180);
+ let p={unit:'mm',nodes:[],segments:[],history:{past:[],future:[]}};
+ for(let i=0;i<=N;i++){
+  p.nodes.push({id:'N'+i,x:L*1000*C*i/N,y:0,z:L*1000*S*i/N,restraint:i===0?'ANCHOR':'FREE',...(c.hanger?.node===i?{meta:{loads:{z:c.hanger.forceN},hangerPreloadEvidence:"AUTHORED INDEPENDENT COUPLED W+H FIXTURE"}}:{})});
+  if(i<N)p.segments.push({id:'P'+i,type:'PIPE',startNodeId:'N'+i,endNodeId:'N'+(i+1),diameter:D*1000,thickness:t*1000,material:'AUTHORED-EXPLICIT',meta:{modulusMPa:E/1e6,explicitModulusOverride:true,poisson:E/(2*G)-1,densityKgM3:rho,fluidDensityKgM3:fluid,insulationMm:ins*1000,insulationDensityKgM3:insrho}});
+ }
+ for(const c0 of c.contacts){
+  const r=applyNodeSupport(p,'N'+c0.node,{preset:'REST',tangentAxis:'X',sourceSupportId:'AUTHORED-'+c0.node,frictionCoefficient:c0.mu,clearances:[{role:'rest',axis:'Z',neg:c0.gapM*1000,pos:'free'}]});
+  assert.ok(r.ok,r.error);p=r.doc;
+ }
+ return p;
+}
+async function coupledSolve(c,options={}){
+ const p=prepareIsoRustModel(coupledModel(c),{accelerationMmS2:[0,0,-9806.65]},c.hanger?'W+H':'W');
+ const before=structuredClone(p.spec);
+ if(options!==null)p.eventSchedule=options;
+ const r=await solveIsoRustPrepared(p,wasm),{signed}=projectIsoRustReference(p,r.result);
+ assert.deepEqual(p.spec,before);return {p,r,signed};
+}
+
+for(const c of coupledEventCases)test('C19 coupled signed analytical '+c.id,async()=>{
+ const {p,r,signed}=await coupledSolve(c),root=signed.supportRows.find(v=>v.id==='N0');
+ const supports=c.contacts.map(q=>{const id='N'+q.node,actual=signed.supportRows.find(v=>v.id===id),node=signed.nodeRows.find(v=>v.id===id);
+  return {node:q.node,reactionN:actual.forceN,displacementMm:node.displacementMm,status:actual.status};});
+ const evidence=checkCoupledEvent(c,{spec:r.receipt.spec,result:r.result,scheduleReceipt:r.scheduleReceipt,supports,
+  rootForceN:root.forceN,rootMomentNmm:root.momentNmm,massKg:p.massKg,warnings:r.warnings});
+ console.log('C19 independent PTS coupled evidence',JSON.stringify(evidence));
+});
+test('C19 critical: original same-endpoint path misses the independently verified actual interior lift-off history',async()=>{
+ const c=coupledEventCases.find(x=>x.id==='WH-hidden-horizontal'),before=await coupledSolve(c,null),after=await coupledSolve(c);
+ const support=before.p.spec.supports.findIndex(q=>q.kind==='normal_constraint'&&q.nodeIndex===2);
+ assert.equal(before.r.scheduleReceipt,undefined);
+ assert.ok(before.r.result.caseHistory.filter(h=>h.accepted).every(h=>h.exactContacts.find(q=>q.supportIndex===support).status==='OPEN'));
+ const witness=after.r.scheduleReceipt.audit.sameEndpointWitnesses.find(w=>w.supportIndex===support);
+ assert.ok(witness&&witness.acceptedInteriorModes.some(w=>w.status==='STICK'));
+});
+test('C19 general: bounded partial multi-contact audit retains exact accepted native path and warns',async()=>{
+ const c=coupledEventCases.find(x=>x.id==='WH-hidden-horizontal'),base=await coupledSolve(c,null);
+ for(const maxProbeCalls of [1,16]){
+  const {r}=await coupledSolve(c,{maxProbeCalls}),s=r.scheduleReceipt;
+  assert.ok(s.probes<=maxProbeCalls);assert.match(r.warnings.join(' '),/budget exhausted/);
+  assert.equal(s.status,maxProbeCalls===1?'NOT_APPLIED':'PARTIAL');
+  assert.deepEqual(s.acceptedFractions,r.result.caseHistory.filter(h=>h.accepted).map(h=>h.fraction));
+  assert.equal(s.acceptedFractions.at(-1),1);
+  if(maxProbeCalls===1)assert.deepEqual(s.acceptedFractions,base.r.result.caseHistory.filter(h=>h.accepted).map(h=>h.fraction));
+  else assert.deepEqual(s.acceptedFractions,r.receipt.spec.referenceCase.loadFractions);
+ }
+});
+test('C19 general: reviewed multi-contact explicit prior schedule is never expanded or mutated',async()=>{
+ const c=coupledEventCases[0],p=prepareIsoRustModel(coupledModel(c),cfg,'W');p.spec.referenceCase.loadFractions=[.2,.5,1];p.eventSchedule={};
+ const before=structuredClone(p.spec),r=await solveIsoRustPrepared(p,wasm);
+ assert.deepEqual(p.spec,before);assert.equal(r.scheduleReceipt.status,'NOT_APPLIED');assert.equal(r.scheduleReceipt.audit.status,'NOT_RUN');
+ assert.equal(r.scheduleReceipt.probes,0);assert.deepEqual(r.receipt.spec.referenceCase.loadFractions,[.2,.5,1]);
 });

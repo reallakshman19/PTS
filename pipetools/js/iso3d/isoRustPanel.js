@@ -40,6 +40,7 @@ export function renderIsoRustPanel(iso){
  ${done?`<div data-rust-receipt><strong>Accepted numerical cold reference · code NOT EVALUATED</strong><p>Mass ${ref.massKg.toFixed(6)} kg · ${fractions.length} accepted · ${rejected} rejected · ${esc(ref.route)}</p>
  ${(ref.warnings??[]).map(w=>`<p class="iso-warn-box">${esc(w)}</p>`).join('')}
  ${ref.scheduleReceipt?`<p data-rust-event-receipt>Event alignment: ${esc(ref.scheduleReceipt.status)} · ${ref.scheduleReceipt.events.length} observed transitions · ${ref.scheduleReceipt.probes} native probes.</p>
+ ${ref.scheduleReceipt.audit?`<p>Interior replay: ${esc(ref.scheduleReceipt.audit.status)} · ${ref.scheduleReceipt.audit.insertedFractions.length} extra samples · ${ref.scheduleReceipt.audit.sameEndpointWitnesses.length} same-endpoint mode witnesses. ${esc(ref.scheduleReceipt.scope)}</p>`:''}
  <button type="button" class="iso-mini-btn" data-rust-event-download>Download event schedule evidence JSON</button>`:''}
  <p>Receipt SHA-256: ${esc(ref.receipt.receiptSha256)}</p>
  ${ref.route==='PRIOR_SOURCE_REFERENCE'?'<p>Separate signed reference; no canvas overlay or current-drawing qualification.</p>':''}

@@ -106,6 +106,7 @@
     "pipetools/vendor/rust-pipe-stress/source/crates/fea-kernel-rs/Cargo.lock",
     "pipetools/vendor/rust-pipe-stress/wasm-pkg-seq/fea_kernel_rs.js",
     "pipetools/vendor/rust-pipe-stress/wasm-pkg-seq/fea_kernel_rs_bg.wasm",
+    "src/iso3d/cii14/native-cyclic/authored_cyclic_condensed.wasm",
     "pipetools/js/iso3d/isoRustRun.js"
   ],
   "forbiddenPublishedPaths": [
