@@ -90,3 +90,6 @@ test('general 3: current PTS geometry projection, blank editable law controls an
 });
 
 import './ui-iso3d-cyclic-c22-parity.gate.test.js';
+
+import './contact-event-c26.gate.test.js';
+import './contact-event-c27.gate.test.js';
