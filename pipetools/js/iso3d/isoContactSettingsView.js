@@ -48,6 +48,8 @@ export function renderIsoContactSettings(iso) {
         (config.contactSustainedFriction!==false?'checked ':'')+(independent||config.contactFriction===false?'disabled':'')+'> Include friction in the initial SUS step</label>':''}
       ${historyMode?`<label class="iso-case-check" ${independent?'hidden':''}><input type="checkbox" name="contactRampSustained" ${config.contactRampSustained!==false?'checked':''} ${independent?'disabled':''}> Ramp initial SUS loads adaptively (changes load history)</label>`:''}
       ${historyMode?`<label class="iso-case-check" ${independent?'hidden':''}><input type="checkbox" name="contactWarmStart" ${config.contactWarmStart!==false?'checked':''} ${independent?'disabled':''}> Warm start from the last converged step</label>`:''}
+      <label class="iso-case-check"><input type="checkbox" name="isoMaterialMassScreening" ${config.isoMaterialMassScreening!==false?'checked':''}> Allow eligible family dry-density screening (estimate; not verified weight)</label>
+      <small>Blank dry mass stays unknown unless an eligible source or material basis permits screening. Exported IDs alone never permit a density estimate. Geometry UXML uses the current solver settings; save the project JSON to retain these settings.</small>
       <div class="iso-form-grid">
         ${caseMode?`<label>Load-case basis<select name="contactBasis">${ISO_CONTACT_BASES.map(([value,label])=>
           `<option value="${value}" ${(config.contactBasis??'DEFAULT')===value?'selected':''}>${label}</option>`).join('')}</select></label>`:''}
@@ -106,6 +108,7 @@ export function bindIsoContactSettings(host,state,rerender) {
     event.preventDefault();
     const iso = state.iso3d, before = iso.solverConfig ?? {}, data = new FormData(form);
     const config = {...before};
+    config.isoMaterialMassScreening=data.has('isoMaterialMassScreening');
     if (data.has('reverseThermalFactor')) config.reverseThermalFactor=Number(data.get('reverseThermalFactor'));
     if (data.has('contactRecovery')) config.contactRecovery=true;
     else if (friction) delete config.contactRecovery;

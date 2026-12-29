@@ -13,6 +13,7 @@ import { describeIsoOutletAttachment } from './isoOutletFitting.js';
 import { isoFittingRows } from './isoFittingRows.js';
 import { resolveIsoSourceRigids } from './isoSourceRigid.js';
 import { mergeIsoMaterialRegistry } from './isoMaterialLibrary.js';
+import { isoSourceComponents,isoSourceDensityScreening } from './isoDryMassAuthority.js';
 import { applyIsoUndefinedSupportGapDefault } from './isoSupportGapDefaults.js';
 function geometryNodeMeta(node,doc,config) {
   const {isoCornerDecision,sourceBranchCatalog,assumedZeroSupportGaps,...physical}=node.meta??{};
@@ -36,8 +37,10 @@ export function compileIsoToGeometry(doc, solverConfig = {}) {
     ...(n.restraint && n.restraint !== 'FREE' ? { restraint: n.restraint } : {}),
     meta: geometryNodeMeta(n,doc,solverConfig),
   }));
+  const sourceComponents=isoSourceComponents(doc);
   const segments = resolveIsoSourceRigids(doc).map((s) => {
     const m = structuredClone(s.meta ?? {});
+    m.sourceDensityScreening=isoSourceDensityScreening(s,sourceComponents);
     if (!Number.isFinite(m.tInstall)) {
       m.tInstall = Number.isFinite(solverConfig.tInstall) ? solverConfig.tInstall : ISO_PROCESS_DEFAULTS.tInstall;
       m.tInstallBasis = Number.isFinite(solverConfig.tInstall) ? 'SOLVER_INPUT' : 'PROJECT_DEFAULT';
@@ -60,7 +63,7 @@ export function compileIsoToGeometry(doc, solverConfig = {}) {
       meta: m,
     };
   });
-  const baseSettings = {...frameOptions(solverConfig),...isoContactEngineSettings(solverConfig),isoMaterialMassScreening:true};
+  const baseSettings = {...frameOptions(solverConfig),...isoContactEngineSettings(solverConfig),isoMaterialMassScreening:solverConfig.isoMaterialMassScreening!==false};
   const contacts = isoModelContacts(nodes,baseSettings);
   if (solverConfig.structuralWallBasis === 'NOMINAL') baseSettings.structuralWallBasis = 'NOMINAL';
   const registry=mergeIsoMaterialRegistry(doc?.caseInputs?.registry,solverConfig.bundledMaterialRegistry);

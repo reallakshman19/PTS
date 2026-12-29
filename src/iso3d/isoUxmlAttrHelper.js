@@ -1,5 +1,6 @@
 /** Pure attribute, unit & dimension extraction helpers for external piping-adapter/v1 UXML files. */
 
+import { readIsoDryMassAuthority } from './isoDryMassAuthority.js';
 import { splitSegmentAtFraction } from './isoRouteModel.js';
 
 export const BORE_TO_STD_SECTION = Object.freeze({
@@ -133,6 +134,7 @@ export function extractExternalProcessMeta(comp = {}, units = {}) {
       ...(installedMass!=null && installedMass>=0 ? { massKg:installedMass } : {}),
       ...(typeof raw['PIPETOOLS-CUSTOM-RIGID-NAME']==='string' ? { customRigidName:raw['PIPETOOLS-CUSTOM-RIGID-NAME'] } : {}),
       ...(String(raw['PIPETOOLS-MANUAL-MASS'])==='true' ? { massSource:'manual',massBasis:'manual installed weight' } : {}),
+      ...readIsoDryMassAuthority(raw),
       ...(installedLength > 0 ? { faceToFaceMm:installedLength } : {}),
       ...(String(raw['PIPETOOLS-MANUAL-LENGTH'])==='true' ? { installedLengthSource:'manual' } : {}),
       ...(norm.classRating || raw.RATING ? { rating: String(norm.classRating || raw.RATING) } : {}),

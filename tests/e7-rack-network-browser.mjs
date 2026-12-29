@@ -1,5 +1,5 @@
 import {chromium} from 'playwright';
-import {startStaticServer,enableAdvancedWorkspace} from './browserHarness.mjs';
+import {startStaticServer,enableAdvancedWorkspace,selectAnalysisTool} from './browserHarness.mjs';
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -44,7 +44,7 @@ try{
  await page.locator('[data-module="Section Designer"]').click();await page.locator('[data-sd-open-network]').click();try{await page.locator('[data-network-rack-panel]').waitFor({state:'visible'});}catch(e){console.error('E7_R3_HANDOFF_FAILURE',JSON.stringify(await page.evaluate(()=>({source:document.querySelector('#n3d-source')?.value??null,solver:document.querySelector('#n3d-solver')?.value??null,rackMode:document.querySelector('#n3d-rack-input-mode')?.value??null,selectedTabs:[...document.querySelectorAll('[data-flex-tab]')].map(x=>({id:x.dataset.flexTab,pressed:x.getAttribute('aria-pressed'),selected:x.getAttribute('aria-selected'),classes:x.className})),panelCount:document.querySelectorAll('[data-network-rack-panel]').length,bodyText:document.body.innerText.slice(0,6000)}))),JSON.stringify(errors));throw e;}assert.equal(await page.locator('[data-rack-owner-controls] [data-rack-case-row]').count(),3);
  assert.deepEqual(errors,[]);console.log('E7_R3_BROWSER PASS 15 groups; physical/reference view parity; worker parity; clear and source invalidation');
  // Generate an actual source-node proposal via the rack study, then use the shared owner command.
- await page.locator('[data-module="2D Bundle Calc"]').click();await page.locator('[data-bundle-nav="rack"]').click();
+ await page.locator('[data-module="2D Bundle Calc"]').click();await selectAnalysisTool(page,'rack');
  if(!await page.locator('[data-rack-study]').count())await page.locator('[data-bundle-whole-rack]').click();
  const profile=await page.evaluate(async()=>{const {fixture}=await import('/tests/e7-rack-fixture.mjs'),l=fixture().lines[0],n=l.physicalRoute.geometry.nodes[1];return ['ALT',l.id,n.id,'',n.y+5,'','',''].join(',');});
  await page.locator('[data-rack-study] > summary').click();await page.locator('[data-rack-study-run]').click();await page.locator('[data-rack-study-preview="R1"]').waitFor({state:'visible',timeout:60000});
@@ -53,7 +53,7 @@ try{
  const openDetails=async loc=>{await loc.waitFor({state:'attached'});const parents=await loc.evaluate(el=>{const a=[];for(let p=el;p;p=p.parentElement)if(p.tagName==='DETAILS')a.push(p);return a.length;});for(let i=parents-1;i>=0;i--){const d=loc.locator('xpath=ancestor-or-self::details['+(i+1)+']');if(!await d.evaluate(el=>el.open))await d.locator(':scope > summary').click();}};
  const openOwner=async from=>{await openDetails(registry);const button=registry.locator('[data-proposal-open]').last();const proposalId=await button.getAttribute('data-proposal-open');assert.ok(proposalId);await button.click();await page.locator('[data-sd-center-tab="section"]').waitFor({state:'visible'});assert.equal(await page.locator('[data-design-navigation] [data-design-line]').inputValue(),'L1');ownerProof.push({from,proposalId,owner:'Section Designer',line:'L1'});console.log('D25_OWNER_JOURNEY '+JSON.stringify(ownerProof.at(-1)));};
  await openOwner('Whole rack');
- await page.locator('[data-module="2D Bundle Calc"]').click();await page.locator('[data-bundle-nav="loop"]').click();await openOwner('Loop');
+ await page.locator('[data-module="2D Bundle Calc"]').click();await selectAnalysisTool(page,'loop');await openOwner('Loop');
  const nav=page.locator('[data-design-navigation]');await openDetails(nav);await nav.locator('[data-design-line]').selectOption('L1');await nav.locator('[data-design-go="bundle"]').click();await page.locator('[data-scr-field="rackLineId"]').waitFor({state:'attached'});await openOwner('Linked Bundle');
  await openDetails(nav);await nav.locator('[data-design-go="network"]').click();await page.locator('[data-flex-tab="Results"]').waitFor({state:'visible'});await page.locator('[data-flex-tab="Results"]').click();await openOwner('Network');
  assert.equal(new Set(ownerProof.map(x=>x.proposalId)).size,1);console.log('D21_PROPOSAL_OWNER '+JSON.stringify(ownerProof));
@@ -63,7 +63,7 @@ try{
  await page.locator('[data-setting-field="showAdvanced3d"]').selectOption('false');
  await page.locator('[data-module="3D Stress & Network"]').waitFor({state:'detached'});
  await page.locator('[data-module="2D Bundle Calc"]').click();
- await page.locator('[data-bundle-nav="rack"]').click();
+ await selectAnalysisTool(page,'rack');
  await page.locator('[data-bundle-active="rack"]').waitFor();
  const toggle=page.locator('[data-bundle-whole-rack]');
  // The prior proposal journey already enters Whole rack. Do not close an

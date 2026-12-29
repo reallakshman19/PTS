@@ -1,4 +1,5 @@
 import { BORE_TO_STD_SECTION } from './isoUxmlAttrHelper.js';
+import { writeIsoDryMassAuthority } from './isoDryMassAuthority.js';
 import { isoPieceRating } from './isoDesignations.js';
 
 const rnd = (v, d = 4) => (Number.isFinite(v) ? Math.round(v * 10 ** d) / 10 ** d : null);
@@ -50,7 +51,9 @@ export function buildAttrs(seg, bore, lineRef) {
     ...(m.massKgPerM != null ? { catalogueWeightKgPerM: m.massKgPerM } : {}),
     ...(m.catalogRowId ? { 'CATALOGUE-RECORD-ID': String(m.catalogRowId) } : {}),
     ...(seg.type==='REDUCER' && m.eccentricFlatSide ? { 'PIPETOOLS-ECCENTRIC-FLAT':m.eccentricFlatSide } : {}),
-    ...(Number.isFinite(m.massKg ?? m.weightKg) ? { 'PIPETOOLS-COMPONENT-MASS-KG':m.massKg ?? m.weightKg } : {}),
+    // An unqualified source dimension weight is not an accepted installed mass.
+    ...(Number.isFinite(m.massKg) ? { 'PIPETOOLS-COMPONENT-MASS-KG':m.massKg } : {}),
+    ...writeIsoDryMassAuthority(m),
     ...(m.massSource==='manual' ? { 'PIPETOOLS-MANUAL-MASS':'true' } : {}),
     ...(Number.isFinite(m.faceToFaceMm) ? { 'PIPETOOLS-INSTALLED-LENGTH-MM':m.faceToFaceMm } : {}),
     ...(m.installedLengthSource==='manual' ? { 'PIPETOOLS-MANUAL-LENGTH':'true' } : {}),
@@ -70,7 +73,7 @@ export function buildAttrs(seg, bore, lineRef) {
       bore, outletBore: m.outletOdMm ? inferBore(m.outletOdMm) : null, branchBore: null, sourceAnchorRolesExplicit: true,
       engineeringGeometry: { ...(od ? { odMm: od } : {}), ...(wall ? { wallThicknessMm: wall } : {}), ...(m.outletOdMm ? { reducerSmallOdMm: m.outletOdMm } : {}), ...(m.outletWallMm ? { reducerSmallWallThicknessMm: m.outletWallMm } : {}) },
       engineeringAttributes: { ...raw },
-      dimensions: { ...(od ? { odMm: od } : {}), ...(wall ? { wallMm: wall, wallThicknessMm: wall } : {}), ...(od && wall ? { boreMm: rnd(od - 2 * wall, 2) } : {}), ...(m.densityKgM3 ? { materialDensityKgM3: m.densityKgM3 } : {}) },
+      dimensions: { ...(od ? { odMm: od } : {}), ...(wall ? { wallMm: wall, wallThicknessMm: wall } : {}), ...(od && wall ? { boreMm: rnd(od - 2 * wall, 2) } : {}), ...(m.densityKgM3 ? { materialDensityKgM3: m.densityKgM3 } : {}), ...(Number.isFinite(m.weightKg)?{weightKg:m.weightKg}:{}) },
     },
   };
 }

@@ -1,5 +1,5 @@
 import {chromium} from 'playwright';
-import {startStaticServer,enableAdvancedWorkspace} from './browserHarness.mjs';
+import {startStaticServer,enableAdvancedWorkspace,selectAnalysisTool} from './browserHarness.mjs';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -83,11 +83,11 @@ try{
  const nav=async name=>page.locator('[data-module="'+name+'"]').click();
  const selectWorker=async()=>{await page.locator('[data-workspace-execution]').selectOption('worker');await page.getByText(/^Execution: worker ·/).waitFor({timeout:120000});};
  await nav('Section Designer');await page.locator('[data-sd-center-tab="structural3d"]').click();await selectWorker();
- await nav('2D Bundle Calc');await page.locator('[data-bundle-nav="simp"]').click();await selectWorker();
- await page.locator('[data-bundle-nav="screening2d"]').click();await page.locator('[data-scr-field="mode"]').selectOption('RACK_LINKED_STATIC');await selectWorker();
+ await nav('2D Bundle Calc');await selectAnalysisTool(page,'simp');await selectWorker();
+ await selectAnalysisTool(page,'screening2d');await page.locator('[data-scr-field="mode"]').selectOption('RACK_LINKED_STATIC');await selectWorker();
  assert.deepEqual(errors,[]);console.log('R02_C2_CONSUMER_UI PASS rack/simplified/linked');
  // Real Bundle controls and record delivery, through the existing production view.
- await page.locator('[data-bundle-nav="rack"]').click();
+ await selectAnalysisTool(page,'rack');
  const rackRow=page.locator('[data-rack-row-id]').first();
  const advanced=rackRow.locator('details.solver-disclosure');
  if(!await advanced.evaluate(el=>el.open))await advanced.locator(':scope > summary').click();
@@ -97,6 +97,7 @@ try{
  const editor=page.locator('[data-rack-code-spec]').first();
  const outer=editor.locator('xpath=..');if(await outer.getAttribute('open')===null)await outer.locator(':scope > summary').click();
  await editor.fill(JSON.stringify({edition:'NOMINAL_LINEAR_STATIC',cases:[{id:'OPE',category:'OPERATING',pressureMPa:0},{id:'HYD',category:'HYDROTEST',pressureMPa:1,pressureAxialBasis:'MEMBRANE',settings:{thermalEnabled:false,fluidDensityOverrideKgM3:1000}}]}));await editor.press('Tab');
+ const rackReports=page.locator('[data-n3-section="rack-engineering-reports"]');if(!await rackReports.evaluate(el=>el.open))await rackReports.locator(':scope > summary').click();
  for(const [mode,caseId] of [['COMBINED','OPERATING'],['AUTHORED','HYD']]){
   const record=page.locator('[data-bundle-line-record]').filter({has:page.locator('[data-record-workspace="BUNDLE_'+mode+'"]')}).first();
   await record.locator('[data-n3-section="engineering-record"] > summary').click();

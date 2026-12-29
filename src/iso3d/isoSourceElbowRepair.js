@@ -1,7 +1,8 @@
 import { ciiNodeId } from './isoCiiNodeIdentity.js';
 import { isIsoNodeUnrestrained } from './isoFittingFitters.js';
 import { pushIsoHistory } from './isoRouteModel.js';
-import { computeElbowArcMeta, externalFittingMaterial, resolveComponentOdWall } from './isoUxmlAttrHelper.js';
+import { restoreGeneratedElbowMass } from './isoDryMassAuthority.js';
+import { computeElbowArcMeta, externalFittingMaterial, resolveComponentOdWall,extractExternalProcessMeta } from './isoUxmlAttrHelper.js';
 import {ciiFarTangentWitness,validateCiiFarCarrier} from './cii14/ciiFarTangentReview.js';
 import { isoCornerStatus } from './isoCornerReview.js';
 
@@ -110,7 +111,7 @@ export function fitImportedIsoElbow(doc,graph,component,scale,rawTolerance,optio
   const fittingMaterial=externalFittingMaterial(component);
   nextSegments.push({id:bendId,type:'ELBOW',startNodeId:tangentNodes[0].id,endNodeId:tangentNodes[1].id,diameter,thickness,
     material:fittingMaterial?fittingMaterial.material:incoming.material,
-    meta:{...meta,...fittingMaterial?.meta,...arc,sourceComponentId:component.id,sourceSegmentId:null,sourceLineRef:component.pipelineRef,absorbedSourceEnds,
+    meta:{...restoreGeneratedElbowMass(meta,extractExternalProcessMeta(component).meta,component),...fittingMaterial?.meta,...arc,sourceComponentId:component.id,sourceSegmentId:null,sourceLineRef:component.pipelineRef,absorbedSourceEnds,
       ...(raw['PIPETOOLS-LINE-NO']?{lineNo:raw['PIPETOOLS-LINE-NO']}:{}),
       ...(raw['PIPETOOLS-BULK-ELBOW-RATIO']?{bulkTopologyRatio:Number(raw['PIPETOOLS-BULK-ELBOW-RATIO'])}:{}),
       ...(raw['BEND-FACTOR-METHOD']?{bendFactorMethod:raw['BEND-FACTOR-METHOD']}:{}),

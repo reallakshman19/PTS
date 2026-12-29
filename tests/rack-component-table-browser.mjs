@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { startStaticServer } from './browserHarness.mjs';
+import { startStaticServer,selectAnalysisTool} from './browserHarness.mjs';
 
 const {server,port}=await startStaticServer();
 const origin=`http://127.0.0.1:${port}`,url=origin+'/pipetools/index.html';
@@ -79,7 +79,7 @@ try {
   await assertFits('#sd-section-svg',250);
 
   await click('[data-module="2D Bundle Calc"]');
-  await click('[data-bundle-nav="screening2d"]');
+  await selectAnalysisTool(page,'screening2d');
   await choose('[data-scr-field="mode"]','RACK_LINKED_STATIC');
   await choose('[data-scr-field="rackLineId"]','L3');
   await wait('[data-component-copy="L3"]:enabled');

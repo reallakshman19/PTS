@@ -129,9 +129,15 @@ async function reviewBulkTopologyPopup(page,press,width,out) {
   const edge=popup.locator('[data-iso-bulk-resize]');
   if (width===1440) {
     await edge.waitFor({state:'visible'});
-    let grip=await edge.boundingBox();
-    for(let tries=0;!grip&&tries<10;tries++){await edge.waitFor({state:'visible'});grip=await edge.boundingBox();}
-    assert.ok(grip,'pinned bulk editor exposes a real visible resize grip');
+    // A catalogue completion or inspector change may rerender the popup
+    // while the existing resize button is being targeted. Its DOM identity
+    // must survive; the original drag and geometry assertions below remain.
+    const heldGrip=await edge.elementHandle();
+    assert.ok(heldGrip,'floating bulk resize control exists');
+    await page.locator('[data-iso-drawer-tabs] [data-iso-open="process"]').press('Enter');
+    const grip=await heldGrip.boundingBox();
+    assert.ok(grip,'floating bulk resize control remains visible after a real inspector rerender');
+    assert.equal(await heldGrip.evaluate(el=>el===document.querySelector('[data-iso-bulk-resize]')),true);
     const x=grip.x+grip.width/2, y=grip.y+grip.height/2;
     await page.mouse.move(x,y);
     await page.mouse.down();

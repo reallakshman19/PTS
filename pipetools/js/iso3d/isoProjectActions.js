@@ -26,6 +26,8 @@ export function renderIso3dStrip(host, state, actions) {
       ? restoreIso3dSession({...patch,schema:doc.schema,editMode:iso.editMode},iso)
       : {...iso,...patch,doc};
     state.iso3d=saveIsoProjectBaseline({...base,processDraft:null,tableEditDraft:null,caseProfileDraft:null,sourceRestDraft:null,bulkFixDraft:null,
+      rustReview:null,rustFiles:null,rustFileNames:null,rustError:null,rustReviewRunning:false,rustReviewToken:null,
+      rustOriginalBytes:patch.rustOriginalBytes??null,rustOriginalName:patch.rustOriginalName??null,
       job:{status:'IDLE',requestId:0,solverId:null,result:null,error:null}});
     commitIsoDoc(state,doc,msg,actions);
       if(action==='Open UXML file'&&doc.exchangeRestraintIssues?.length){
@@ -75,6 +77,7 @@ export function commitIsoDoc(state, doc, infoBanner, actions, { addedComponent =
     bubbleHandleHidden:iso.activeDrawer==='support' && Boolean(nextDoc.selectedNodeId),
     reroutePreview: null,
     caseProfileDraft:null,
+    rustReview:null,rustError:null,rustReviewRunning:false,rustReviewToken:null,
     ...(addedComponent && !iso.activeDrawer && !iso.sidePanelHidden ? { lastDrawerTab:'spec' } : {}),
     ...(keepRouting ? { toolMode:'DRAW',drawToolArmed:true,drawType:'PIPE',extendNodeId:nextDoc.activeNodeId } : {}),
   };

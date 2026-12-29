@@ -1,12 +1,14 @@
 /** Headless Chromium E2E test proving Export UXML -> Clear -> Import UXML -> Solver parity in _site. */
 
 import assert from 'node:assert/strict';
+import {selectAnalysisTool} from './browserHarness.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { pressIsoControl, revealIsoControl } from './iso-hud-browser-controls.mjs';
+import {fromIsoUxmlXml} from '../src/iso3d/isoUxmlCodec.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const siteRoot = process.env.PIPESPEC_SITE_ROOT ? path.resolve(root, process.env.PIPESPEC_SITE_ROOT) : path.join(root, '_site');
@@ -30,6 +32,24 @@ const browser = await chromium.launch({ headless: true, executablePath:process.e
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, acceptDownloads: true });
   const press = selector=>pressIsoControl(page,selector,false);
+  const editToggle='[data-iso-strip] [data-iso-toggle-edit-mode]';
+  const ensureEdit=async()=>{
+    if(await page.locator(editToggle).getAttribute('aria-pressed')!=='true')await press(editToggle);
+    assert.equal(await page.locator(editToggle).getAttribute('aria-pressed'),'true');
+  };
+  const clearSketch=async()=>{
+    await ensureEdit();
+    // Clearing a test fixture after export intentionally discards only that fixture.
+    const confirmClear=async dialog=>{
+      if(dialog.type()==='confirm'&&/^Clear sketch will replace/.test(dialog.message()))await dialog.accept();
+      else await dialog.dismiss();
+    };
+    page.on('dialog',confirmClear);
+    try{
+      await press('[data-iso-action="clear"]');
+      await page.waitForFunction(()=>document.querySelectorAll('#iso3d-svg [data-seg-id]').length===0);
+    }finally{page.off('dialog',confirmClear);}
+  };
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.click('[data-module="3D Iso Draw"]');
   await page.waitForSelector('#iso3d-svg');
@@ -53,9 +73,7 @@ try {
 
   // Clear sketch (requires Edit Mode) then re-import exact downloaded UXML file (3 pipes + 2 1.5D elbows = 5 segs)
   assert.equal(await page.locator('[data-iso-action="clear"]').isDisabled(), true, 'Clear must be locked in View Mode');
-  await press('[data-iso-strip] [data-iso-toggle-edit-mode]');
-  await press('[data-iso-action="clear"]');
-  await page.waitForFunction(() => document.querySelectorAll('#iso3d-svg [data-seg-id]').length === 0);
+  await clearSketch();
   await page.setInputFiles('[data-iso-uxml-file]', dlPath);
   await page.waitForFunction(() => document.querySelectorAll('#iso3d-svg [data-seg-id]').length === 5);
   assert.equal(await page.locator('#iso3d-svg path.iso-elbow-arc').count(), 2);
@@ -68,6 +86,7 @@ try {
   await page.waitForSelector('.iso-kpi-row');
   const kpiAfter = (await page.locator('.iso-kpi-row').textContent()).trim();
   assert.equal(kpiAfter, kpiBefore, 'Solver KPIs must remain identical after browser UXML round-trip');
+  console.log(JSON.stringify({witness:'Z-loop UXML parity',kpiBefore,kpiAfter,uxmlBytesLength:uxmlBytes.length}));
 
   // Negative E2E check: malformed XML shows error banner without crashing app
   await page.setInputFiles('[data-iso-uxml-file]', { name: 'bad.uxml', mimeType: 'text/xml', buffer: Buffer.from('corrupt') });
@@ -81,6 +100,8 @@ try {
   assert.equal(await page.locator('#iso3d-svg path.iso-elbow-arc').count(), 4);
   if (await page.locator('[data-iso-run-solve]').count() === 0) await press('[data-iso-open="solver"]');
   assert.equal(await page.locator('[data-iso-run-solve]').isDisabled(),true);
+  // A successful solve intentionally exits Edit Mode; WT01 support repair is an explicit edit.
+  await ensureEdit();
   await press('[data-iso-open="support"]');
   const springNode = await page.locator('[data-iso-sup-node] option').filter({hasText:'Spring'}).getAttribute('value');
   await page.locator('[data-iso-sup-node]').selectOption(springNode);
@@ -98,7 +119,16 @@ try {
   const wtKpi = (await page.locator('.iso-kpi-row').textContent()).trim();
 
   // Pipe Rack (Section Designer L1) import -> solve -> Export WT01 UXML -> Clear -> Re-import parity
-  await (await revealIsoControl(page.locator('[data-iso-rack-import]'))).selectOption('L1');
+  const confirmRack=async dialog=>{
+    if(dialog.type()==='confirm'&&/^Import rack layout will replace/.test(dialog.message()))await dialog.accept();
+    else await dialog.dismiss();
+  };
+  page.on('dialog',confirmRack);
+  try{
+    await (await revealIsoControl(page.locator('[data-iso-rack-import]'))).selectOption('L1');
+    await page.waitForFunction(()=>/Imported Pipe Rack L1/.test(document.querySelector('.iso-banner')?.textContent||''));
+  }finally{page.off('dialog',confirmRack);}
+  assert.notEqual(await page.locator('#iso3d-svg [data-seg-id]').count(),39,'Rack must replace the WT01 39-member witness');
   await page.waitForFunction(() => document.querySelectorAll('#iso3d-svg path.iso-elbow-arc').length === 4);
   if (await page.locator('[data-iso-run-solve]').count() === 0) await page.click('[data-iso-open="solver"]');
   await page.click('[data-iso-run-solve]');
@@ -108,14 +138,20 @@ try {
   const rackDlPath = await rackDl.path();
   const rackXml = await readFile(rackDlPath, 'utf8');
   assert.ok(rackXml.includes('piping-adapter/v1') && rackXml.includes('TEMPERATURE-1'));
-  await press('[data-iso-action="clear"]');
-  await page.waitForFunction(() => document.querySelectorAll('#iso3d-svg [data-seg-id]').length === 0);
+  await clearSketch();
   await page.setInputFiles('[data-iso-uxml-file]', rackDlPath);
   await page.waitForFunction(() => document.querySelectorAll('#iso3d-svg path.iso-elbow-arc').length === 4);
   if (await page.locator('[data-iso-run-solve]').count() === 0) await page.click('[data-iso-open="solver"]');
   await page.click('[data-iso-run-solve]');
   await page.waitForFunction(() => !document.querySelector('[data-iso-cancel-solve]') && /MPa/.test(document.querySelector('.iso-kpi-row')?.textContent || ''));
-  assert.equal((await page.locator('.iso-kpi-row').textContent()).trim(), rackKpiBefore, 'Pipe Rack UXML round-trip solver KPIs must match');
+  const rackKpiAfter=(await page.locator('.iso-kpi-row').textContent()).trim();
+  // The exchange's reconstructed editor IDs may differ; compare governing physical component.
+  const governingBefore=rackKpiBefore.match(/\((S\d+)\)/)?.[1],governingAfter=rackKpiAfter.match(/\((S\d+)\)/)?.[1];
+  assert.ok(governingBefore&&governingAfter,'Each Rack solve must report a governing member');
+  const restored=fromIsoUxmlXml(rackXml);
+  const physicalId=restored.segments.find(s=>s.id===governingAfter)?.meta.sourceComponentId;
+  assert.ok([governingBefore,'ELB_'+governingBefore].includes(physicalId),'Physical governing member must match original component');
+  assert.equal(rackKpiAfter.replace('('+governingAfter+')','('+governingBefore+')'),rackKpiBefore,'Pipe Rack UXML round-trip numeric/status KPIs must match');
 
   // Formula Trace Watermark ("Preview only" grey 0.7 opacity) & No-Select lock across Pipe Span & Analysis
   await page.click('[data-module="Pipe Span"]');
@@ -141,7 +177,7 @@ try {
   assert.equal(await page.locator('#span-mode-report [data-formula-trace-frame] .formula-trace-watermark').count(), 3);
 
   await page.click('[data-module="2D Bundle Calc"]');
-  await page.click('[data-bundle-nav="screening2d"]');
+  await selectAnalysisTool(page,'screening2d');
   await page.click('[data-n3-section="screening-formula"] summary');
   const scrTrace = await page.evaluate(() => {
     const f = document.querySelector('[data-n3-section="screening-formula"] [data-formula-trace-frame]');
@@ -155,7 +191,7 @@ try {
   assert.equal(scrTrace.opacity, '0.7');
   assert.equal(scrTrace.tdSelect, 'none');
 
-  console.log(JSON.stringify({ ok: true, kpiBefore, kpiAfter, wtKpi, rackKpiBefore, uxmlBytesLength: uxmlBytes.length }));
+  console.log(JSON.stringify({ ok: true, kpiBefore, kpiAfter, wtKpi, rackKpiBefore, rackKpiAfter, rackGoverningPhysicalId:physicalId, uxmlBytesLength: uxmlBytes.length }));
 } finally {
   await browser.close();
   server.close();

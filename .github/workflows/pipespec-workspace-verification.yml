@@ -58,6 +58,11 @@ jobs:
         env:
           PIPESPEC_SITE_ROOT: '_site'
         run: node tests/pipespec-workspace-browser.mjs
+      - name: Standalone Rust V1.3 cold reference actual packaged browser
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+        run: node tests/iso-rust-v13-browser.mjs
       - name: 3D Iso slider and overlay browser evidence (advisory)
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         continue-on-error: true

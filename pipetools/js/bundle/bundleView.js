@@ -21,7 +21,10 @@ import {
 import {
   solveLoop, solveRack, solveSimplified,
 } from './bundleMath.js';
-import { createRackRow, createSimpSegment, setBundleSubTab } from './bundleState.js';
+import { createRackRow, createSimpSegment } from './bundleState.js';
+export { renderBundleInfo } from './analysisNavigationView.js';
+import { rackPopupMarkup, bindRackPopup } from './analysisRackPopup.js';
+import { analysisNavigation } from './analysisNavigationModel.js';
 import {
   renderConfigSubView, renderDbSubView, renderDebugSubView, renderLoopSubView, renderRackSubView, renderSimpSubView,
 } from './bundleSubViews.js';
@@ -40,19 +43,6 @@ const toolHelp = {
   simp: 'Build a connected route from straight legs, fittings and restraints.',
   screening2d: 'Check a loaded span, a planar expansion bend, or a linked rack line.',
 };
-
-export function renderBundleInfo(host, state = {}, actions = {}) {
-  if (!host) return;
-  const active = state.bundleState?.activeSubTab ?? 'loop';
-  const buttons = (primary) => BUNDLE_SUBTABS.filter(tab => Boolean(toolNames[tab.id]) === primary && visibleBundleTab(tab.id, state.settings)).map(tab =>
-    `<button class="bundle-nav-btn ${tab.id === active ? 'active' : ''}" type="button" data-bundle-nav="${tab.id}"${tab.id === active ? ' aria-current="page"' : ''}>${esc(tab.short)}</button>`).join('');
-  host.innerHTML = `<nav class="solver-tools" aria-label="Analysis tools"><div>${buttons(true)}</div><div>${buttons(false)}</div></nav>`;
-  host.querySelectorAll('[data-bundle-nav]').forEach(btn => btn.addEventListener('click', () => {
-    if (btn.dataset.bundleNav === active) return;
-    host.closest('.workspace')?.scrollTo({ top: 0 });
-    actions.updateBundleState?.(prev => setBundleSubTab(prev, btn.dataset.bundleNav));
-  }));
-}
 
 export function renderBundleMain(state, actions = {}, host = document.getElementById('module-stage')) {
   if (!host || !state?.bundleState) return;
@@ -100,10 +90,11 @@ export function renderBundleMain(state, actions = {}, host = document.getElement
   const rackOwnerOpen=host.querySelector('[data-bundle-whole-rack-panel] [data-rack-owner-controls]')?.open===true;
   captureStructuredCodeFocus(host,state);
   prepareBundleCanvasRender();
-  host.innerHTML = `<div class="bundle-shell" data-bundle-inline="true" data-bundle-active="${esc(tab)}" data-basic-solves="${basic?.solves??''}" data-basic-reused="${basic?.reused??''}">
+  const wasRack=!!host.querySelector('#analysis-rack-popup');
+  const content = `<div id="analysis-workspace-panel" role="tabpanel" aria-labelledby="analysis-tab-${analysisNavigation(bState,state.settings).group}" class="bundle-shell" data-bundle-inline="true" data-bundle-active="${esc(tab)}" data-basic-solves="${basic?.solves??''}" data-basic-reused="${basic?.reused??''}">
     <section class="bundle-content">
       <header class="bundle-subbar">
-        <div class="bundle-subbar-title"><h2>${esc(toolNames[tab] ?? tabMeta.label)}</h2>${toolHelp[tab] ? `<p>${esc(toolHelp[tab])}</p>` : ''}</div>
+        <div class="bundle-subbar-title"><h2>${esc(toolNames[tab] ?? tabMeta.label)}</h2>${tab!=='rack'&&toolHelp[tab] ? `<p>${esc(toolHelp[tab])}</p>` : ''}</div>
         <button class="detail-icon-btn solver-unit" type="button" data-bundle-unit-toggle="true" aria-label="Switch display units to ${bState.units === 'SI' ? 'Imperial' : 'Metric'}">${bState.units === 'SI' ? 'Metric' : 'Imperial'}</button>
         <div class="bundle-subbar-actions">
           ${tab==='rack'?`<div class="solver-mode" role="group" aria-label="Rack model"><button type="button" data-bundle-independent aria-pressed="${!wholeRack}">Independent lines</button><button type="button" data-bundle-whole-rack aria-pressed="${wholeRack}">Whole rack</button></div>`:''}
@@ -114,11 +105,13 @@ export function renderBundleMain(state, actions = {}, host = document.getElement
       <div class="bundle-viewport">${catalogStatus}${wholeRack?'':banner}${snapshotNotice}
         ${wholeRack?`<div data-bundle-whole-rack-panel class="solver-stack"><section id="solver-inputs" tabindex="-1" class="bundle-card"><div class="bundle-card-head"><h3>Rack project inputs</h3><button type="button" data-bundle-open-rack-source>Edit in Section Designer</button></div><div class="solver-actions"><button type="button" data-bundle-rack-drawing="section">Section view</button><button type="button" data-bundle-rack-drawing="loopPlan">Plan view</button></div><p>Uses the geometry, materials and load cases from Section Designer. Set support stiffness to model shared supports.</p>${renderRackOwnerControls(rackOwner,run?.result,rackOwnerOpen,showAdvanced)}</section><div id="solver-results" tabindex="-1">${run?.result?renderRackResults(run.result):`<p role="status">${esc(run?.warning??'Calculating rack…')}</p>`}</div></div>`:review?review.html:tableStudy?renderLinkedRackStatic(bState.screening2d,rackOwner,assets,linked,bState.units,renderComponentRouteTable(bState,rackOwner,tableStudy.entry,tableStudy)):renderSubViewBody(tab, bState, solved, state.sectionDesigner, assets, linked)}
         ${run?`<div id="solver-execution" tabindex="-1" class="solver-execution">${executionControls(wholeRack?rackOwner.globalSettings:bState,run)}</div>`:''}
-        ${standalone?renderEngineeringOutput(standalone.output):''}${lineRecords.map((r,i)=>'<section class="bundle-card" data-bundle-line-record="'+i+'"><h4>'+esc(r.details.sourceId)+' · '+esc(r.details.workspace)+'</h4>'+renderEngineeringOutput(r.output)+'</section>').join('')}${loopStudy?renderLoopStudy(bState,loopStudy):''}${rackStudy?renderRackStudy(rackOwner,rackStudy):''}${toolNames[tab]?`<details class="bundle-card solver-disclosure" data-n3-section="design-handoffs"><summary>Linked studies and design proposals</summary>${renderDesignNavigation(state,sourceLine,linkedActive?bState.screening2d?.rackCaseId:'BASE')}</details>`:''}
+        ${standalone?renderEngineeringOutput(standalone.output):''}${lineRecords.length?`<details class="bundle-card solver-disclosure" data-n3-section="rack-engineering-reports"><summary>Detailed engineering reports (${lineRecords.length})</summary>${lineRecords.map((r,i)=>'<section class="bundle-card" data-bundle-line-record="'+i+'"><h4>'+esc(r.details.sourceId)+' · '+esc(r.details.workspace)+'</h4>'+renderEngineeringOutput(r.output)+'</section>').join('')}</details>`:''}${loopStudy?renderLoopStudy(bState,loopStudy):''}${rackStudy?renderRackStudy(rackOwner,rackStudy):''}${toolNames[tab]?`<details class="bundle-card solver-disclosure" data-n3-section="design-handoffs"><summary>Linked studies and design proposals</summary>${renderDesignNavigation(state,sourceLine,linkedActive?bState.screening2d?.rackCaseId:'BASE')}</details>`:''}
       </div>
     </section>
   </div>`;
 
+  host.innerHTML=tab==='rack'?rackPopupMarkup(content,bState,state.settings):content;
+  if(tab==='rack')bindRackPopup(host,state,actions,wasRack);
   bindBundleEvents(host, bState, actions, state.sectionDesigner,assets,linked,state);
   bindComponentRouteWorkflow(host,state,bState,assets,tableStudy,actions);
   bindSolverLinks(host); if (linked) bindLinkedRoute(host, linked, bState.units);
@@ -300,7 +293,6 @@ function bindMiscActions(host, actions) {
     for (const evt of ['selectstart', 'copy', 'cut']) frame.addEventListener(evt, (e) => e.preventDefault());
   }
 }
-
 function pushDiagnostic(bState, title, solved) {
   if (!solved || bState.activeSubTab === 'db' || bState.activeSubTab === 'config' || bState.activeSubTab === 'debug') return;
   const entry = { title, time: new Date().toLocaleTimeString(), payload: solved };

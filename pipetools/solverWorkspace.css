@@ -316,3 +316,63 @@
 [data-record-rows][data-record-table-kind="calc-bend"] .bundle-table{width:100%;table-layout:fixed}
 [data-record-rows][data-record-table-kind="calc-bend"] .bundle-table :is(th,td){white-space:normal;overflow-wrap:anywhere;vertical-align:top}
 @media(max-width:760px){[data-record-rows][data-record-table-kind="calc-bend"] .bundle-table{min-width:1000px}}
+
+/* Analysis has only two primary tabs. Calculation and utility choices are
+   scoped form controls rather than competing workspace tabs. */
+.analysis-navigation { align-items: center; justify-content: flex-start; gap: 10px 17px; }
+.analysis-navigation .analysis-primary-tabs { display: grid; grid-template-columns: repeat(2,minmax(94px,1fr)); flex: 0 0 auto; }
+.analysis-navigation .analysis-primary-tabs .bundle-nav-btn { min-height: 38px; padding: 7px 24px; font-size: 14px; justify-content: center; }
+.analysis-navigation .analysis-secondary-tools { flex: 1; align-items: flex-end; gap: 9px 12px; }
+.analysis-navigation .analysis-utilities { margin-left: auto; }
+.analysis-nav-select { display: grid; gap: 3px; font-size: 11px; font-weight: 650; color: var(--muted); }
+.analysis-nav-select select { min-height: 36px; max-width: 230px; padding-inline: 8px; color: var(--text); background: var(--panel); border: 1px solid var(--solver-border); border-radius: 7px; font-size: 13px; }
+.analysis-navigation :is(.analysis-rack-launch,[data-analysis-return]) { min-height: 36px; padding: 6px 13px; border: 1px solid var(--solver-border); border-radius: 7px; color: var(--text); background: var(--panel); font-weight: 650; font-size: 13px; }
+.analysis-navigation .analysis-rack-launch[aria-expanded="true"] { background: var(--solver-tint); color: var(--solver-accent); }
+
+/* Non-modal popup keeps the two dimension tabs accessible on desktop. The
+   native dialog has an explicit close action and restores the owning 2D view.
+   On narrow screens it is a full-width popup with its own scroll container. */
+.analysis-rack-context { padding: 18px; color: var(--muted); max-width: 1480px; margin: 0 auto; }
+.analysis-rack-context h2 { color: var(--text); font-size: 21px; margin: 0 0 5px; }
+.analysis-rack-popup[open] {
+ position: fixed; z-index: 40; inset: 132px 16px 16px; margin: 0 auto;
+ width: min(1220px, calc(100vw - 32px)); height: fit-content;
+ max-height: calc(100dvh - 148px); overflow: auto; overscroll-behavior: contain;
+ padding: 0 15px 15px; color: var(--text); background: var(--panel);
+ border: 1px solid var(--solver-border); border-radius: 12px; box-shadow: 0 16px 56px #0007;
+}
+.analysis-rack-popup-head {
+ position: sticky; top: 0; z-index: 3; display: flex; align-items: center;
+ justify-content: space-between; gap: 10px; background: var(--panel);
+ padding: 11px 0; border-bottom: 1px solid var(--solver-border);
+}
+.analysis-rack-popup-head h2 { margin: 0; font-size: 20px; font-weight: 740; }
+.analysis-rack-popup-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+.analysis-rack-popup-head .analysis-rack-close { border: 1px solid var(--solver-border); border-radius: 7px; background: var(--panel); color: var(--text); font-weight: 650; min-height: 35px; padding-inline: 12px; }
+[data-solver-workspace] .analysis-rack-popup .bundle-subbar { padding: 8px 0; border: 0; margin: 0; gap: 6px; }
+.analysis-rack-popup .bundle-subbar-title h2 { display: none; }
+[data-solver-workspace] .analysis-rack-popup .bundle-subbar-actions { grid-column: auto; display: flex; flex-wrap: wrap; align-items: end; }
+[data-solver-workspace] .analysis-rack-popup .solver-split { grid-template-columns: minmax(300px,1fr) minmax(0,1fr); gap: 10px; }
+[data-solver-workspace] .analysis-rack-popup :is(.bundle-card,.bundle-canvas-wrap) { padding: 10px; }
+[data-solver-workspace] .analysis-rack-popup .bundle-rack-canvases { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+[data-solver-workspace] .analysis-rack-popup .bundle-canvas-wrap { grid-template-rows: auto 155px; }
+.analysis-rack-popup .bundle-canvas-bar h3 { font-size: 12px; }
+.analysis-rack-summary :is(th,td) { padding: 6px 5px; white-space: nowrap; font-size: 12px; }
+.analysis-rack-popup .solver-result .solver-notice { margin: 6px 0; }
+.analysis-rack-popup .solver-editor .solver-fieldset { padding-top: 3px; }
+.analysis-rack-popup .solver-editor .bundle-form-grid { grid-template-columns: repeat(auto-fit,minmax(min(118px,100%),1fr)); gap: 6px; }
+.analysis-rack-popup .solver-editor .solver-metrics { font-size: 11px; }
+@media(max-width: 790px){
+ .analysis-navigation .analysis-primary-tabs { grid-template-columns: repeat(2,minmax(0,1fr))!important; width: 100%; }
+ .analysis-navigation .analysis-secondary-tools { width: 100%; margin-top: 0!important; align-items: end; }
+ .analysis-rack-popup[open] { inset: 8px; width: calc(100vw - 16px); max-height: calc(100dvh - 16px); padding: 0 9px 9px; }
+ [data-solver-workspace] .analysis-rack-popup .solver-split { grid-template-columns:minmax(0,1fr); }
+ [data-solver-workspace] .analysis-rack-popup .bundle-rack-canvases { grid-template-columns:minmax(0,1fr); }
+}
+/* Keep the workspace selector visible above the non-modal rack popup. */
+@media(min-width:791px){
+ .analysis-rack-popup[open] { inset-block-start: 166px; max-height: calc(100dvh - 182px); }
+}
+[data-solver-workspace] .analysis-rack-popup .bundle-subbar { display:flex; align-items:end; flex-wrap:wrap; gap:8px; background:transparent; }
+.analysis-rack-popup .bundle-subbar-title { display:none; }
+[data-solver-workspace] .analysis-rack-popup .bundle-subbar-actions { order:-1; flex:1 1 auto; }

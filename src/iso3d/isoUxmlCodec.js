@@ -1,6 +1,7 @@
 /** Pure UXML (uxml-topology-v1 & WT01 piping-adapter/v1) serializer/importer for 3D Iso Draw. */
 
 import { CII_REVIEW_SCHEMA,CII_REVIEW_HOLD } from './cii14/ciiReviewCustody.js';
+import { isoSourceComponents,isoSourceDensityScreening } from './isoDryMassAuthority.js';
 import { isoDocToPipingAdapterGraph } from './isoUxmlAdapterWriter.js';
 export { isoDocToPipingAdapterGraph } from './isoUxmlAdapterWriter.js';
 export { parseIsoUxmlGraph, fromIsoUxmlXml } from './isoUxmlParser.js';
@@ -78,9 +79,13 @@ export function isoDocToUxmlGraph(doc, { idNamespace = 'iso3d' } = {}) {
   }
 
   const components = [], segments = [], ports = [];
+  const sourceComponents=isoSourceComponents(doc);
   doc.segments.forEach((s, i) => {
     const diam = finiteOrNull(s.diameter), wall = finiteOrNull(s.thickness);
-    const meta = cleanJson(s.meta ?? {}, `segments[${i}].meta`);
+    // Ordinary native exchange drops the external source map; retain the input policy, not a computed density.
+    const exchangeMeta=!doc.cii14SourceReview&&sourceComponents.has(s.meta?.sourceComponentId)
+      ?{...s.meta,sourceDensityScreening:isoSourceDensityScreening(s,sourceComponents)}:s.meta??{};
+    const meta = cleanJson(exchangeMeta, `segments[${i}].meta`);
     const dims = { ...(diam > 0 ? { odMm: diam } : {}), ...(wall > 0 ? { wallMm: wall } : {}) };
     components.push({
       id: String(s.id), type: String(s.type), normalizedType: String(s.type), normalized: String(s.type),

@@ -1,0 +1,38 @@
+name: Analysis navigation and Batch Rack
+on:
+  pull_request:
+    paths:
+      - 'pipetools/**'
+      - 'tests/**'
+      - 'gates/pipetools-analysis-navigation.gate.test.js'
+      - '.github/workflows/pipetools-analysis-navigation.yml'
+  push:
+    branches: ['dot/analysis-2d-3d-rack-popup']
+permissions:
+  contents: read
+jobs:
+  navigation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+      - name: Install repository dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test gates/pipetools-analysis-navigation.gate.test.js
+      - name: Actual Analysis UI, light/dark and responsive evidence
+        env:
+          ANALYSIS_SCREENSHOT_DIR: analysis-screenshots
+        run: |
+          mkdir -p analysis-screenshots
+          node tests/analysis-two-tab-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: analysis-workspace-screenshots
+          path: analysis-screenshots
+      - run: node tests/solver-workspace-browser.mjs

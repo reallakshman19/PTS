@@ -71,7 +71,8 @@ export async function importIsoUxmlFile(file, state, onLoadDoc, rerender) {
   if (!file) return;
   const request=newImport(state);
   try {
-    const raw=await file.text();
+    const originalBytes=await file.arrayBuffer();
+    const raw=new TextDecoder().decode(originalBytes);
     if (!currentImport(state,request)) return;
     if (/\.json$/i.test(file.name)) {
       const project=readIsoProject(JSON.parse(raw)), doc=project.doc;
@@ -82,7 +83,7 @@ export async function importIsoUxmlFile(file, state, onLoadDoc, rerender) {
       if(raw.includes(CII_REVIEW_SCHEMA)&&doc.cii14SourceReview){const v=await verifyCii14NativeReview(doc.cii14SourceReview.rawText);if(!currentImport(state,request))return;if(v.status!=='VERIFIED_ORIGINAL_BYTES')throw Error('CII14 reviewed project original source verification failed.');}
       await verifyCii14MaterialArchive(doc,loadVerifiedCiiMaterialPack);await verifyCii14DisplayClosureArchive(doc);await verifyCii14RigidSpanArchive(doc);await verifyCii14ExactBendGroupArchive(doc);verifyCii14MicroSpanArchive(doc);await verifyCii14ReducerArchive(doc);await verifyCii14ContactLawArchive(doc);await verifyCii14AnchorGroupArchive(doc);await verifyCii14ConsumedCarrierArchive(doc);if(!currentImport(state,request))return;
       onLoadDoc(doc,`Imported UXML (${doc.nodes.length} nodes, ${doc.segments.length} seg)`,'Open UXML file',
-        {camera:cameraForDoc(state,doc),stepperMode:'seg'});
+        {camera:cameraForDoc(state,doc),stepperMode:'seg',rustOriginalBytes:originalBytes,rustOriginalName:file.name});
     }
   } catch (err) {
     if (!currentImport(state,request)) return;

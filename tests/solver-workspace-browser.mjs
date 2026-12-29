@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { startStaticServer, selectBrowserModule } from './browserHarness.mjs';
+import { startStaticServer, selectBrowserModule,selectAnalysisTool} from './browserHarness.mjs';
 
 const {server,port}=await startStaticServer();
 const origin=`http://127.0.0.1:${port}`, url=origin+'/pipetools/index.html';
@@ -16,7 +16,7 @@ await context.route('**/*',route=>new URL(route.request().url()).origin===origin
 const negative=JSON.parse(readFileSync(new URL('../fixtures/negative/pipetools-workspace-choices.json',import.meta.url)));
 const at=selector=>page.locator(selector).first();
 const module=name=>selectBrowserModule(page,name);
-const tab=name=>at(`[data-bundle-nav="${name}"]`).click();
+const tab=name=>selectAnalysisTool(page,name);
 const text=(selector,expected)=>page.waitForFunction(([s,v])=>document.querySelector(s)?.textContent.includes(v),[selector,expected]);
 const saveState=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('pipetools.session.v1')).engineering);
 const choose=async(selector,value)=>{

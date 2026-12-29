@@ -1,4 +1,5 @@
 /** Reconstructs connected 3D Iso docs from external piping-adapter/v1 (CEG) UXML topologies. */
+import { restoreGeneratedElbowMass } from './isoDryMassAuthority.js';
 import { stationId, ciiKey, ciiNodeId, warnCiiLocations } from './isoCiiNodeIdentity.js';
 import { importIsoSourceSupports } from './isoSourceSupportHost.js';
 import { captureIsoSourceMap } from './isoSourceMap.js';
@@ -180,7 +181,7 @@ export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaN
         ...fit.doc,
         segments: fit.doc.segments.map((s) => (s.id === fit.fittedSegmentId ? {
           ...s, material:fittingMaterial?fittingMaterial.material:s.material,
-          meta: { ...s.meta,...fittingMaterial?.meta, sourceComponentId: elb.id, sourceSegmentId: null, sourceLineRef: elb.pipelineRef, ...arcMeta,
+          meta: { ...restoreGeneratedElbowMass(s.meta,extractExternalProcessMeta(elb,units).meta,elb),...fittingMaterial?.meta, sourceComponentId: elb.id, sourceSegmentId: null, sourceLineRef: elb.pipelineRef, ...arcMeta,
             ...(eraw['BEND-FACTOR-METHOD'] ? { bendFactorMethod: eraw['BEND-FACTOR-METHOD'] } : {}),
             ...(eraw['BEND-PRESSURE-CORRECTION'] ? { bendPressureCorrection: eraw['BEND-PRESSURE-CORRECTION'] } : {}) },
         } : s)),

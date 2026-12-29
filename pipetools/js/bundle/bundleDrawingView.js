@@ -57,7 +57,7 @@ export function rackSectionDrawing(RackSectionCanvas) {
 export function rackPlanDrawing(RackPlanCanvas) {
   return class extends RackPlanCanvas {
     drawText(text, ...style) {
-      super.drawText(typeof text === 'string' && text.startsWith('Physical routes •') ? 'Plan from straight-section offsets' : text, ...style);
+      super.drawText(typeof text === 'string' && text.startsWith('Physical routes •') ? (this.canvas.width < 420 ? 'Offsets only' : 'Plan from straight-section offsets') : text, ...style);
     }
   };
 }
