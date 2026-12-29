@@ -23,6 +23,10 @@ export function repositoryTestFiles({ extended = false } = {}) {
     }
   }
   for (const name of ['gate:phase13', 'db:test', 'ui:gate']) collect(name);
+  // Include ordinary mechanics regression tests in the existing verification run.
+  for (const file of ['contact-scale-c36', 'contact-vector-c37', 'contact-ideal-c38']) {
+    files.add('tests/' + file + '.test.js');
+  }
   if (extended) {
     // CI extension: DB phases 37-60, 64-87 and 90.
     const names = readdirSync(path.join(repo, 'gates'));

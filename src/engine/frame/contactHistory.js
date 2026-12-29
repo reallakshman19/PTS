@@ -8,7 +8,7 @@ const finite=Number.isFinite,dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0),sub=(a,b)=
 function contactsOf(geometry,settings){return resolveContactSpecs(geometry.nodes??[],settings);}
 function normalOf(c){const k=['x','y','z'].indexOf(c.axis),v=c.normal??[0,1,2].map(i=>i===k?(c.sign??1):0);const m=Math.hypot(...v);return m>0?v.map(x=>x/m):null;}
 export function solveContactHistoryKernel({geometry,baseSettings={},steps=[]}={}){
- const warnings=['Quasi-static displacement-referenced Coulomb increments; no dynamic impact or wear. Certified finite affine collinear paths integrate piecewise plastic work; other paths use bracketed normal events or requested-increment approximations as disclosed in step receipts.'];
+ const warnings=['Quasi-static displacement-referenced Coulomb increments; no dynamic impact or wear. Proven affine collinear paths integrate piecewise plastic work; supported vector paths use a disclosed refinement-controlled numerical estimate. Other paths retain bracketed normal events or requested-increment approximations.'];
  const records=[],seen=new Set();let state=new Map(),totalDissipationNmm=0,previous=null,acceptedFrame=null,acceptedKey=null,acceptedSettings=null,acceptedReceipt=null;
  for(const step of steps){
   if(!step?.id||seen.has(step.id)){warnings.push('Missing or duplicate history step ID.');continue;}seen.add(step.id);

@@ -14,14 +14,18 @@
     "preserved": true
   },
   "sourceFiles": {
-    "src/iso3d/solvers/engine/frame/contactHistory.js": "883ec3615681941c25509d444e2228e8e44b6e1ff11c5a9ad88adc9e7507cabc",
-    "src/iso3d/solvers/engine/frame/contactEventHistory.js": "269d046bcaed5f168824dede5dc43803e1e9d931f59c123fb79dc5fe3cd8faf2",
-    "src/iso3d/precision-solvers/engine/frame/contactHistory.js": "a55d95debec3eabb1c5b3bf31845b97b861c4ef6ce4f04bfb43b07f723efce12",
-    "src/engine/frame/contactHistory.js": "acac717f8196c6b3ba143596584c3942a098009bcad74689b0d6c0e6bd6b8e8f",
+    "src/iso3d/solvers/engine/frame/contactHistory.js": "cb1750d1f5d558bd2d16a4964752d0bc6fb1e828d29d299cefb3b49916493dbf",
+    "src/iso3d/solvers/engine/frame/contactEventHistory.js": "7f11d06d8944f68c8cb2fb7c058a781c3e254e61c52282f9ac91ca4f70daf4d2",
+    "src/iso3d/precision-solvers/engine/frame/contactHistory.js": "5bd746bd651d5049a9de79cf29c34cf5fd993f1a4e1b523a9016512ca4a12895",
+    "src/engine/frame/contactHistory.js": "47632caca1e7a947775f1904d66ae85e261e32ce922fb3fc91b57f13808883b2",
     "src/iso3d/solvers/engine/frame/affineContactCompliance.js": "66d1db943c171bf8e8441d96d994e0ea75a6971df8ffd4be3964eddd148261fb",
-    "src/iso3d/solvers/engine/frame/affineContactPath.js": "3f35a7f7871a4157f2f67544e126dba13cf4fa533a126b7da354da4a803249d8"
+    "src/iso3d/solvers/engine/frame/affineContactPath.js": "71ba34a356a6714281ecb4688da533ed05cdee5464bd2dff33fcf31fce24d93a",
+    "src/iso3d/solvers/engine/frame/affineContactActiveSet.js": "967383ebef0fd95ead696a45acf18406f3dbfc6c18acb04050629ec10ed6b62f",
+    "src/iso3d/solvers/engine/frame/vectorContactPath.js": "774ee6f2185804dabb7c6be32287629c057e95cbcac26d7021e543093626ce50",
+    "src/iso3d/solvers/engine/frame/vectorContactCompliance.js": "992c9ac44e4fa0681a71420d70ddf3241fc948506c5e1778fa1638d40584dcfb",
+    "src/iso3d/solvers/engine/frame/vectorContactIntegration.js": "5cc1c177c5f7095c1c8283e810f24152733e42877b67e19b7c6ffaf5dc281324"
   },
-  "mechanicalBasis": "Shared event localizer and finite affine collinear contact-path helper across ISO, precision, and Network routes; each route retains its existing structural solver and settings. Exact plastic work only for the proven finite unilateral collinear subspace on supported affine legs. Other paths retain prior normal-event or requested-increment work estimate and explicit disclosure. No full precision re-vendor or native binary change.",
+  "mechanicalBasis": "Bounded directional active-set scalar continuation on proven finite affine collinear subspaces, explicit ideal/mixed scalar law where demonstrated, separate refinement-controlled single-bearing vector estimate; unsupported/failed continuations retain disclosed fallback. No default, tolerance or native binary changes.",
   "defaultSolverChanged": false,
   "continuations": [
     {
@@ -55,6 +59,33 @@
         "src/iso3d/solvers/engine/frame/affineContactPath.js": "3f35a7f7871a4157f2f67544e126dba13cf4fa533a126b7da354da4a803249d8",
         "src/iso3d/precision-solvers/engine/frame/contactHistory.js": "a55d95debec3eabb1c5b3bf31845b97b861c4ef6ce4f04bfb43b07f723efce12",
         "src/engine/frame/contactHistory.js": "acac717f8196c6b3ba143596584c3942a098009bcad74689b0d6c0e6bd6b8e8f"
+      }
+    },
+    {
+      "task": "C36–C38",
+      "baseCommit": "14c49c52b30103117b8e0a7f78912ddf2c3bf8b4",
+      "baseTree": "b4461f74ba2ec1f86e5827df231c926645aa02bc",
+      "previousMechanicalBasis": "Shared event localizer and finite affine collinear contact-path helper across ISO, precision, and Network routes; each route retains its existing structural solver and settings. Exact plastic work only for the proven finite unilateral collinear subspace on supported affine legs. Other paths retain prior normal-event or requested-increment work estimate and explicit disclosure. No full precision re-vendor or native binary change.",
+      "mechanicalBasis": "Bounded directional active-set scalar continuation on proven finite affine collinear subspaces, explicit ideal/mixed scalar law where demonstrated, separate refinement-controlled single-bearing vector estimate; unsupported/failed continuations retain disclosed fallback. No default, tolerance or native binary changes.",
+      "previousSourceFiles": {
+        "src/iso3d/solvers/engine/frame/affineContactPath.js": "3f35a7f7871a4157f2f67544e126dba13cf4fa533a126b7da354da4a803249d8",
+        "src/iso3d/solvers/engine/frame/affineContactCompliance.js": "66d1db943c171bf8e8441d96d994e0ea75a6971df8ffd4be3964eddd148261fb",
+        "src/iso3d/solvers/engine/frame/contactEventHistory.js": "269d046bcaed5f168824dede5dc43803e1e9d931f59c123fb79dc5fe3cd8faf2",
+        "src/iso3d/solvers/engine/frame/contactHistory.js": "883ec3615681941c25509d444e2228e8e44b6e1ff11c5a9ad88adc9e7507cabc",
+        "src/iso3d/precision-solvers/engine/frame/contactHistory.js": "a55d95debec3eabb1c5b3bf31845b97b861c4ef6ce4f04bfb43b07f723efce12",
+        "src/engine/frame/contactHistory.js": "acac717f8196c6b3ba143596584c3942a098009bcad74689b0d6c0e6bd6b8e8f"
+      },
+      "sourceFiles": {
+        "src/iso3d/solvers/engine/frame/affineContactPath.js": "71ba34a356a6714281ecb4688da533ed05cdee5464bd2dff33fcf31fce24d93a",
+        "src/iso3d/solvers/engine/frame/affineContactActiveSet.js": "967383ebef0fd95ead696a45acf18406f3dbfc6c18acb04050629ec10ed6b62f",
+        "src/iso3d/solvers/engine/frame/affineContactCompliance.js": "66d1db943c171bf8e8441d96d994e0ea75a6971df8ffd4be3964eddd148261fb",
+        "src/iso3d/solvers/engine/frame/contactEventHistory.js": "7f11d06d8944f68c8cb2fb7c058a781c3e254e61c52282f9ac91ca4f70daf4d2",
+        "src/iso3d/solvers/engine/frame/contactHistory.js": "cb1750d1f5d558bd2d16a4964752d0bc6fb1e828d29d299cefb3b49916493dbf",
+        "src/iso3d/solvers/engine/frame/vectorContactPath.js": "774ee6f2185804dabb7c6be32287629c057e95cbcac26d7021e543093626ce50",
+        "src/iso3d/solvers/engine/frame/vectorContactCompliance.js": "992c9ac44e4fa0681a71420d70ddf3241fc948506c5e1778fa1638d40584dcfb",
+        "src/iso3d/solvers/engine/frame/vectorContactIntegration.js": "5cc1c177c5f7095c1c8283e810f24152733e42877b67e19b7c6ffaf5dc281324",
+        "src/iso3d/precision-solvers/engine/frame/contactHistory.js": "5bd746bd651d5049a9de79cf29c34cf5fd993f1a4e1b523a9016512ca4a12895",
+        "src/engine/frame/contactHistory.js": "47632caca1e7a947775f1904d66ae85e261e32ce922fb3fc91b57f13808883b2"
       }
     }
   ]
