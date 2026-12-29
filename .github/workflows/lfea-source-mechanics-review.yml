@@ -17,8 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Retain the candidate review scripts, but replay their exact sealed baseline.
+      - name: Checkout historical solver baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 1e4122d65755f6446551c4dcbc84941343d945fe
+          path: .sealed-lfea-baseline
+          sparse-checkout: src/iso3d
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - run: node --test review/lfea-source-mechanics/review.test.mjs
+        env:
+          LFEA_PINNED_BASE_ROOT: ${{ github.workspace }}/.sealed-lfea-baseline
       - run: python -m py_compile review/lfea-source-mechanics/stations/map-source-stations.py
