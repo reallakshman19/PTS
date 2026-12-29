@@ -165,3 +165,30 @@ regression and the no-merge/no-release restrictions.
 - Existing solver remains default and separate. No cross-app dependency.
   Any engine version update, solver-default change, merge/deploy or release
   requires separate owner approval.
+
+### Hosted source-repair regression correction
+
+PipeSpec workspace job 162257931250 (run 52451341959, draft head
+`368e63f195421cdb34982f3fc1f96d83e0d0af08`) failed at
+`reviewBulkTopologyPopup`: the visible floating resize button was detached
+between locating it and reading its bounds. This is an inherited source-repair
+UI lifecycle issue, not a numerical solver failure. The identical popup
+implementation and exact repair test existed in base
+`a4484ce00a92447bc2567490d2922c5ae5d31879`. Actual packaged Chromium 147.0.7727.0
+reproduced the detached handle (null bounds) on both exact builds by holding
+the real grip and using the inspector tabs to trigger a normal rerender.
+Catalogue completion also calls the same renderer asynchronously.
+
+The narrow fix in `pipetools/js/iso3d/isoBulkPopup.js` keeps the shell and
+resize button mounted while refreshing the form. The existing required
+browser test in `tests/iso-import-repair-browser.mjs` now additionally
+verifies retained live DOM identity across an actual inspector change, before
+its original pointer drag, preview, apply, dock and undo checks. The fixed
+packaged targeted journey passed all those checks and the retained grip
+reported 30 × 26 px. The original numeric, source geometry, selection
+and apply/undo assertions were not removed or weakened. Focused source
+repair, bulk fixes and Rust gates passed 20/20. Corrected Pages runtime
+revision: `342ddf9e11473978a4f5de3ee4a7c3b18a1c6fa79ee7de7b675f5a575984e103`.
+The independent landscape overlay clipping advisory is unchanged and
+outside this fix. No solver input, result, default, source authority,
+tolerance or vendor bytes changed.
