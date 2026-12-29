@@ -42,10 +42,10 @@ function resultView(q){
  return `<section data-iso-cyclic-result>
  <p role="status"><strong>${esc(q.status)}</strong> · ${q.acceptedSteps}/${q.loadFactors?.length??0} increments accepted</p>
  <p>${esc(q.reason??'Consistent signed law forces, residuals and global equilibrium checked at each accepted increment.')}</p>
- ${q.method?`<p>Method: ${esc(q.method)} · kernel SHA-256: ${esc(q.nativeKernelSha256??'')}</p>`:''}
+ ${q.method?`<p>Method: ${esc(q.method)} ${q.nativeKernelSha256?'· kernel SHA-256: '+esc(q.nativeKernelSha256):''}</p>`:''}
  <p>Result SHA-256: ${esc(q.resultSha256)}</p>
- <div style="overflow:auto"><table><thead><tr><th>Step / factor</th><th>Law</th><th>Branch</th><th>q (mm)</th><th>R (N)</th><th>Plastic q (mm)</th><th>Tangent (N/mm)</th><th>Dissipation (N·mm)</th></tr></thead><tbody>
- ${q.history.flatMap(step=>step.lawChecks.map(x=>`<tr><td>${step.step} / ${fmt(step.loadFactor)}</td><td>${esc(x.id)}</td><td>${esc(x.branch)}</td><td>${fmt(x.qMm)}</td><td>${fmt(x.actualReactionN)}</td><td>${fmt(x.plasticDisplacementMm)}</td><td>${fmt(x.tangentNPerMm)}</td><td>${fmt(x.dissipationNmm)}</td></tr>`)).join('')}
+ <div style="overflow:auto"><table><thead><tr><th>Step / factor</th><th>Law</th><th>Branch</th><th>q (mm)</th><th>R (N)</th><th>Plastic q (mm)</th><th>Physical tangent (N/mm)</th><th>Dissipation (N·mm)</th></tr></thead><tbody>
+ ${q.history.flatMap(step=>step.lawChecks.map(x=>`<tr><td>${step.step} / ${fmt(step.loadFactor)}</td><td>${esc(x.id)}</td><td>${esc(x.branch)}</td><td>${fmt(x.qMm)}</td><td>${fmt(x.actualReactionN)}</td><td>${fmt(x.plasticDisplacementMm)}</td><td>${fmt(x.activeTangentNPerMm??x.tangentNPerMm)}</td><td>${fmt(x.dissipationNmm)}</td></tr>`)).join('')}
  </tbody></table></div>
  <button type="button" class="iso-mini-btn" data-iso-cyclic-download>Download exact input and history JSON</button></section>`;
 }
@@ -54,8 +54,9 @@ export function renderIsoCyclicBilinear(iso){
  <p>Existing higher-precision JavaScript spatial-frame calculation or an optional separate native condensed Rust calculation. Explicit kinematic hardening with retained state through yielding, unloading and reversal; not the Rust cold solver, an inferred CII law, or a piping code check.</p>
  <p>Current drawing and existing supports remain unchanged. Authored laws add restraints in this diagnostic. The signed path uses gravity only, excluding pressure, wind, thermal action, nodal forces and imposed movements; projections are listed in the receipt.</p>
  <p>Enter force in N and displacement in mm, with K1 ≥ K2 &gt; 0 and Fy &gt; 0.</p>
- <label>Calculation method <select data-iso-cyclic-method ${s.busy?'disabled':''}><option value="EXISTING_PRECISION_FRAME" ${s.method!==NATIVE_CYCLIC_METHOD?'selected':''}>Existing precision frame (unchanged)</option><option value="${NATIVE_CYCLIC_METHOD}" ${s.method===NATIVE_CYCLIC_METHOD?'selected':''}>Rust condensed cyclic equilibrium + frame recovery</option></select></label>
- ${s.method===NATIVE_CYCLIC_METHOD?'<p>Separate native WASM coupled restraint equilibrium, calibrated and recovered with actual linear frame. Surrounding nonlinear contacts use existing method. Reverse yield is integrated to zero force before unilateral opening. Not the full frozen Rust frame kernel.</p>':''}
+ <label>Calculation method <select data-iso-cyclic-method ${s.busy?'disabled':''}><option value="EXISTING_PRECISION_FRAME" ${s.method!==NATIVE_CYCLIC_METHOD?'selected':''}>Existing precision frame (default)</option><option value="${NATIVE_CYCLIC_METHOD}" ${s.method===NATIVE_CYCLIC_METHOD?'selected':''}>Rust condensed cyclic equilibrium + frame recovery</option></select></label>
+ <p>Both methods integrate reverse yield to zero support force before unilateral opening, then freeze plastic state. The separated physical tangent is zero; exact exports retain each method’s trial stiffness separately.</p>
+ ${s.method===NATIVE_CYCLIC_METHOD?'<p>Separate native WASM coupled restraint equilibrium, calibrated and recovered with actual linear frame. Surrounding nonlinear contacts use existing method. Not the full frozen Rust frame kernel.</p>':''}
  ${s.laws.map((row,i)=>renderLaw(iso,row,i,s.busy)).join('')}
  <button type="button" class="iso-mini-btn" data-iso-cyclic-add-law ${s.busy?'disabled':''}>Add restraint law</button>
  ${controls.map(([key,label,example])=>`<label>${label}<input type="text" data-iso-cyclic-${key} placeholder="${esc(example)}" value="${esc(s.text[key]??'')}" ${s.busy?'disabled':''}></label>`).join('')}

@@ -28,7 +28,7 @@ export async function previewCii14RigidSpanRepair(doc,element,station,toleranceM
  const members=doc.segments.map(m=>({id:m.id,a:m.startNodeId,b:m.endNodeId,type:m.type,element:Number(records.get(m.meta?.sourceComponentId)?.rawAttributes?.['CII-ELEMENT']),locked:!!m.meta?.manualLock}));
  const result=rigidSpanAlternative({native,row,stations,members,station,toleranceMm});if(!result.ok)return result;
  if((doc.cii14SourceReview.rigidSpanReviews??[]).some(r=>r.element===element))return fail('Undo existing rigid span correction first.');
- return {ok:true,doc,receipt:{...result,sourceSha256:native.sourceSha256},transferEvidence:nativeRigidSpanTransferWitness(native,result,stations,members)};
+ return {ok:true,doc,receipt:{...result,sourceSha256:native.sourceSha256},transferEvidence:nativeRigidSpanTransferWitness(native,result,stations,members,doc.sourceMap.graph)};
 }
 export function applyCii14RigidSpanRepair(doc,p){
  if(!p?.ok||p.doc!==doc||p.receipt?.authority!=='EXPLICIT_RIGID_SPAN_STRAIGHT_CARRIER_ALTERNATIVE')return null;

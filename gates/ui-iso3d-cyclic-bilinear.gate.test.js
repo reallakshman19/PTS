@@ -88,3 +88,5 @@ test('general 3: current PTS geometry projection, blank editable law controls an
  assert.deepEqual(iso,before);assert.ok(projected.omittedActions.some(a=>a.field==='settings.wind'));
  await verify(projected);
 });
+
+import './ui-iso3d-cyclic-c22-parity.gate.test.js';
