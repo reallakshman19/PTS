@@ -3,12 +3,12 @@ import { isoArcPoint } from './isoArcGeometry.js';
 import { isoReviewPoint, isoReviewVector } from './isoReviewNodeLimits.js';
 
 export function isoReviewCases(job) {
-  return job?.cases ?? (job?.result ? { [job.result.caseId??'STATIC']:job.result } : {});
+  return job?.result?.referenceOnly ? {} : job?.cases ?? (job?.result ? { [job.result.caseId??'STATIC']:job.result } : {});
 }
 
 export function defaultIsoReviewCase(job) {
   const cases = isoReviewCases(job);
-  return job?.result?.caseId ?? Object.keys(cases).find(id=>cases[id].ok) ?? Object.keys(cases)[0] ?? 'DRAWN';
+  return (job?.result?.referenceOnly ? null : job?.result?.caseId) ?? Object.keys(cases).find(id=>cases[id].ok) ?? Object.keys(cases)[0] ?? 'DRAWN';
 }
 
 const caseFrame = (raw,id) => raw.cases?.[id]?.frame?.results ??
@@ -49,6 +49,18 @@ function projectStations(doc, frame) {
 export function isoReviewResult(job,doc,id) {
   const projection=isoReviewCases(job)[id];
   if (job?.status!=='DONE' || !projection?.ok) return null;
+  if(job.raw?.rustReference?.route==='LIVE_REVIEW'){
+    const reviewStations={},nodes=new Map(doc.nodes.map(n=>[n.id,n]));
+    for(const seg of doc.segments){
+      const stations=projection.arcStations?.[seg.id],start=nodes.get(seg.startNodeId),arc=seg.meta?.arc;
+      if(!stations?.length||!start||!arc)continue;
+      const length=Math.hypot(...isoReviewPoint(start).map((x,i)=>x-arc.centerMm[i]))*Math.abs(arc.sweepRad);
+      if(!Number.isFinite(length)||length<=0)continue;
+      reviewStations[seg.id]=stations.map(({nodeId,t})=>({id:nodeId,t,mm:length*t,point:isoArcPoint(seg,start,t)}));
+    }
+    return {caseId:id,reviewDisplacements:projection.nodeDisplacements,reviewRotations:projection.nodeRotations,
+      reviewContact:projection.reviewContact??null,reviewStations,clearanceBasis:'REVIEWED_COLD_REFERENCE'};
+  }
   const raw=job.raw?.raw?.results ?? {};
   const cold=projection.from ? caseFrame(raw,projection.from) : null;
   const hot=caseFrame(raw,projection.to??id) ?? (id==='STATIC' ? raw.frame?.results ?? raw : null);

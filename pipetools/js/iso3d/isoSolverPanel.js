@@ -1,3 +1,5 @@
+import { renderIsoRustPanel,bindIsoRustPanel } from './isoRustPanel.js';
+import { rustSelected,rustReady } from './isoRustOptions.js';
 import { isoMaterialLoading, isoMaterialSolverConfig } from './isoMaterialLoader.js';
 import { serializeIsoCanvasSvg } from './isoSvgDownload.js';
 import {buildIsoResultCsv,buildIsoResultJson,caseBasis} from './isoResultReceipt.js';
@@ -28,7 +30,7 @@ export function renderIsoSolverPanelHtml(iso) {
   const fresh=iso.job?.status==='DONE';
   const running = iso.job?.status === 'RUNNING';
   const materialLoading=isoMaterialLoading(iso);
-  const canSolve = !materialLoading && ready.ready && isIsoUiSolverMode(iso.solverMode);
+  const canSolve = rustSelected(iso) ? rustReady(iso) : !materialLoading && ready.ready && isIsoUiSolverMode(iso.solverMode);
   const blockers = ready.blockers;
   const spatial=iso.solverMode==='spatial-frame-3d',path=iso.solverConfig?.spatialPath??'STATIC';
   const failed=contactFailures(iso.job).length>0;
@@ -53,6 +55,7 @@ export function renderIsoSolverPanelHtml(iso) {
     ${(blockers.length||iso.job?.status==='ERROR'||iso.job?.raw?.contactFailure||['FAILED','PARTIAL'].includes(iso.job?.raw?.status))?'<button type="button" class="iso-mini-btn" data-engineering-repair>Resolve in Engineering Table</button>':''}
     ${renderIsoBulkFixPanel(iso)}
 
+    ${renderIsoRustPanel(iso)}
     <div class="iso-solver-controls" role="group" aria-label="Analysis mode">
       ${['AUTO','spatial-frame-3d'].map(id=>`<button type="button" data-analysis-mode="${id}" aria-pressed="${iso.solverMode===id}" class="${iso.solverMode===id?'iso-apply-btn':'iso-mini-btn'}">${ISO3D_UI_SOLVER_MODES.find(m=>m.id===id).label}</button>`).join('')}
     </div>
@@ -131,6 +134,7 @@ export function downloadText(filename, content, mime) {
 export function bindIsoSolverPanel(host, state, rerender, onMutate) {
   bindIsoCaseControls(host,state,onMutate,rerender); bindIsoSupportIssueLinks(host,state,rerender);
   bindIsoContactSettings(host,state,rerender);
+  bindIsoRustPanel(host,state,rerender,downloadText);
   for(const button of host.querySelectorAll('[data-analysis-mode]'))button.onclick=()=>{
     if(state.iso3d.solverMode===button.dataset.analysisMode)return;
     invalidateIsoResults(state);

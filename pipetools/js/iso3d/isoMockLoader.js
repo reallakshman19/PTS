@@ -59,7 +59,8 @@ export async function importIsoUxmlFile(file, state, onLoadDoc, rerender) {
   if (!file) return;
   const request=newImport(state);
   try {
-    const raw=await file.text();
+    const originalBytes=await file.arrayBuffer();
+    const raw=new TextDecoder().decode(originalBytes);
     if (!currentImport(state,request)) return;
     if (/\.json$/i.test(file.name)) {
       const project=readIsoProject(JSON.parse(raw)), doc=project.doc;
@@ -67,7 +68,7 @@ export async function importIsoUxmlFile(file, state, onLoadDoc, rerender) {
     } else {
       const doc=fromIsoUxmlXml(raw);
       onLoadDoc(doc,`Imported UXML (${doc.nodes.length} nodes, ${doc.segments.length} seg)`,'Open UXML file',
-        {camera:cameraForDoc(state,doc),stepperMode:'seg'});
+        {camera:cameraForDoc(state,doc),stepperMode:'seg',rustOriginalBytes:originalBytes,rustOriginalName:file.name});
     }
   } catch (err) {
     if (!currentImport(state,request)) return;
