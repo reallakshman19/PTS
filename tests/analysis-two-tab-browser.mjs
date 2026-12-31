@@ -40,7 +40,11 @@ try{
  await page.getByLabel('2D calculation',{exact:true}).selectOption('screening2d');await active('screening2d');
  const calc=page.locator('[data-scr-field="mode"]');
  for(const [mode,phrase] of [['L_SHAPE','thermal centerline'],['Z_SHAPE','thermal centerline'],['CANTILEVER_END_LOAD','Fixed–free cantilever'],['SIMPLE_SPAN_DISTRIBUTED','Simply supported beam']]){
-  await calc.selectOption(mode);await page.waitForFunction(phrase=>document.querySelector('.screening-schematic')?.getAttribute('aria-label').includes(phrase),phrase);
+  if(await calc.inputValue()!==mode){
+   const previous=await calc.elementHandle();await calc.selectOption(mode);
+   await page.waitForFunction(el=>!el.isConnected,previous);await previous.dispose();
+  }
+  await page.waitForFunction(([mode,phrase])=>document.querySelector('[data-scr-field="mode"]')?.value===mode&&document.querySelector('.screening-schematic')?.getAttribute('aria-label').includes(phrase),[mode,phrase]);
   await checkModelGrid();
  }
  await calc.selectOption('L_SHAPE');
@@ -126,7 +130,11 @@ try{
  await enter('allowablePsi','');await page.waitForFunction(()=>document.querySelector('[data-rack-field="allowablePsi"]')?.closest('label').textContent.includes('explicitly unassessed'));
  await page.locator('[data-rack-use-default-allowable]').first().click();await waitValue(allowable,175);
  assert.match(await rowField('allowablePsi').locator('..').innerText(),/inherited rack default/);
- await rowField('nps').selectOption('4');await rowField('sch').selectOption('40');await enter('spacing','1');await waitValue('[data-rack-field="spacing"]',1);
+ await rowField('nps').selectOption('4');
+ await page.waitForFunction(()=>document.querySelector('[data-rack-field="nps"]')?.value==='4'&&[...document.querySelector('[data-rack-field="sch"]').options].some(o=>!o.disabled&&/^40(?:\.0+)?$/.test(o.value)));
+ const schedule=await rowField('sch').evaluate(el=>[...el.options].find(o=>!o.disabled&&/^40(?:\.0+)?$/.test(o.value)).value);
+ // Both original workbook 40.0 and normalized 40 identify the same schedule; never select STD.
+ await rowField('sch').selectOption(schedule);await enter('spacing','1');await waitValue('[data-rack-field="spacing"]',1);
  await close.click();await active('screening2d');
  // Legacy wind value is force-pressure magnitude, not a signed directional load.
  const wind=page.locator('#global_inp_wind');
