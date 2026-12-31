@@ -57,3 +57,25 @@ test('GF workbook class boundaries and valid cached examples',()=>{
  const gas=calculateFIT({phase:'GAS',odMm:168.3,wallMm:21.9456,spanM:4,densityKgM3:5,velocityMps:91.440789671632203,gasViscosityPaS:.00002});near(gas.lof,.061119733747772478);
  const multi=calculateFIT({phase:'MULTIPHASE',odMm:711.2,wallMm:12.7,spanM:15,supportClass:'MEDIUM_STIFF',gasMassKgHr:53482,liquidMassKgHr:828796,gasDensityKgM3:18,liquidDensityKgM3:965.96});near(multi.lof,.078961440630319582);
 });
+
+import {analyzeSpan} from '../pipetools/js/pipeSpan/spanAnalysis.js';
+import {analyzeSpanVibration} from '../pipetools/js/pipeSpan/spanVibration.js';
+import {fitReviewSignature} from '../pipetools/js/pipeSpan/fitAssessment.js';
+import {evaluateSupportDesign} from '../pipetools/js/pipeSpan/supportOptimization.js';
+test('D02/D05 FIT override preserves independently calculated bases, requires explicit current-layout review',()=>{
+ const D=168.3,t=7.11,settings={phase:'LIQUID',velocityMps:5,supportClass:'STIFF'};
+ const i={customRow:{nps:6,schedule:'CUSTOM',odMm:D,thicknessMm:t,insulationMm:0},service:'WATER',insulation:'BARE',material:'CS',continuousSpansCsv:'12',overhangM:0,allowableStressNmm2:1000,allowableDeflectionMm:1000,allowableIndentationStressNmm2:1000,supportLayoutMode:'EXPLICIT',supportPositionsCsv:'0,12',supportOverrides:{'S1 (Anchor)':{twoWay:true},S2:{twoWay:true}},fitCases:{OPERATING:settings}};
+ const a=analyzeSpan(i),design={id:'EXISTING',positions:a.model.supports.map(s=>({uid:s.supportUid,chainageMm:s.chainageMm})),patch:{},constraintMatch:true};
+ const get=(s,patch={})=>{const input={...i,...patch,fitCases:{OPERATING:s}};return analyzeSpanVibration(input,analyzeSpan(input)).fit;};
+ const candidate=s=>evaluateSupportDesign({...i,fitCases:{OPERATING:s}},{},design,{maxAppliedLof:1});
+ const q=get(settings),row=q.rows[0],expectedEntered=25000/((446187+646*D+.000917*D**3)*(D/t)**(.1*Math.log(D)-1.3739)),expectedAuto=25000/Math.exp((.0000132*D**2-.00442*D+12.22)*(D/t)**(.000284*D-.000000462*D**2-.164));
+ near(row.lof,expectedEntered);near(row.automaticLof,expectedAuto);assert.ok(row.lof<1&&row.automaticLof>1);assert.equal(row.enteredCategory,'STIFF');assert.equal(row.automaticCategory,'FLEXIBLE');
+ assert.equal(q.classificationReview.status,'REVIEW_REQUIRED');assert.equal(candidate(settings).disposition,'PARTIAL');assert.ok(candidate(settings).cases[0].missing.includes('FIT_CLASSIFICATION_REVIEW'));
+ const evidence='Synthetic test restraint review, not field certification',note={...settings,supportClassEvidence:evidence};assert.equal(get(note).classificationReview.status,'REVIEW_REQUIRED');
+ const reviewed={...note,supportClassReview:{evidence,signature:fitReviewSignature('OPERATING',note,a.model,a.result)}};
+ assert.equal(get(reviewed).classificationReview.status,'REVIEWED');assert.equal(candidate(reviewed).cases[0].missing.includes('FIT_CLASSIFICATION_REVIEW'),false);
+ assert.equal(get(reviewed,{supportPositionsCsv:'0,1,12'}).classificationReview.status,'REVIEW_REQUIRED');
+ assert.equal(get({...reviewed,supportClassEvidence:'Changed note'}).classificationReview.status,'REVIEW_REQUIRED');
+ const same=get({...settings,supportClass:'FLEXIBLE'});assert.equal(same.classificationReview.status,'NOT_REQUIRED');near(same.classificationReview.enteredAppliedLof,expectedAuto);near(same.classificationReview.automaticAppliedLof,expectedAuto);
+ console.log('D02_D05 '+JSON.stringify({manual:expectedEntered,automatic:expectedAuto,unreviewed:candidate(settings).disposition,reviewed:candidate(reviewed).disposition}));
+});

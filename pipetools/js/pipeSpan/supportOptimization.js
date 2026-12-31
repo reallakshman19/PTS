@@ -95,13 +95,13 @@ function caseMetrics(input,assets,name,settings){
   if(a.stability.status!=='NOT_APPLICABLE'){take('STABILITY',a.stability.governing?.utilization);if(a.stability.status!=='SCREENED')missing.push('STABILITY_COVERAGE');}
  }
  const lof=v.fit.governingApplied?.appliedLof??null,f1=v.frequency.modes[0]?.frequencyHz??null,maxLof=num(settings.maxAppliedLof),minF=num(settings.minFrequencyHz);
- if(positive(maxLof)&&(i.fitCases?.[name]?.phase||name==='OPERATING')){take('FIT',Number.isFinite(lof)?lof/maxLof:null);if(v.fit.status!=='CALCULATED')missing.push('FIT_COVERAGE');}
+ if(positive(maxLof)&&(i.fitCases?.[name]?.phase||name==='OPERATING')){take('FIT',Number.isFinite(lof)?lof/maxLof:null);if(v.fit.status!=='CALCULATED')missing.push('FIT_COVERAGE');if(v.fit.classificationReview.status==='REVIEW_REQUIRED')missing.push('FIT_CLASSIFICATION_REVIEW');}
  if(positive(minF))take('FREQUENCY',positive(f1)?minF/f1:null);
  const values=Object.values(ratios);
  return {name,status:a.result.status,ratios,missing:[...new Set(missing)],worstRatio:values.length?Math.max(...values):null,
   bending:a.stress.peakUtilization?.utilization??null,deflectionMm:Number.isFinite(a.result.maxDisplacement?.displacementMm)?Math.abs(a.result.maxDisplacement.displacementMm):null,
-  bearing,appliedLof:lof,f1Hz:f1,stability:a.stability.governing?.utilization??null,liftOff:a.result.releasedSiteIds??[],
-  forceResidualN:a.result.forceResidualN??null,warnings:a.warnings};
+  bearing,appliedLof:lof,automaticAppliedLof:v.fit.classificationReview.automaticAppliedLof,fitClassification:v.fit.classificationReview,fitCoverage:v.fit.coverage,fitStatus:v.fit.status,f1Hz:f1,stability:a.stability.governing?.utilization??null,liftOff:a.result.releasedSiteIds??[],
+  forceResidualN:a.result.forceResidualN??null,warnings:[...a.warnings,...v.fit.warnings]};
 }
 export function evaluateSupportDesign(input,assets,design,settings){
  const cases=GRAVITY_CASES.map(name=>caseMetrics({...input,...design.patch},assets,name,settings));

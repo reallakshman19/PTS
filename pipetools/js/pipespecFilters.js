@@ -115,13 +115,17 @@ function canonEnd(value) {
   const s=norm(value).replace(/[\s_-]/g,'');
   return ({BW:'BUTTWELD',SW:'SOCKETWELD',FLG:'FLANGED',FL:'FLANGED'})[s]||s;
 }
-function npsPart(value) {
-  const s=String(value??'').replace(/["']/g,'').replace(/^\s+|\s+$/g,'');
+// Strict single-size grammar shared by Tab 1 identity matching and batch sizing.
+// Do not accept Number() coercion (hex, exponent syntax, embedded quotes).
+export function npsPart(value) {
+  if(typeof value==='number')return Number.isFinite(value)&&value>0?value:null;
+  const fractions={'½':'1/2','¼':'1/4','¾':'3/4','⅛':'1/8','⅜':'3/8','⅝':'5/8','⅞':'7/8'};
+  const s=String(value??'').trim().replace(/([½¼¾⅛⅜⅝⅞])/g,(_,f)=>' '+fractions[f]).replace(/["'″”]$/,'').trim();
   const mixed=/^(\d+)[+\s-](\d+)\/(\d+)$/.exec(s);
   const frac=/^(\d+)\/(\d+)$/.exec(s);
-  if(mixed&&Number(mixed[3]))return Number(mixed[1])+Number(mixed[2])/Number(mixed[3]);
-  if(frac&&Number(frac[2]))return Number(frac[1])/Number(frac[2]);
-  return /^\d+(?:\.\d+)?$/.test(s)?Number(s):null;
+  const n=mixed&&Number(mixed[3])?Number(mixed[1])+Number(mixed[2])/Number(mixed[3]):
+    frac&&Number(frac[2])?Number(frac[1])/Number(frac[2]):/^\d+(?:\.\d+)?$/.test(s)?Number(s):null;
+  return Number.isFinite(n)&&n>0?n:null;
 }
 export function sameNpsValue(a,b) {
   if(a==null||b==null||a===''||b==='')return false;

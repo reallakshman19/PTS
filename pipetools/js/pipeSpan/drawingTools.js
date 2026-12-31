@@ -1,3 +1,4 @@
+import {supportDisplayLabel} from './supportDisplay.js';
 import {renderGoverningControls} from './governingLocation.js';
 import {renderSupportMovePreview,clearSupportMovePreview} from './supportMovePreview.js';
 import {escapeSvgText as esc} from '../svg/safe.js';
@@ -11,7 +12,7 @@ export function renderDrawingTools(model,calculated=false){
     '<select id="span-drawing-zoom" title="Drawing zoom" aria-label="Drawing zoom"><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select>'+
     tool('span-pan','Pan','Pan drawing',false)+tool('span-select-mode','Select','Select drawing support',true)+'</div>'+
     '<div class="span-tool-row" role="group" aria-label="Station and support controls"><label title="Station chainage in metres">m <input type="number" step="0.001" id="span-inspect-chainage" aria-label="Station (m)" value="0"></label>'+
-    '<select id="span-support-select" title="Select support" aria-label="Select support"><option value="">Select support</option>'+model.supports.map(s=>'<option value="'+esc(s.siteId)+'">'+esc(s.siteId)+' @ '+num(s.chainageMm/1000)+' m</option>').join('')+'</select>'+
+    '<select id="span-support-select" title="Select support" aria-label="Select support"><option value="">Select support</option>'+model.supports.map(s=>'<option value="'+esc(s.siteId)+'">'+esc(supportDisplayLabel(s))+' @ '+num(s.chainageMm/1000)+' m</option>').join('')+'</select>'+
     tool('span-support-add','+ S','Add support')+tool('span-support-move','Move','Move selected support to station')+'<button type="button" id="span-support-cancel" hidden title="Cancel support move">Cancel</button>'+tool('span-support-remove','− S','Remove selected support')+'</div>'+
     '<div class="span-diagram-tabs" role="group" aria-label="Drawing diagrams">'+[['all','All','All diagrams'],['shearN','SFD','Shear force diagram'],['momentNmm','BMD','Bending moment diagram'],['displacementMm','Defl.','Deflection'],['stressMPa','Stress','Bending stress']].map(([id,label,title])=>'<button type="button" data-span-diagram="'+id+'" title="'+title+'" aria-label="'+title+'" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
     tool('span-export-svg','↓ SVG',calculated?'Download complete engineering SVG':'Download declared geometry SVG')+
