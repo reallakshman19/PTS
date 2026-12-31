@@ -138,3 +138,20 @@ test('input review is a source-bound user acknowledgment, not a solver approval'
  assert.match(renderBundleInputReview(toggleBundleUnits(reviewed,'Imperial'),'rack'),/Unreviewed/);
  assert.match(renderBundleInputReview(markBundleInputReview(reviewed,'rack',key,true),'rack'),/Unreviewed/);
 });
+
+import {renderScreening2dSubView} from '../pipetools/js/bundle/bundleEngineBridge.js';
+test('screening input diagnostics identify the actual field and suppress stale formula and outputs',()=>{
+ const b=createInitialBundleState({bundleUnits:'SI'});
+ const base={...b.screening2d,mode:'CANTILEVER_END_LOAD',odIn:4,wtIn:.2,legB_ft:10,load_lbf:100,modulusPsi:29000000,allowablePsi:20000};
+ const render=patch=>renderScreening2dSubView({...b,screening2d:{...base,...patch}});
+ const valid=render({});assert.match(valid,/Method used · Closed-form beam/);assert.match(valid,/data-formula-trace-frame/);
+ for(const [patch,field] of [[{odIn:0},'odIn'],[{wtIn:2},'wtIn'],[{wtIn:null},'wtIn'],[{legB_ft:0},'legB_ft'],[{load_lbf:null},'load_lbf']]){
+  const html=render(patch);
+  assert.match(html,/INVALID INPUT/);
+  assert.match(html,new RegExp('id="screening-'+field+'"[^>]*aria-invalid="true"'));
+  assert.match(html,new RegExp('data-solver-target="screening-'+field+'"'));
+  assert.doesNotMatch(html,/Method used · Closed-form beam|data-formula-trace-frame/);
+ }
+ for(const load_lbf of [0,-100])assert.match(render({load_lbf}),/Method used · Closed-form beam/);
+ assert.match(render({allowablePsi:null}),/UNASSESSED/);
+});

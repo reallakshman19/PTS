@@ -133,10 +133,22 @@ export function renderScreening2dSubView(bState, sdState = {},assets={},linked=n
       params: { tOperate: scr.tOperateF,tInstall:scr.tInstallF,restraintPolicy:scr.restraintPolicy, material: scr.material,E_psi:scr.modulusPsi,expansionInPer100ft:scr.expansionInPer100ft,allowFamilyScreening:scr.allowFamilyScreening, od_in: scr.odIn, wt_in:scr.wtIn, Sa_psi: scr.allowablePsi },
     });
   }
-  const calculated = beam ? res.meta?.calculationStatus === 'CALCULATED' : Number.isFinite(res.results?.stats?.Scalc);
+  // Explain rejected input at its actual UI control. Do not change the solver
+  // contract or present a failed numerical screen as a design failure.
+  const fieldIssues = {};
+  const positive = value => Number.isFinite(value) && value > 0;
+  if (!positive(scr.odIn)) fieldIssues.odIn = 'Enter a finite positive outside diameter.';
+  if (!positive(scr.wtIn)) fieldIssues.wtIn = 'Enter a finite positive wall thickness.';
+  else if (positive(scr.odIn) && 2 * scr.wtIn >= scr.odIn) fieldIssues.wtIn = 'Wall thickness must be less than half the outside diameter.';
+  if (!positive(scr.legB_ft)) fieldIssues.legB_ft = 'Enter a finite positive span or leg length.';
+  if (!beam && !positive(scr.legA_ft)) fieldIssues.legA_ft = 'Enter a finite positive leg length.';
+  const loadKey=mode==='CANTILEVER_END_LOAD'?'load_lbf':'w_lbf_ft';
+  if (beam && !Number.isFinite(scr[loadKey])) fieldIssues[loadKey] = 'Enter a finite signed load (zero is allowed).';
+  const invalidInput=Object.keys(fieldIssues).length>0;
+  const calculated = !invalidInput && (beam ? res.meta?.calculationStatus === 'CALCULATED' : Number.isFinite(res.results?.stats?.Scalc));
   const stats = beam && calculated
     ? { ...res.results.outputs, Sa: res.meta.allowablePsi, ratio: res.meta.ratio }
-    : res.results?.stats ?? {};
+    : calculated ? res.results?.stats ?? {} : {};
   const valueUnits = beam ? beamValueUnits : res.meta?.valueUnits ?? {};
   const readout = ([key, value]) => {
     const [unit, factor] = displayUnit(valueUnits[key], units);
@@ -145,8 +157,8 @@ export function renderScreening2dSubView(bState, sdState = {},assets={},linked=n
   const principal = new Set(beam ? ['stress', 'delta', 'moment'] : ['Scalc', 'Lreq', 'ratio']);
   const output = Object.entries(stats);
   const visibility=traceMode(),detail=traceFull(visibility)||traceMasked(visibility);
-  const traceHtml = (res.formulaTrace ?? []).map(t => `<tr><td>${esc(t.name)}</td>${detail?`<td class="mono">${traceDetail(t.expression,visibility)}</td><td class="mono">${traceDetail(JSON.stringify(t.values||{}),visibility)}</td>`:''}</tr>`).join('');
-  const status = calculated && !Number.isFinite(stats.ratio) && !(scr.allowablePsi > 0) ? 'UNASSESSED' : res.status;
+  const traceHtml = (calculated?res.formulaTrace??[]:[]).map(t => `<tr><td>${esc(t.name)}</td>${detail?`<td class="mono">${traceDetail(t.expression,visibility)}</td><td class="mono">${traceDetail(JSON.stringify(t.values||{}),visibility)}</td>`:''}</tr>`).join('');
+  const status = invalidInput ? 'INVALID INPUT' : calculated && !Number.isFinite(stats.ratio) && !(scr.allowablePsi > 0) ? 'UNASSESSED' : res.status;
   const assessment = stats.ratio == null ? 'Unassessed' : stats.ratio > 1 ? 'Exceeds allowable' : 'Within allowable';
   const materialIssues=materialProblems(mat,scr.tOperateF,scr.tInstallF,!beam);
   const materialIssue=materialIssues.find(issue=>issue.field==='mat')?.message;
@@ -156,7 +168,8 @@ export function renderScreening2dSubView(bState, sdState = {},assets={},linked=n
     const [unit, factor, offset = 0] = displayUnit(screeningInputUnits[field], units);
     const scaled = scr[field] * factor + offset;
     const value = Number.isFinite(scr[field]) ? Number(unit === '°C' && Math.abs(scaled) >= .01 ? scaled.toFixed(2) : scaled.toPrecision(10)) : '';
-    return `<label>${label} (${unit})<input id="screening-${field}" type="number" step="any" data-scr-field="${field}" value="${esc(value)}" placeholder="${esc(placeholder)}"></label>`;
+    const issue=fieldIssues[field], id="screening-"+field+"-issue";
+    return `<label>${label} (${unit})<input id="screening-${field}" type="number" step="any" data-scr-field="${field}" value="${esc(value)}" placeholder="${esc(placeholder)}" ${issue?'aria-invalid="true" aria-describedby="'+id+'"':''}>${fieldIssue(id,issue)}</label>`;
   };
   const loadField = mode === 'CANTILEVER_END_LOAD' ? numberField('load_lbf', 'Point load') : numberField('w_lbf_ft', 'Distributed load');
   return `<div class="solver-split analysis-model-grid">
@@ -185,7 +198,7 @@ export function renderScreening2dSubView(bState, sdState = {},assets={},linked=n
         <div class="bundle-card-head"><h3>Screening results</h3><span role="status" class="bundle-status-pill ${status === 'PASSED' ? 'pass' : status === 'FAILED' || !calculated ? 'fail' : ''}">${esc(status)}</span></div>
         ${calculated ? `<p class="solver-result-basis">Method used · ${esc(methods)}</p><p class="solver-result-basis">Stress assessment · ${assessment}</p>${metrics(output.filter(([key]) => principal.has(key)).map(readout))}` : ''}
         ${output.filter(([key]) => !principal.has(key)).map(item => kv(...readout(item))).join('')}
-        ${renderSolverDiagnostics({errors:calculated?[]:materialIssues,diagnostics:res.diagnostics,warnings:[...(res.warnings??[]),...(beam?mat.warnings:[])],assumptions:res.assumptions},{targets:{mat:'screening-material',temp:'screening-tOperateF',installTemp:'screening-tInstallF'}})}
+        ${renderSolverDiagnostics({errors:calculated?[]:[...materialIssues,...Object.entries(fieldIssues).map(([field,message])=>({field,message}))],diagnostics:res.diagnostics,warnings:[...(res.warnings??[]),...(beam?mat.warnings:[])],assumptions:res.assumptions},{targets:{mat:'screening-material',temp:'screening-tOperateF',installTemp:'screening-tInstallF',...Object.fromEntries(Object.keys(fieldIssues).map(field=>[field,'screening-'+field]))}})}
       </section>
       ${traceHtml ? `<details class="bundle-card solver-disclosure" data-n3-section="screening-formula"><summary>Formula trace (solver units)</summary><div class="formula-trace-frame" data-formula-trace-frame>${traceNotice(visibility)}<div class="bundle-table-scroll" tabindex="0" aria-label="Formula trace"><table class="bundle-table"><thead><tr><th>Step</th>${detail?'<th>Expression</th><th>Values</th>':''}</tr></thead><tbody>${traceHtml}</tbody></table></div></div></details>` : ''}
     </div>

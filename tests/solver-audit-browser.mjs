@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { startStaticServer,selectAnalysisTool} from './browserHarness.mjs';
+import { startStaticServer,selectAnalysisTool,selectBrowserModule} from './browserHarness.mjs';
 
 let failWorker = true, unblockWorker, workerRequests = 0, workerFailures = 0;
 const workerGate = new Promise(resolve => { unblockWorker = resolve; });
@@ -16,14 +16,15 @@ const { server, port } = await startStaticServer(undefined, async (url, req, res
   return true;
 });
 const origin = `http://127.0.0.1:${port}`;
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.ANALYSIS_CHROMIUM_PATH?{executablePath:process.env.ANALYSIS_CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']}: {}) });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
 const page = await context.newPage();
 page.setDefaultTimeout(15_000);
+page.setDefaultNavigationTimeout(60_000);
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const at = (selector) => page.locator(selector).first();
-const module = (name) => at(`[data-module="${name}"]`).click();
+const module = (name) => selectBrowserModule(page,name);
 const tab = (name) => selectAnalysisTool(page,name);
 const change = async (selector, value) => {
   const control = at(selector);
@@ -58,7 +59,7 @@ try {
       return arc.call(this, x, y, radius, ...args);
     };
   });
-  await page.goto(`${origin}/pipetools/index.html?fresh=1`);
+  await page.goto(`${origin}/pipetools/index.html?fresh=1`,{waitUntil:'domcontentloaded'});
   await module('2D Bundle Calc');
   await tab('loop');
   await at('[data-section-catalog-retry]:enabled').waitFor();
@@ -129,6 +130,11 @@ try {
   await text('#module-stage .bundle-status-pill', 'UNASSESSED');
   await change('[data-scr-field="legB_ft"]', '0');
   await text('#module-stage', 'Cantilever requires finite P and positive L');
+  await text('#solver-results .bundle-status-pill','INVALID INPUT');
+  await attribute('#screening-legB_ft','aria-invalid','true');
+  await at('[data-solver-target="screening-legB_ft"]').click();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'screening-legB_ft');
+  assert.equal(await page.locator('[data-formula-trace-frame]').count(),0);
   await at('[data-scr-field="mode"]').selectOption('RACK_LINKED_STATIC');
   await text('#module-stage', 'Reaction (lbf)');
   await at('[data-bundle-unit-toggle]').click();

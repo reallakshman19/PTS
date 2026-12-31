@@ -5,6 +5,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {benchmarks,benchmarkProject,anchoredSpans} from './fixtures/static-engineering-benchmarks.mjs';
 import {near,assertBenchmark} from './fixtures/static-benchmark-assertions.mjs';
+import {reportReceipt} from '../pipetools/js/common/formulaTracePolicy.js';
 const work=process.env.PIPE_SPAN_TEST_DIR??path.join(process.cwd(),'.e07-browser');await mkdir(work,{recursive:true});
 const {server,port}=await startStaticServer(),base='http://127.0.0.1:'+port+'/pipetools/index.html',browser=await chromium.launch({headless:true}),report=[],errors=[];
 async function record(page,label,workspace){const selector='details[data-n3-section="engineering-record"][data-record-workspace'+(workspace?'="'+workspace+'"':'')+']',panel=page.locator(selector);await panel.waitFor({state:'visible',timeout:60000});if(!await panel.evaluate(n=>n.open))await panel.locator('summary').click();try{const [d]=await Promise.all([page.waitForEvent('download',{timeout:30000}),panel.locator('[data-engineering-export="json"]').click()]);const p=path.join(work,label+'.json');await d.saveAs(p);return JSON.parse(await readFile(p,'utf8'));}catch(e){console.error('E07 EXPORT DIAGNOSTIC '+JSON.stringify(await page.evaluate(()=>({active:document.querySelector('[data-bundle-active]')?.dataset.bundleActive,workspace:document.querySelector('[data-shared-workspace]')?.dataset.sharedWorkspace,record:document.querySelector('[data-record-workspace]')?.dataset.recordWorkspace,status:document.querySelector('[data-engineering-export-status]')?.textContent,href:document.querySelector('[data-engineering-export="json"]')?.getAttribute('href'),open:document.querySelector('[data-record-workspace]')?.open}))));throw e;}}
@@ -19,7 +20,16 @@ async function compactJourney(page,reference,workspace,viewport){
  const file=panel.locator('[data-engineering-compact-open]');await file.setInputFiles(archivePath);await panel.locator('[data-engineering-compact-expand]').waitFor({state:'visible',timeout:60000});
  assert.match(await panel.locator('[data-engineering-compact-status]').textContent(),/current model unchanged/);
  const [expanded]=await Promise.all([page.waitForEvent('download',{timeout:60000}),panel.locator('[data-engineering-compact-expand]').click()]);await expanded.saveAs(expandedPath);
- assert.deepEqual(JSON.parse(await readFile(expandedPath,'utf8')),reference);assert.equal(await panel.getAttribute('data-record-revision'),String(reference.projectRevision));
+ // The compact archive is deliberately lossless, while the user's JSON
+ // export is a presentation projection. Compare like-for-like; never redact
+ // the original archive to make the two files appear identical.
+ const expandedRecord=JSON.parse(await readFile(expandedPath,'utf8'));
+ assert.equal(Object.hasOwn(expandedRecord,'formulaTraceVisibility'),false);
+ assert.ok(['masked','compact','full'].includes(reference.formulaTraceVisibility));
+ assert.deepEqual(reportReceipt(expandedRecord,reference.formulaTraceVisibility),reference);
+ assert.deepEqual(expandedRecord.geometry,reference.geometry);
+ assert.deepEqual(expandedRecord.outputs.reactions,reference.outputs.reactions);
+ assert.equal(await panel.getAttribute('data-record-revision'),String(reference.projectRevision));
  const content=await readFile(archivePath,'utf8'),lines=content.trimEnd().split('\n');await file.setInputFiles({name:'truncated.pcalc',mimeType:'application/octet-stream',buffer:Buffer.from(lines.slice(0,-1).join('\n'))});
  await page.waitForFunction(w=>document.querySelector('[data-record-workspace="'+w+'"] [data-engineering-compact-status]')?.textContent.includes('Incomplete'),workspace,{timeout:30000});assert.equal(await panel.locator('[data-engineering-compact-expand]').isVisible(),false);
  console.log('S2_COMPACT_UI '+JSON.stringify({workspace,viewport,actions:['filtered paging','real download','reopen and expand exact v1','truncated file rejection'],bytes:Buffer.byteLength(content),status:'PASS'}));

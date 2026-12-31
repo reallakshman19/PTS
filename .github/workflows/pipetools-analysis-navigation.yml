@@ -30,6 +30,7 @@ jobs:
         run: |
           mkdir -p analysis-screenshots
           node tests/analysis-two-tab-browser.mjs
+          node tests/analysis-tab4-walkthrough-browser.mjs
           node tests/alpha-mobile-nav-browser.mjs
           node tests/alpha-report-scope-browser.mjs
       - uses: actions/upload-artifact@v4
