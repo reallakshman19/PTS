@@ -14,6 +14,7 @@ export { solveLoop } from './loopCalculation.js';
 export function solveRack(state) {
  const isSI=state.units==='SI',g=state.globals??{},u=(v,t)=>convertInp(v,t,isSI),out=(v,t)=>convertOut(v,t,isSI),finite=Number.isFinite,pipesForCanvas=[];
  const minFreq=g.rackMinFrequencyHz,clearanceMm=g.rackClearanceMm;
+ const frequencyLimitValid=finite(minFreq)&&minFreq>0,frequencyFactorValid=finite(g.freqFactorC)&&g.freqFactorC>0;
  const forceDisplay=(n)=>finite(n)?(isSI?n:n/N_PER_LBF):null;
  const rateDisplay=(n)=>finite(n)?(isSI?n:n/1.48816394357):null;
  const insulationDensityKgM3=finite(g.insulationDensity)?u(g.insulationDensity,'dens')*16.0185:null;
@@ -24,6 +25,9 @@ export function solveRack(state) {
   const insulIn=u(row.insul,'lenSm'),insulationMm=insulIn==null?null:insulIn*25.4;
   const startAnch=u(row.startAnch,'lenLg'),endAnch=u(row.endAnch,'lenLg'),spacing=u(row.spacing,'lenLg'),length=Math.abs(endAnch-startAnch);
   const loopWidth=u(row.loopWidth,'lenLg'),loopDepth=u(row.loopDepth,'lenLg'),radius=u(row.elbowRadius,'lenSm');
+  const insulationIssue=insulIn!=null&&(!finite(insulIn)||insulIn<0)?'Insulation thickness must be finite and non-negative.':null;
+  const pressureIssue=row.pressureMPa!=null&&(!finite(row.pressureMPa)||row.pressureMPa<0)?'Internal pressure must be finite and non-negative.':null;
+  const errors=[insulationIssue,pressureIssue,!frequencyLimitValid?'Minimum estimated frequency must be positive.':null,!frequencyFactorValid?'Natural frequency factor must be positive.':null].filter(Boolean);
   const warnings=[...props.warnings,...section.warnings],fail=msg=>({id:row.id,valid:false,status:'PARTIAL',errors:[msg],warnings:[...warnings,msg],supportLoads:[],thermalLoads:[]});
   if(![startAnch,endAnch,length].every(finite)||length<=0)return fail('Enter two distinct, finite anchor stations.');
   const mass=bundleLineMass({odMm:section.odMm,wallMm:section.wallMm,insulationMm,sg:row.sg,dryKgM:section.weightKgPerM,densityKgM3:g.rackPipeDensityKgM3,insulationDensityKgM3});
@@ -52,13 +56,17 @@ export function solveRack(state) {
   const thermalLoads=signedThermalLoads(row.id,frame,startAnch,endAnch),anchorForces=(frame.anchorReactions??[]).map(n=>n.reaction?.[0]).filter(finite);
   const stress=frame.stressPsi,force=anchorForces.length?Math.max(...anchorForces.map(Math.abs)):null;
   const maxSpan=supportLoads.length?Math.min(spacing,length):null,lIn=maxSpan*12,wOp=mass.operating===null?null:mass.operating/1.48816394357;
-  const freq=sec&&props.ec>0&&wOp>0&&lIn>0&&finite(g.freqFactorC)?(g.freqFactorC*Math.PI/2)*Math.sqrt((props.ec*1e6*sec.inertia*386.4)/((wOp/12)*lIn**4)):null;
+  const freq=sec&&props.ec>0&&wOp>0&&lIn>0&&frequencyFactorValid?(g.freqFactorC*Math.PI/2)*Math.sqrt((props.ec*1e6*sec.inertia*386.4)/((wOp/12)*lIn**4)):null;
   const operatingPeak=peak('operatingN'),friction=finite(operatingPeak)&&finite(g.frictionFactor)&&g.frictionFactor>=0?operatingPeak*g.frictionFactor:null;
   const wind=u(g.windForce,'wind'),windBent=finite(wind)&&finite(maxSpan)&&finite(insulIn)&&insulIn>=0?out((dIn+2*insulIn)/12*maxSpan*wind,'force'):null;
-  const failed=frame.status==='FAILED'||finite(stress)&&allowStress>0&&stress>allowStress||finite(freq)&&finite(minFreq)&&freq<minFreq;
-  const status=failed?'FAIL':frame.status==='PASSED'&&finite(freq)&&finite(minFreq)&&allowStress>0?'PASS':'PARTIAL';
+  // A green aggregate must cover every selected assessment; a nominal screen is not a code pass.
+  const combinedComplete=!combined||combined.status==='CALCULATED'&&finite(row.pressureMPa)&&row.pressureMPa>=0;
+  const codeStatus=codeAssessment?.result?.assessment;
+  const codeComplete=!codeAssessment||codeStatus?.status==='CALCULATED'&&(codeAssessment.status==='NOMINAL_LINEAR_STATIC'||codeStatus.codeStatus==='CALCULATED');
+  const failed=frame.status==='FAILED'||finite(stress)&&allowStress>0&&stress>allowStress||finite(freq)&&frequencyLimitValid&&freq<minFreq||combined?.status==='FAILED'||codeStatus?.status==='FAILED'||codeStatus?.codeStatus==='FAILED';
+  const status=failed?'FAIL':frame.status==='PASSED'&&finite(freq)&&frequencyLimitValid&&allowStress>0&&!errors.length&&combinedComplete&&codeComplete?'PASS':'PARTIAL';
   pipesForCanvas.push({lineId:row.id,nps:row.nps,lineNo:idx+1,od_in:dIn,insul_in:insulIn,wall_in:tIn,spacing_ft:supportLoads.length?spacing:null,loopWidth,loopDepth,guideDist:u(row.guideDist,'lenLg'),startAnch,endAnch,w_op:wOp,spanFreq:freq,route:frame.route});
-  return {id:row.id,valid:true,status,allowStress:out(allowStress,'stress'),od:out(dIn,'lenSm'),thk:out(tIn,'lenSm'),effectiveWall:sec?out(sec.effectiveWall,'lenSm'):null,
+  return {id:row.id,valid:true,status,errors,insulationIssue,pressureIssue,allowStress:out(allowStress,'stress'),od:out(dIn,'lenSm'),thk:out(tIn,'lenSm'),effectiveWall:sec?out(sec.effectiveWall,'lenSm'):null,
    pipeWt:rateDisplay(mass.dry),contWt:rateDisplay(mass.fluid),insWt:rateDisplay(mass.ins),hydroWt:rateDisplay(mass.water),noBents:supportLoads.length||null,expRate:out(props.exp,'exp'),
    deadBent:forceDisplay(peak('deadN')),opBent:forceDisplay(operatingPeak),hydroBent:forceDisplay(peak('hydroN')),fricBent:forceDisplay(friction),
    fricAnch:friction===null?null:forceDisplay(supportLoads.reduce((sum,x)=>sum-Math.min(0,x.operatingN)*g.frictionFactor,0)),windBent,thermalDisp:out(finite(props.exp)?length*props.exp/100:null,'lenSm'),

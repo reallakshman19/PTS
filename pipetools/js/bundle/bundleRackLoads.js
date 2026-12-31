@@ -40,7 +40,7 @@ export function commonStationLoads(rows){
  return [...groups.values()].sort((a,b)=>a.stationMm-b.stationMm);
 }
 export function bundleClearance(pipes,gapMm){
- if(!finite(gapMm)||gapMm<0||!pipes.length||pipes.some(p=>!finite(p.od_in)||!finite(p.insul_in)))return null;
+ if(!finite(gapMm)||gapMm<0||!pipes.length||pipes.some(p=>!finite(p.od_in)||p.od_in<=0||!finite(p.insul_in)||p.insul_in<0))return null;
  let edge=0;const positions=[];for(const p of pipes){const radius=(p.od_in/2+p.insul_in)*25.4;positions.push({lineId:p.lineId,centerMm:edge+radius,envelopeMm:2*radius});edge+=2*radius+gapMm;}
  return {gapMm,widthMm:edge-gapMm,positions};
 }

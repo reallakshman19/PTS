@@ -5,3 +5,6 @@ test('valid projected path, mismatched result, missing and stale endpoints remai
 // Actual route rendering, not a source-string assertion. The editable selector must identify only one element.
 import {renderRouteView} from '../pipetools/js/network3d/routeView.js';
 test('sample-control selector is unique and committed drawing metadata has a distinct name',()=>{const geometry={nodes:[{id:'A',x:0,y:0,z:0},{id:'B',x:100,y:0,z:0}],segments:[{id:'P',startNodeId:'A',endNodeId:'B',type:'PIPE'}]};for(const count of [1,8,16,32,64]){const html=renderRouteView(geometry,null,0,{deformationSamples:count,routeView:'XZ'});assert.equal((html.match(/\bdata-route-samples(?=[\s=>])/g)??[]).length,1);assert.ok(html.includes('data-route-result-samples="'+count+'"'));}});
+
+// Alpha release: enforce the Network nominal-screen and displacement presentation controls in hosted verification.
+import "./network-alpha-screen.test.mjs";

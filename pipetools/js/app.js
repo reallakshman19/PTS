@@ -22,6 +22,7 @@ import { createSearchController } from './search/searchController.js';
 import { createInitialSectionDesignerState } from './sectionDesigner/state.js';
 import { applySectionDesignerAction, ensureSectionCatalogLoaded } from './sectionDesigner/ui.js';
 import { applyTheme, loadSettings, resetSettings as resetStoredSettings, saveSettings, toggleTheme as toggleStoredTheme } from './settings/settingsStore.js';
+import {applyChangedNumericDefaults,validNumericPatch} from './settings/numericDefaults.js';
 import { bindIsoUnloadWarning } from './iso3d/isoWorkProtection.js';
 import { persistEngineeringSession, restoreSessionOnBoot } from './storage/sessionRestore.js';
 import { updateUiScope } from './uiScopePatch.js';
@@ -52,12 +53,12 @@ const state = {
   network3d: { sourceMode: 'sectionLine', solverId: 'spatial-frame-3d', customJson: '' },
   iso3d: createInitialIso3dState(),
 };
-function applyPrefsSnapshot(next, spanBase = state.spanInput) {
+function applyPrefsSnapshot(next, spanPatch = {}) {
   applyTheme(next.theme);
   if(advancedVisible(state.settings)&&!advancedVisible(next)){releaseModuleWorkspaces(state);disposeNetwork3d(state);}
   state.settings = next; reconcileVisibleNavigation(state);
   state.tablePrefs = { showAllColumns: next.tableShowAllColumns, compact: next.tableCompact, layout: next.pipeSpecLayout };
-  state.spanInput = { ...spanBase, ...next.pipeSpanDefaults };
+  state.spanInput=applyChangedNumericDefaults(state.spanInput,next.pipeSpanDefaults,spanPatch);
 }
 
 const actions = {
@@ -151,15 +152,15 @@ const actions = {
   },
   updateSettings(patch) {
     const next = saveSettings(patch);
-    applyPrefsSnapshot(next);
-    state.bundleState = applyBundleDefaults(state.bundleState,next,patch);
+    const spanPatch=validNumericPatch('pipeSpanDefaults',patch.pipeSpanDefaults),bundlePatch=validNumericPatch('bundleDefaults',patch.bundleDefaults);
+    applyPrefsSnapshot(next,spanPatch);
+    if(patch.bundleUnits!==undefined||Object.keys(bundlePatch).length)state.bundleState = applyBundleDefaults(state.bundleState,{...next,bundleUnits:patch.bundleUnits!==undefined?next.bundleUnits:state.bundleState.units},{bundleDefaults:bundlePatch});
     persistSession();
     requestRender();
   },
   resetSettings() {
     const fresh = resetStoredSettings();
-    applyPrefsSnapshot(fresh, DEFAULT_SPAN_INPUT);
-    state.bundleState = createInitialBundleState(fresh);
+    applyPrefsSnapshot(fresh);
     persistSession();
     requestRender();
   },

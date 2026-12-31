@@ -134,11 +134,11 @@ function bindSettingsEvents(host, actions, offsetsPayload, settings) {
       if(parsed.value!==settings[group]?.[key])patch[group][key]=parsed.value;
     }
     if(needsZero()&&!zeroAccept.checked){notice('Confirm explicit zero friction before saving. No defaults changed.');zeroAccept.focus();return;}
-    notice('Numeric defaults saved and applied.');
+    notice('Numeric defaults saved; changed fields applied to the current calculation.');
     actions.updateSettings?.(patch);
   });
   host.querySelector('#settings-reset-btn')?.addEventListener('click', () => {
-    notice('Factory defaults restored.');
+    notice('Factory preferences restored; existing engineering inputs retained.');
     actions.resetSettings?.();
   });
   host.querySelectorAll('[data-setting-field]').forEach((el) => el.addEventListener('change', () => {

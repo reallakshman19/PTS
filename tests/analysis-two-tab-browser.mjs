@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {SPL2_DB} from '../spl2-bundle/js/spl2/spl2_database.js';
 import {startStaticServer,selectBrowserModule,selectAnalysisTool} from './browserHarness.mjs';
 
 const {server,port}=await startStaticServer();
@@ -61,6 +62,43 @@ try{
  assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
  await page.getByLabel('Analysis utilities').selectOption('config');await active('config');
  await page.getByRole('button',{name:'Back to calculation'}).click();await active('screening2d');
+ // Regression: expanded PipeSpec catalog must not poison the legacy SPL2 table.
+ await page.getByLabel('Analysis utilities').selectOption('db');await active('db');
+ await page.getByRole('heading',{name:'SPL2 Reference Database'}).waitFor();
+ assert.equal(await page.locator('#module-stage tbody tr').count(),Object.keys(SPL2_DB.pipe_schedules).length);
+ await page.getByRole('button',{name:'Thermal Expansion',exact:true}).click();
+ await page.locator('[data-bundle-db="db-exp"].active').waitFor();
+ await page.getByRole('button',{name:'Modulus of Elasticity',exact:true}).click();
+ await page.locator('[data-bundle-db="db-mod"].active').waitFor();
+ await page.getByRole('button',{name:'Pipe Schedules',exact:true}).click();
+ await page.locator('[data-bundle-db="db-sch"].active').waitFor();await shot('spl2-reference-db');
+ await page.getByRole('button',{name:'Back to calculation'}).click();await active('screening2d');
+ await launch.click();await popup.waitFor();
+ const advanced=page.locator('[data-n3-section^="rack-advanced-"]').first();
+ if(!await advanced.evaluate(el=>el.open))await advanced.locator(':scope > summary').click();
+ const rowField=key=>page.locator('[data-rack-field="'+key+'"]').first();
+ const enter=async(key,value)=>{const el=rowField(key);await el.fill(value);await el.press('Tab');};
+ await rowField('loadCaseMode').selectOption('COMBINED');
+ await enter('pressureMPa','-1');await page.locator('[data-rack-field="pressureMPa"][aria-invalid="true"]').waitFor();
+ await page.getByText('Concurrent cases · NOT_ASSESSED',{exact:true}).waitFor();
+ assert.notEqual(await page.locator('#rack_out_status').textContent(),'PASS');
+ await enter('insul','-100');await page.locator('[data-rack-field="insul"][aria-invalid="true"]').waitFor();
+ await page.locator('#canvas-rack-section[data-bundle-drawing-state="unavailable"]').waitFor();
+ await page.locator('#canvas-rack-plan[data-bundle-drawing-state="unavailable"]').waitFor();
+ const ledger=page.locator('#rack-support-schedules');
+ if(!await ledger.evaluate(el=>el.open))await ledger.locator(':scope > summary').click();
+ assert.match(await ledger.innerText(),/Section envelope width: Unavailable/);await shot('rack-invalid-insulation');
+ await enter('insul','0');await page.locator('#canvas-rack-section[data-bundle-drawing-state="ready"]').waitFor();
+ await enter('pressureMPa','0');await page.locator('[data-rack-field="pressureMPa"]:not([aria-invalid])').first().waitFor();
+ await rowField('loadCaseMode').selectOption('SEPARATE');
+ const limits=page.locator('[data-n3-section="rack-defaults"]');
+ if(!await limits.evaluate(el=>el.open))await limits.locator(':scope > summary').click();
+ const minFrequency=page.locator('[data-bundle-global="rackMinFrequencyHz"]');
+ await minFrequency.fill('-1');await minFrequency.press('Tab');await page.locator('#rack-frequency-limit-issue').waitFor();
+ assert.notEqual(await page.locator('#rack_out_status').textContent(),'PASS');
+ await minFrequency.fill('4');await minFrequency.press('Tab');await page.locator('#rack-frequency-limit-issue').waitFor({state:'detached'});
+ await close.click();await active('screening2d');
+
  // Repeat the hosted legacy module-transition case without a manual readiness sleep.
  await selectBrowserModule(page,'Settings');
  await page.locator('[data-setting-field="showAdvanced3d"]').waitFor();

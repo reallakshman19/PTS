@@ -1,6 +1,7 @@
 import {loopDecision,renderDesignDecision} from '../common/designDecision.js';
 import {staticMethodOptions,staticMethodLabel} from '../common/analysisMethodView.js';
 import { SPL2_DB } from '../../../spl2-bundle/js/spl2/spl2_database.js';
+import { parseNps } from '../../../src/engine/props/catalogBridge.js';
 import { materialList, sortedNpsList, unitLabels } from './bundleMath.js';
 import { esc, fieldset, intFmt, kv, metrics, num, opts } from './bundleForm.js';
 import { renderRackEditors } from './rackInputView.js';
@@ -103,11 +104,12 @@ export function renderRackSubView(state, solved) {
       <div class="bundle-card-head"><h3>Rack lines</h3><button class="solver-primary" type="button" id="rack_btn_add_row">Add line</button></div>
       ${state.rackRows.length ? renderRackEditors(state, solved, u) : '<p>Add a line or copy one from Section Designer to begin.</p>'}
       <details class="solver-disclosure" data-n3-section="rack-defaults"><summary>Rack defaults and screening limits</summary>
-        <div class="bundle-form-grid"><label>Required section clearance (mm)<input type="number" step="any" data-bundle-global="rackClearanceMm" value="${esc(state.globals.rackClearanceMm)}"></label><label>Fallback metal density (kg/m³)<input type="number" step="any" data-bundle-global="rackPipeDensityKgM3" value="${esc(state.globals.rackPipeDensityKgM3)}"></label><label>Rack allowable stress (psi)<input type="number" step="any" data-bundle-global="rackAllowableStressPsi" value="${esc(state.globals.rackAllowableStressPsi)}"></label><label>Minimum estimated frequency (Hz)<input type="number" step="any" data-bundle-global="rackMinFrequencyHz" value="${esc(state.globals.rackMinFrequencyHz)}"></label></div>
+        <div class="bundle-form-grid"><label>Required section clearance (mm)<input type="number" step="any" data-bundle-global="rackClearanceMm" value="${esc(state.globals.rackClearanceMm)}"></label><label>Fallback metal density (kg/m³)<input type="number" step="any" data-bundle-global="rackPipeDensityKgM3" value="${esc(state.globals.rackPipeDensityKgM3)}"></label><label>Rack allowable stress (psi)<input type="number" step="any" data-bundle-global="rackAllowableStressPsi" value="${esc(state.globals.rackAllowableStressPsi)}"></label><label>Minimum estimated frequency (Hz)<input type="number" step="any" data-bundle-global="rackMinFrequencyHz" min="0" value="${esc(state.globals.rackMinFrequencyHz)}" ${!(Number.isFinite(state.globals.rackMinFrequencyHz)&&state.globals.rackMinFrequencyHz>0)?'aria-invalid="true" aria-describedby="rack-frequency-limit-issue"':''}></label>${!(Number.isFinite(state.globals.rackMinFrequencyHz)&&state.globals.rackMinFrequencyHz>0)?'<p id="rack-frequency-limit-issue" class="warn" role="alert">Minimum estimated frequency must be positive.</p>':''}</div>
       </details>
     </section>
     <div class="solver-stack">
       <div id="solver-drawing" class="bundle-rack-canvases" tabindex="-1">
+        ${!solved.clearance?'<p class="warn" role="status">Rack drawing unavailable: all line sizes, insulation thicknesses and clearance must be valid.</p>':''}
         <section class="bundle-canvas-wrap"><div class="bundle-canvas-bar"><h3>Rack cross-section</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-rack-section">Reset view</button></div></div><canvas id="canvas-rack-section" aria-label="Pipe arrangement in rack cross-section"></canvas></section>
         <section class="bundle-canvas-wrap"><div class="bundle-canvas-bar"><h3>Loop plan</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" aria-label="Decrease drawing text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" aria-label="Increase drawing text size">F+</button><button class="detail-icon-btn" type="button" data-rack-zoom="reset">Reset view</button></div></div><canvas id="canvas-rack-plan" aria-label="Plan view of the rack and expansion loops"></canvas></section>
       </div>
@@ -204,11 +206,11 @@ export function renderDbSubView(state) {
   let tableHtml = '';
   if (active === 'db-sch') {
     const schedules = ['10S', 'STD', '40.0', 'XS', '80.0', '160.0', 'XXS'];
-    const rows = sortedNpsList(state.pipeCatalogRows).slice(0, 32).map((nps) => {
-      const entry = SPL2_DB.pipe_schedules[nps];
-      return `<tr><td class="sticky-col">${esc(nps)}</td><td>${num(entry.od_in, 2)}</td>${schedules.map((s) => `<td>${entry.schedules?.[s] != null ? num(entry.schedules[s], 2) : '—'}</td>`).join('')}</tr>`;
+    // This reference view is intentionally SPL2-only, not the expanded normalized catalog.
+    const rows = Object.entries(SPL2_DB.pipe_schedules).sort(([a],[b])=>parseNps(a)-parseNps(b)).map(([nps,entry]) => {
+      return `<tr><td class="sticky-col">${esc(nps)}</td><td>${num(entry?.od_in, 2)}</td>${schedules.map((s) => `<td>${entry?.schedules?.[s] != null ? num(entry.schedules[s], 2) : '—'}</td>`).join('')}</tr>`;
     }).join('');
-    tableHtml = `<table class="bundle-table"><thead><tr><th class="sticky-col">NPS</th><th>OD (mm)</th>${schedules.map((s) => `<th>${esc(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+    tableHtml = `<p class="muted">Legacy SPL2 schedule reference only (dimensions in mm). Expanded normalized records are available in Pipe and Fitting data.</p><table class="bundle-table"><thead><tr><th class="sticky-col">NPS</th><th>OD (mm)</th>${schedules.map((s) => `<th>${esc(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
   } else if (active === 'db-exp') {
     const mats = Object.keys(SPL2_DB.expansion.values);
     const rows = SPL2_DB.expansion.temperatures.map((t, i) => `<tr><td class="sticky-col">${t} °F</td>${mats.map((m) => `<td>${SPL2_DB.expansion.values[m][i] ?? '—'}</td>`).join('')}</tr>`).join('');
@@ -241,7 +243,7 @@ export function renderConfigSubView(state) {
       <label>Ambient Temp (${esc(u.temp)})<input type="number" step="any" data-bundle-global="ambientTemp" id="global_inp_amb_temp" value="${esc(g.ambientTemp)}"></label>
       <label>Friction Factor (μ)<input type="number" step="0.05" data-bundle-global="frictionFactor" id="global_inp_fric" value="${esc(g.frictionFactor)}"></label>
       <label>Wind Force (${esc(u.wind)})<input type="number" step="any" data-bundle-global="windForce" id="global_inp_wind" value="${esc(g.windForce)}"></label>
-      <label>Natural Frequency Factor C<input type="number" step="0.05" data-bundle-global="freqFactorC" id="global_inp_freq_c" value="${esc(g.freqFactorC)}"></label>
+      <label>Natural Frequency Factor C<input type="number" step="0.05" data-bundle-global="freqFactorC" id="global_inp_freq_c" min="0" value="${esc(g.freqFactorC)}" ${!(Number.isFinite(g.freqFactorC)&&g.freqFactorC>0)?'aria-invalid="true" aria-describedby="rack-frequency-factor-issue"':''}></label>${!(Number.isFinite(g.freqFactorC)&&g.freqFactorC>0)?'<p id="rack-frequency-factor-issue" class="warn" role="alert">Natural frequency factor must be positive.</p>':''}
     </div>
   </section>`;
 }

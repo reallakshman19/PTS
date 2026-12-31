@@ -16,3 +16,9 @@ export function validNumericPatch(group,patch){
     return parsed.ok?[[key,parsed.value]]:[];
   }));
 }
+
+// Existing model values are not preferences; only explicitly edited default keys apply.
+export function applyChangedNumericDefaults(current,resolved,patch){
+  const changed=Object.fromEntries(Object.keys(patch??{}).filter(key=>Object.hasOwn(resolved,key)).map(key=>[key,resolved[key]]));
+  return Object.keys(changed).length?{...current,...changed}:current;
+}

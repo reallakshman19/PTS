@@ -50,3 +50,42 @@ test('navigation never changes rack calculation result, row ownership or numeric
  assert.deepEqual(after,before);
  assert.strictEqual(c.rackRows,b.rackRows);assert.strictEqual(c.globals,b.globals);
 });
+
+import {renderDbSubView,renderRackSubView} from '../pipetools/js/bundle/bundleSubViews.js';
+import {SPL2_DB} from '../spl2-bundle/js/spl2/spl2_database.js';
+import {bundleClearance} from '../pipetools/js/bundle/bundleRackLoads.js';
+test('SPL2 utility renders its entire named catalog, ignoring expanded-only records',()=>{
+ const b=createInitialBundleState();b.pipeCatalogRows=[{id:'NEW',nps:0.125,schedule:'40',odMm:10.3,wallMm:1.73}];
+ const html=renderDbSubView(b);assert.match(html,/Legacy SPL2 schedule reference only/);
+ assert.equal((html.match(/<tr><td class="sticky-col">/g)??[]).length,Object.keys(SPL2_DB.pipe_schedules).length);
+ assert.match(html,/<td class="sticky-col">80<\/td>/);assert.doesNotMatch(html,/<td class="sticky-col">0\.125<\/td>/);
+});
+function qualifiedRack(){
+ const b=createInitialBundleState({bundleUnits:'SI'});b.globals.rackMinFrequencyHz=.1;
+ Object.assign(b.rackRows[0],{nps:'4',sch:'40',sectionRef:{id:'fixture',nps:4,schedule:'40',odMm:114.3,wallMm:6.02,dryWeightKgPerM:16.1},temp:100,installTemp:20,allowablePsi:200000,spacing:1,loopDepth:5,loopWidth:4});return b;
+}
+test('selected combined or code scope cannot produce a false aggregate green',()=>{
+ const b=qualifiedRack(),base=solveRack(b);
+ assert.equal(base.globalStatus,'PASS');
+ for(const pressureMPa of [-1,null,0,1]){
+  const r=solveRack({...b,rackRows:[{...b.rackRows[0],loadCaseMode:'COMBINED',pressureMPa}]});
+  assert.equal(r.globalStatus,'PARTIAL');assert.equal(r.rows[0].status,'PARTIAL');
+  assert.equal(r.rows[0].stress,base.rows[0].stress);assert.equal(r.rows[0].freq,base.rows[0].freq);
+  if(pressureMPa<0){assert.equal(r.rows[0].combined.status,'NOT_ASSESSED');assert.match(renderRackSubView({...b,rackRows:[{...b.rackRows[0],loadCaseMode:'COMBINED',pressureMPa}]},r),/Concurrent cases · NOT_ASSESSED/);}
+ }
+ const bad=solveRack({...b,rackRows:[{...b.rackRows[0],codeCaseSpecText:'{"edition":"unsupported"}'}]});
+ assert.equal(bad.rows[0].codeAssessment.status,'NOT_ASSESSED');assert.equal(bad.globalStatus,'PARTIAL');
+});
+test('invalid insulation leaves valid thermal result, holds envelope and concurrent assessment',()=>{
+ const b=qualifiedRack(),base=solveRack(b);Object.assign(b.rackRows[0],{insul:-100,loadCaseMode:'COMBINED',pressureMPa:0});
+ const r=solveRack(b);assert.equal(r.clearance,null);assert.equal(r.rows[0].mass.ins,null);assert.equal(r.rows[0].freq,null);assert.equal(r.rows[0].stress,base.rows[0].stress);
+ assert.equal(r.rows[0].combined.status,'NOT_ASSESSED');assert.equal(r.globalStatus,'PARTIAL');
+ const html=renderRackSubView(b,r);assert.match(html,/Rack drawing unavailable/);assert.match(html,/Insulation thickness must be finite and non-negative/);assert.match(html,/Section envelope width: Unavailable/);
+ assert.equal(bundleClearance([{lineId:1,od_in:4,insul_in:-5}],100),null);assert.equal(bundleClearance([{lineId:1,od_in:0,insul_in:0}],100),null);
+ b.rackRows[0].insul=0;assert.ok(solveRack(b).clearance.widthMm>0);
+});
+test('invalid frequency limit or factor cannot promote a rack screen',()=>{
+ const b=qualifiedRack(),base=solveRack(b);
+ for(const rackMinFrequencyHz of [-1,0,null]){const r=solveRack({...b,globals:{...b.globals,rackMinFrequencyHz}});assert.equal(r.globalStatus,'PARTIAL');assert.equal(r.rows[0].freq,base.rows[0].freq);assert.ok(r.rows[0].errors.some(e=>e.includes('Minimum estimated frequency')));}
+ for(const freqFactorC of [-1,0,null]){const r=solveRack({...b,globals:{...b.globals,freqFactorC}});assert.equal(r.globalStatus,'PARTIAL');assert.equal(r.rows[0].freq,null);assert.ok(r.rows[0].errors.some(e=>e.includes('Natural frequency factor')));}
+});

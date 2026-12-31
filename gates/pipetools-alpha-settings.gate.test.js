@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseNumericDefault} from '../pipetools/js/settings/numericDefaults.js';
+import {applyChangedNumericDefaults,parseNumericDefault} from '../pipetools/js/settings/numericDefaults.js';
 import {resetSettings,saveSettings,loadSettings,parseSettingsJson} from '../pipetools/js/settings/settingsStore.js';
 function storage(){const map=new Map();return {getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};}
 test('ST-01: missing friction is not explicit zero and cannot replace an existing value',()=>{
@@ -23,4 +23,13 @@ test('ST-02: invalid engineering defaults cannot erase a prior valid value; vali
  }
  assert.equal(saveSettings({bundleDefaults:{ambientTemp:-20}},s).bundleDefaults.ambientTemp,-20);
  assert.equal(parseSettingsJson('{"bundleDefaults":{"frictionFactor":null}}').bundleDefaults.frictionFactor,0.3);
+});
+
+test('ST-02: appearance or unrelated defaults do not overwrite active model overrides',()=>{
+ const active={youngsModulusNmm2:192345,allowableStressNmm2:50,odMm:200};
+ const defaults={youngsModulusNmm2:210000,allowableStressNmm2:40};
+ assert.equal(applyChangedNumericDefaults(active,defaults,{}),active);
+ const next=applyChangedNumericDefaults(active,defaults,{allowableStressNmm2:40});
+ assert.deepEqual(next,{youngsModulusNmm2:192345,allowableStressNmm2:40,odMm:200});
+ assert.equal(active.allowableStressNmm2,50);
 });
