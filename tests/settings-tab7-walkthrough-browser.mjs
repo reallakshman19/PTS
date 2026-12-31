@@ -12,12 +12,17 @@ const offsets=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('pipetools.d
 const friction=page.locator('[data-bundle-default="frictionFactor"]'),theme=page.locator('[data-setting-field="theme"]'),status=page.locator('#settings-defaults-status');
 const clickDialog=async(selector,accept)=>{const event=page.waitForEvent('dialog');const trigger=page.locator(selector).click();const d=await event;records.push({dialog:d.message(),accept});await(accept?d.accept():d.dismiss());await trigger;};
 const waitFriction=value=>page.waitForFunction(v=>JSON.parse(localStorage.getItem('pipetools.ui.settings.v1')||'null')?.bundleDefaults.frictionFactor===v,value);
+// Settings storage/theme update synchronously, while the form is replaced on
+// the next scheduled render. Do not type into a form about to be discarded.
+const waitFreshForm=async previous=>{try{await page.waitForFunction(el=>!el.isConnected,previous);await friction.waitFor({state:'visible'});}finally{await previous.dispose();}};
+const saveFriction=async value=>{const previous=await friction.elementHandle();await page.locator('#settings-save-btn').click();await waitFriction(value);await waitFreshForm(previous);assert.equal(await friction.inputValue(),String(value));};
 try{
  await page.goto('http://127.0.0.1:'+port+'/pipetools/');await selectBrowserModule(page,'Settings');
- await theme.selectOption('light');await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await friction.fill('0.42');await page.locator('#settings-save-btn').click();await waitFriction(0.42);
- const saved=await prefs();await friction.fill('');await page.locator('#settings-save-btn').click();assert.match(await status.textContent(),/No defaults changed/);assert.deepEqual(await prefs(),saved);
- await friction.fill('0');await page.locator('#settings-save-btn').click();assert.match(await status.textContent(),/Confirm explicit zero/);assert.deepEqual(await prefs(),saved);
- await page.locator('[data-zero-friction-accept]').check();await page.locator('#settings-save-btn').click();await waitFriction(0);records.push({explicitZero:true});
+ const previousThemeForm=await friction.elementHandle();await theme.selectOption('light');await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await waitFreshForm(previousThemeForm);assert.equal(await theme.inputValue(),'light');
+ await friction.fill('0.42');await saveFriction(0.42);
+ const saved=await prefs();await friction.fill('');assert.equal(await friction.inputValue(),'');await page.locator('#settings-save-btn').click();assert.match(await status.textContent(),/No defaults changed/);assert.equal(await friction.getAttribute('aria-invalid'),'true');assert.deepEqual(await prefs(),saved);records.push({blankRejected:true});
+ await friction.fill('0');assert.equal(await friction.inputValue(),'0');await page.locator('#settings-save-btn').click();assert.match(await status.textContent(),/Confirm explicit zero/);assert.deepEqual(await prefs(),saved);
+ await page.locator('[data-zero-friction-accept]').check();await saveFriction(0);records.push({explicitZero:true});
  await page.reload();await selectBrowserModule(page,'Settings');assert.equal(await friction.inputValue(),'0');assert.equal(await theme.inputValue(),'light');
  await friction.fill('0.55');await clickDialog('#settings-reset-btn',false);assert.equal(await friction.inputValue(),'0.55');assert.equal((await prefs()).bundleDefaults.frictionFactor,0);await clickDialog('#settings-reset-btn',true);await page.waitForFunction(()=>document.querySelector('[data-bundle-default="frictionFactor"]')?.value==='0.3');assert.equal(await theme.inputValue(),'dark');
  await selectBrowserModule(page,'PipeSpec DB');await page.locator('#dashboard-zone .card-btn[data-card="PIPE"]').click();await page.waitForFunction(()=>document.querySelector('#table-frame tr[data-row-id]')?.dataset.rowId.startsWith('PIPE|'));
