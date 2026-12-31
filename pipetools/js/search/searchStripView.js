@@ -21,6 +21,9 @@ export function renderSearchStrip(state) {
     return `<div class="facet-group" data-facet-group="${esc(group.key)}"><span class="segment-label">${esc(group.label)}</span>${buttons}</div>`;
   }).join('');
 
+  const unresolved = ['conflicting-query','partial-query','fuzzy'].includes(state.search.matchType);
+  const countLabel = unresolved ? ' review candidate' : ' match';
+  const review = unresolved ? `<span class="search-empty-note" role="alert" data-search-unresolved="true">Unresolved search — candidates only, not exact matches. Edit the query or clear search and select from the catalog before transferring.</span>` : '';
   const emptyNote = total === 0
     ? `<span class="search-empty-note">No exact database match for "${esc(state.search.query)}" — try removing a filter or changing size/rating.</span>`
     : '';
@@ -28,8 +31,8 @@ export function renderSearchStrip(state) {
   const clearBtn = '<button type="button" class="seg-btn search-clear-btn" data-clear-search="true">Clear search</button>';
 
   return `<section class="strip search-strip" data-search-strip="true"><div class="strip-title">Search</div><div class="search-strip-body">
-    <div class="segment-row search-active-row"><span class="chip search-query-pill">"${esc(state.search.query)}" · ${total} match${total === 1 ? '' : 'es'}</span>${chips}${emptyNote}${warnings}${clearBtn}</div>
-    ${facetGroups ? `<div class="search-facet-groups" data-dynamic-facets="true">${facetGroups}</div>` : ''}
+    <div class="segment-row search-active-row"><span class="chip search-query-pill">"${esc(state.search.query)}" · ${total}${countLabel}${total === 1 ? '' : unresolved?'s':'es'}</span>${unresolved?'':chips}${review}${emptyNote}${warnings}${clearBtn}</div>
+    ${facetGroups && !unresolved ? `<div class="search-facet-groups" data-dynamic-facets="true">${facetGroups}</div>` : ''}
   </div></section>`;
 }
 

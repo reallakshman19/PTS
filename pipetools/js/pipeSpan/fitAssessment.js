@@ -84,5 +84,5 @@ export function summarizeFitRows(rows){
  const max=(items,key)=>items.length?items.reduce((a,b)=>b[key]>a[key]?b:a):null;
  const refined=calculated.filter(x=>Number.isFinite(x.refinedLof));
  const applied=calculated.map(s=>({...s,appliedLof:Number.isFinite(s.refinedLof)?s.refinedLof:s.lof,appliedLofBasis:Number.isFinite(s.refinedLof)?'ADVANCED':'STANDARD'}));
- return {governing:max(calculated,'lof'),governingRefined:max(refined,'refinedLof'),governingApplied:max(applied,'appliedLof'),coverage:{totalRows:rows.length,calculatedRows:calculated.length,refinedRows:refined.length,standardRows:calculated.length-refined.length},status:!calculated.length?'UNDEFINED':calculated.length===rows.length?'CALCULATED':'PARTIAL'};
+ return {governing:max(calculated,'lof'),governingRefined:max(refined,'refinedLof'),governingApplied:max(applied,'appliedLof'),coverage:{totalRows:rows.length,calculatedRows:calculated.length,refinedRows:refined.length,standardRows:calculated.length-refined.length},status:!calculated.length?(rows.some(x=>x.status==='HOLD')?'HOLD':'UNDEFINED'):calculated.length===rows.length?'CALCULATED':'PARTIAL'};
 }

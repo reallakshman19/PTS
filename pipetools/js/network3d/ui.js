@@ -25,6 +25,7 @@ import { classifyGeometryApplicability } from '../../../src/validation/index.js'
 import {resolveAnalysisMethod,PHYSICAL_METHOD,REFERENCE_METHOD} from '../../../src/engine/project/analysisMethod.js';
 import {methodDescription} from '../common/analysisMethodView.js';
 import { SAMPLE_BRANCH_TEE, SAMPLE_ORTHO_3D } from './samples.js';
+import {fittingGeometryBasis,fittingGeometryWarnings} from './fittingGeometryBasis.js';
 import {renderSourceStrip} from './sourceStrip.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -60,7 +61,7 @@ export function renderNetwork3dStrip(host, state, actions) {
   renderSourceStrip(host, `<section class="strip network-source-strip"><div class="strip-title">Source &amp; method</div><div class="segment-row">
     <label>Geometry Source <select class="seg-select" id="n3d-source">
       <option value="sectionLine" ${n3.sourceMode === 'sectionLine' ? 'selected' : ''}>Section Line (${esc(selId || sdLines[0]?.id || 'L1')})</option>
-      <option value="orthogonal3d" ${n3.sourceMode === 'orthogonal3d' ? 'selected' : ''}>Sample: 3D Z-Rise Loop</option>
+      <option value="orthogonal3d" ${n3.sourceMode === 'orthogonal3d' ? 'selected' : ''}>Sample: schematic Z-rise route</option>
       <option value="branchTee" ${n3.sourceMode === 'branchTee' ? 'selected' : ''}>Sample: Branched Header + Tee</option>
       <option value="editableRoute" ${n3.sourceMode==='editableRoute'?'selected':''}>Editable 3D route</option>
       <option value="customJson" ${n3.sourceMode === 'customJson' ? 'selected' : ''}>Import JSON / AdapterGraph</option>
@@ -170,6 +171,7 @@ export function renderNetwork3dMain(state, actions, target = document.getElement
     ? `<section class="bundle-card"><h4>Canonical / AdapterGraph JSON Input</h4><label>Connection tolerance (mm; blank inherits source, otherwise exact coincidence)<input id="n3d-connect-tolerance" type="number" min="0" step="any" value="${esc(n3.connectionToleranceMm??'')}"></label><p>Paste canonical geometry or AdapterGraph JSON. Empty input is not a model.</p><textarea id="n3d-json" placeholder="Paste geometry JSON" style="width:100%;height:110px;font-family:monospace;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">${esc(n3.customJson??'')}</textarea></section>`
     : '';
 
+  const fittingBasis=fittingGeometryBasis(geom),fittingWarnings=fittingGeometryWarnings(fittingBasis);
   const displayGeometry={...geom,nodes:(geom.nodes??[]).filter(n=>[n.x,n.y,n.z].every(Number.isFinite))};
   const shownCase=(run.rackEffectiveSpec??caseSpec)?.cases?.find(c=>c.id===selectedCase),shownSettings=shownCase?settingsFor((run.rackEffectiveSpec??caseSpec).baseSettings??settings,shownCase):settings;
   const explicitScreen=shownSettings.screenAllowablePsi,lineScreen=linked?state.sectionDesigner?.lines?.find(l=>l.id===resolved.sourceLineId)?.allowableStressPsi:undefined,ownerScreen=linked?state.sectionDesigner?.globalSettings?.allowableStressPsi:undefined,screenAllow=explicitScreen??lineScreen??ownerScreen;
@@ -178,12 +180,12 @@ export function renderNetwork3dMain(state, actions, target = document.getElement
   const preDiags = [...(appCheck.diagnostics || []), ...(res?.validation?.pre?.diagnostics || []), ...(res?.validation?.post?.diagnostics || []), ...(res?.diagnostics || [])];
   const diagRows = preDiags.map((d) => `<li><strong>[${esc(d.severity)}] ${esc(d.code)}</strong>: ${esc(d.message)}</li>`).join('');
   const elRows=solverId==='piping-load-cases'?renderNetworkCaseResults(res?.results):renderResultRows(displayRes);
-  const warningRows=[...(run.warning?[run.warning]:[]),...(resolved.sourceWarnings??[]),...(resolved.geom.warnings??[]),...(res?.warnings??[]),...(displayRes===res?[]:displayRes?.warnings??[])].map(w=>'<li>'+esc(w)+'</li>').join('');
+  const warningRows=[...(run.warning?[run.warning]:[]),...(resolved.sourceWarnings??[]),...(resolved.geom.warnings??[]),...fittingWarnings,...(res?.warnings??[]),...(displayRes===res?[]:displayRes?.warnings??[])].map(w=>'<li>'+esc(w)+'</li>').join('');
 
   target.innerHTML = `<div class="pipe-span-shell no-calculator-rail network-static-workspace"><section class="pipe-span-main">
     <header class="pipe-span-header">
       <div><h3>Network · projection workspace</h3><p>Topology: <strong>${esc(appCheck.topologyClass)}</strong> · ${methodDescription(prepared.analysisMethod)}</p></div>
-      <div class="pipe-span-header-actions" data-static-solve-reused="${run.reused}" data-static-solve-ms="${run.elapsedMs.toFixed(3)}" data-static-execution="${esc(run.execution)}" data-static-pending="${Boolean(run.pending)}" data-static-project-revision="${esc(n3.portableProject?.revision??'')}"><span class="chip network-method-id" title="Actual method identifier">Method: ${esc(res?.methodId || solverId)}</span><span class="chip">Execution: ${esc(run.execution)}${run.plan?' · estimate '+run.plan.estimatedMs.toFixed(1)+' ms':''}</span><span class="chip">Status: ${esc(run.pending?'CALCULATING':res?.status||'ERROR')}</span>${caseIds.length>1?`<label>Displayed static load case <select data-display-case>${caseIds.map(id=>`<option ${id===selectedCase?'selected':''}>${esc(id)}</option>`).join('')}</select></label>`:''}</div>
+      <div class="pipe-span-header-actions" data-static-solve-reused="${run.reused}" data-static-solve-ms="${run.elapsedMs.toFixed(3)}" data-static-execution="${esc(run.execution)}" data-static-pending="${Boolean(run.pending)}" data-static-project-revision="${esc(n3.portableProject?.revision??'')}"><span class="chip network-method-id" title="Actual method identifier">Method: ${esc(res?.methodId || solverId)}</span><span class="chip">Execution: ${esc(run.execution)}${run.plan?' · estimate '+run.plan.estimatedMs.toFixed(1)+' ms':''}</span><span class="chip">Numerical: ${esc(run.pending?'CALCULATING':res?.status||'ERROR')}</span>${fittingWarnings.length?'<span class="chip" data-fitting-qualification="UNQUALIFIED">Fitting geometry: UNQUALIFIED</span>':''}${caseIds.length>1?`<label>Displayed static load case <select data-display-case>${caseIds.map(id=>`<option ${id===selectedCase?'selected':''}>${esc(id)}</option>`).join('')}</select></label>`:''}</div>
     </header>
     <div class="pipe-span-scroll" data-static-workspace-scroll>
       ${svg}
@@ -197,7 +199,7 @@ export function renderNetwork3dMain(state, actions, target = document.getElement
       <h4 class="network-section-heading" id="network-diagnostics">Warnings and diagnostics</h4>
       ${warningRows?'<div class="sd-alert-banner"><ul>'+warningRows+'</ul></div>':''}
       ${diagRows ? `<div class="sd-alert-banner"><ul>${diagRows}</ul></div>` : ''}
-      <section class="bundle-card" id="network-results" data-static-result><h4>Calculated Stress / Reaction Output</h4>${run.pending?'<p class="muted" role="status">Calculating current input in background. Edit or change source to supersede the calculation.</p>':''}<div class="bundle-table-scroll">${elRows}</div>${renderSupportResults(displayRes?.results)}${renderBoundaryResults(displayRes?.results)}${renderAdvancedResults(displayRes?.results)}${renderModalPlotPanel(displayGeometry,displayRes?.results?.modal)}${renderDynamicResults(displayRes?.results)}${solverId==='contact-history'?renderAdvancedResults(res?.results):''}</section>
+      <section class="bundle-card" id="network-results" data-static-result><h4>Calculated Stress / Reaction Output</h4>${fittingWarnings.length?'<p class="muted" data-fitting-result-warning>Diagnostic straight-chord numerical results only; physical fitting geometry and SIF not qualified. Do not use for fitting acceptance.</p>':''}${run.pending?'<p class="muted" role="status">Calculating current input in background. Edit or change source to supersede the calculation.</p>':''}<div class="bundle-table-scroll">${elRows}</div>${renderSupportResults(displayRes?.results)}${renderBoundaryResults(displayRes?.results)}${renderAdvancedResults(displayRes?.results)}${renderModalPlotPanel(displayGeometry,displayRes?.results?.modal)}${renderDynamicResults(displayRes?.results)}${solverId==='contact-history'?renderAdvancedResults(res?.results):''}</section>
     </div>
   </section></div>`;
 
@@ -208,7 +210,7 @@ export function renderNetwork3dMain(state, actions, target = document.getElement
   const changeCatalog=mode=>{if(!rackOwner)return;if(mode==='LIVE')retryNetworkCatalog(state,true);actions.updateSectionDesigner?.({type:'UPDATE_LINE',id:n3.rackPhysicalOwner,key:'physicalRoute',value:setRackCatalogAuthority(rackOwner,mode,componentRows)});};
   target.querySelector('[data-rack-catalog-live]')?.addEventListener('click',()=>changeCatalog('LIVE'));
   target.querySelector('[data-rack-catalog-freeze]')?.addEventListener('click',()=>changeCatalog('FROZEN'));
-  bindEngineeringOutput(target,()=>({details:{workspace:'NETWORK_3D',sourceId:(n3.sourceMode==='editableRoute'?n3.portableProject?.id:undefined)??resolved.sourceLineId,projectRevision:editingOwner?state.sectionDesigner.lines.find(l=>l.id===n3.rackPhysicalOwner)?.physicalRoute?.revision??0:n3.sourceMode==='editableRoute'?n3.portableProject?.revision:undefined,selectedCaseId:selectedCase??null,geometry:geom,inputs:{solverId,payload:run.rackEffectiveSpec??payload,componentRows,rackResultBasis:run.rackResultBasis},result:res,warnings:[...(resolved.sourceWarnings??[]),...(res?.warnings??[])]},output:engineering,projectSpec:solverId==='piping-load-cases'?(run.rackEffectiveSpec??payload):solverId==='spatial-frame-3d'?{baseSettings:payload.settings}:null}),actions);
+  bindEngineeringOutput(target,()=>({details:{workspace:'NETWORK_3D',sourceId:(n3.sourceMode==='editableRoute'?n3.portableProject?.id:undefined)??resolved.sourceLineId,projectRevision:editingOwner?state.sectionDesigner.lines.find(l=>l.id===n3.rackPhysicalOwner)?.physicalRoute?.revision??0:n3.sourceMode==='editableRoute'?n3.portableProject?.revision:undefined,selectedCaseId:selectedCase??null,geometry:geom,inputs:{solverId,payload:run.rackEffectiveSpec??payload,componentRows,rackResultBasis:run.rackResultBasis,fittingGeometryBasis:fittingBasis},result:res,warnings:[...(resolved.sourceWarnings??[]),...fittingWarnings,...(res?.warnings??[])]},output:engineering,projectSpec:solverId==='piping-load-cases'?(run.rackEffectiveSpec??payload):solverId==='spatial-frame-3d'?{baseSettings:payload.settings}:null}),actions);
   rackPanel.bind(target);
   bindStaticLoads(target,n3,actions);target.querySelector('[data-display-case]')?.addEventListener('change',e=>actions.updateNetwork3d?.({displayCaseId:e.target.value}));
   target.querySelector('[data-n3-retry-catalog]')?.addEventListener('click',()=>{retryNetworkCatalog(state);actions.rerender?.();});

@@ -80,7 +80,10 @@ function handoffBanner(input) {
   const src = input.handoffSource;
   if (!src) return '';
   const modeNote = `PipeSpec geometry (OD ${src.odMm} mm · Wall ${src.wallMm} mm)`;
-  return `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> ${esc(src.id)} · ${esc(modeNote)}<br>Material: ${esc(src.materialGrade||src.material||'Unspecified')} · source family ${esc(src.materialFamily||'not stated')} · QMS reference ${esc(src.referenceFamily||'unresolved')}. ${esc(src.materialIssue||'Density, modulus and allowable remain separately declared assumptions.')}</span>
+  const srcInsulation=src.insulationSourceBasis==='SOURCE_VALUE'?src.sourceInsulationMm:null;
+  const declared=input.insulationThicknessMm;
+  const insulationNote='Source insulation: '+(srcInsulation!=null?srcInsulation+' mm':'not stated')+' · Receiving project: '+(declared!=null&&declared!==''?declared+' mm (declared/override)':srcInsulation!=null?'inherits declared source thickness':input.insulation==='BARE'?'no thickness declared':'thickness required; enter project value')+(input.insulation==='BARE'?' · bare service (no insulation load)':'');
+  return `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> ${esc(src.id)} · ${esc(modeNote)}<br>Material: ${esc(src.materialGrade||src.material||'Unspecified')} · source family ${esc(src.materialFamily||'not stated')} · QMS reference ${esc(src.referenceFamily||'unresolved')}. ${esc(src.materialIssue||'Density, modulus and allowable remain separately declared assumptions.')}<br>${esc(insulationNote)}</span>
     <button class="detail-icon-btn" type="button" id="span-clear-handoff">Reset to Catalog</button></div>`;
 }
 
@@ -148,7 +151,7 @@ function inputNumber(field, value) {
 }
 
 function resultCards(result) {
-  return `<section class="pipe-span-cards"><div>${kv('Selected method limit', fmt(result.selectedMethodSpanM, 'm'))}</div><div>${kv('Minimum across methods', fmt(result.leastAllowableSpanM, 'm'))}</div><div>${kv('Allowable support spacing', fmt(result.governingSpanM, 'm'))}</div><div>${kv('Reference spacing', fmt(result.qmsReferenceM, 'm'))}</div></section>`;
+  return `<section class="pipe-span-cards"><div>${kv('Selected method limit', fmt(result.selectedMethodSpanM, 'm'))}</div><div>${kv('Minimum across methods', fmt(result.leastAllowableSpanM, 'm'))}</div><div>${kv(result.sizingQualification==='EMPIRICAL_SCREENING_ONLY'?'Empirical screening spacing':'Calculated screening spacing', fmt(result.governingSpanM, 'm'))}</div><div>${kv('QMS reference only', fmt(result.qmsReferenceM, 'm'))+`<small>${esc(result.qmsReferenceStatus??'UNAVAILABLE')} · ${esc(result.qmsReferenceReason??'')}</small>`}</div></section>`;
 }
 
 function resultTable(result) {
@@ -158,9 +161,9 @@ function resultTable(result) {
     ['Effective structural wall',result.engineering?.effectiveWallMm,'mm'],['Applied modulus',result.engineering?.E,'MPa'],['Moment of inertia', result.momentOfInertiaCm4, 'cm4'], ['Continuous span', result.continuousDeflectionM, 'm'],
     ['Average span', result.averageDeflectionM, 'm'], ['Fixed span', result.fixedDeflectionM, 'm'],
     ['Simply supported span', result.simplyDeflectionM, 'm'], ['Indentation span', result.indentationSpanM, 'm'],
-    ['Allowable support spacing', result.governingSpanM, 'm', true],
+    [result.sizingQualification==='EMPIRICAL_SCREENING_ONLY'?'Empirical screening spacing':'Calculated screening spacing', result.governingSpanM, 'm', true],
   ];
-  return `<section class="pipe-span-card"><h4>Results</h4><p class="muted">Geometry: ${esc(result.engineering?.geometryBasis??'—')} · ${esc(displaySourceText(result.row.source??result.row.sourceId??''))} · Modulus: ${esc(result.engineering?.modulusSource??'—')}</p><table class="pipe-span-table"><thead><tr><th>Output</th><th>Value</th><th>Unit</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r[3] ? 'pipe-span-row-governing' : ''}"><td>${esc(r[0])}</td><td>${fmt(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></section>`;
+  return `<section class="pipe-span-card"><h4>Results</h4><p class="muted">${esc(result.sizingQualification??result.status)} · QMS: ${esc(result.qmsReferenceStatus??'UNAVAILABLE')} · ${esc(result.qmsReferenceReason??'')}</p><p class="muted">Geometry: ${esc(result.engineering?.geometryBasis??'—')} · ${esc(displaySourceText(result.row.source??result.row.sourceId??''))} · Modulus: ${esc(result.engineering?.modulusSource??'—')}</p><table class="pipe-span-table"><thead><tr><th>Output</th><th>Value</th><th>Unit</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r[3] ? 'pipe-span-row-governing' : ''}"><td>${esc(r[0])}</td><td>${fmt(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></section>`;
 }
 
 function traceTable(trace) {

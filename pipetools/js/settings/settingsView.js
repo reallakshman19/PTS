@@ -1,4 +1,5 @@
 import {parseNumericDefault} from './numericDefaults.js';
+import {triggerFileDownload} from '../sectionDesigner/exports.js';
 import { summarizeDbIndex } from '../db/dbCoverage.js';
 import { PIPE_SPAN_CONSTANT_FIELDS } from '../pipeSpan/catalog.js';
 import { exportSourceSvgOffsetsPayload } from '../svg/sourceSvgOffsetStore.js';
@@ -103,11 +104,12 @@ function svgAndDbCard(offsetEntries, dbSummary) {
     <div class="bundle-form-grid">
       <div class="bundle-subbar-actions">
         <button class="detail-icon-btn" type="button" id="settings-copy-offsets">Copy Offsets JSON</button>
+        <button class="detail-icon-btn" type="button" id="settings-download-offsets">Download Offsets JSON</button>
         <button class="detail-icon-btn" type="button" id="settings-clear-offsets" ${offsetEntries.length ? '' : 'disabled'}>Clear Local Offsets</button>
       </div>
     </div>
     <div>${offsetRows}</div>
-    <p class="muted" id="settings-status-msg">Drawing views are stored locally in browser.</p>
+    <p class="muted" id="settings-status-msg" role="status" aria-live="polite">Drawing views are stored locally in browser.</p>
   </section>`;
 }
 
@@ -150,9 +152,13 @@ function bindSettingsEvents(host, actions, offsetsPayload, settings) {
   }));
   host.querySelector('#settings-copy-offsets')?.addEventListener('click', async () => {
     const text = JSON.stringify(offsetsPayload, null, 2);
-    if (globalThis.navigator?.clipboard?.writeText) await globalThis.navigator.clipboard.writeText(text);
-    setMsg(host, 'Local SVG offset overrides JSON copied.');
+    try {
+      if(!globalThis.navigator?.clipboard?.writeText)throw Error('Clipboard unavailable');
+      await globalThis.navigator.clipboard.writeText(text);
+      setMsg(host,'Local SVG offset overrides JSON copied.');
+    }catch{setMsg(host,'Clipboard unavailable or permission denied. Use Download Offsets JSON.');}
   });
+  host.querySelector('#settings-download-offsets')?.addEventListener('click',()=>{if(triggerFileDownload('pipetools-svg-offsets.json',JSON.stringify(offsetsPayload,null,2),'application/json'))setMsg(host,'Local SVG offset overrides JSON downloaded.');});
   host.querySelector('#settings-clear-offsets')?.addEventListener('click', () => {
     globalThis.localStorage?.removeItem?.('pipetools.dxf.sourceSvgOffsets.v1');
     actions.rerender?.();

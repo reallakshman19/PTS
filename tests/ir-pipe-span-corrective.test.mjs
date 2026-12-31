@@ -110,3 +110,10 @@ test('SP-01 quick FIT edits before repaint keep selected density basis',()=>{
  selected.change();liquid.change();
  assert.equal(last.fitCases.OPERATING.structuralDensityBasis,'HOMOGENEOUS');assert.equal(last.fitCases.OPERATING.liquidDensityKgM3,1000);
 });
+
+import {calculatePipeSpan} from '../pipetools/js/pipeSpan/calculate.js';
+test('A4 actual geometry and gravity case govern QMS reference availability; Average is empirical only',()=>{
+ const stock=calculatePipeSpan();assert.equal(stock.qmsReferenceM,10.25);assert.equal(stock.qmsReferenceStatus,'REFERENCE_ONLY');
+ for(const patch of [{customRow:{nps:8,schedule:'Sch 40',odMm:60.3,thicknessMm:3.91}},{gravityCase:'HYDROTEST'},{gravityCase:'EMPTY'},{vapourDensityKgM3:25},{corrosionMm:1}]){const a=calculatePipeSpan(patch);assert.equal(a.status,'CALCULATED');assert.equal(a.qmsReferenceStatus,'NON_EQUIVALENT');assert.equal(a.qmsReferenceM,null);assert.equal(a.qmsRackSpanM,null);assert.equal(a.qmsSupportStandardM,null);}
+ const avg=calculatePipeSpan({beamMethod:'AVERAGE'});assert.equal(avg.sizingQualification,'EMPIRICAL_SCREENING_ONLY');assert.ok(avg.governingSpanM>0);assert.ok(avg.warnings.some(w=>w.includes('empirical screening only')));
+});

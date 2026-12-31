@@ -27,9 +27,10 @@ export function rackCantileverGeometry(settings, layout, endMm) {
       : !Number.isInteger(tier) || tier < 1 || tier > layout.summary.tierCount ? 'Choose a rack tier.'
       : !cantileverSide(side) ? 'Choose the negative or positive Y side.'
       : !(reachMm > 0) ? 'Enter a positive reach from the column centerline.'
-      : beamTopMm === null || beamTopMm < 0 ? 'Enter a non-negative steel elevation or inherit the tier elevation.'
+      : beamTopMm === null ? 'Enter a finite signed steel elevation or inherit the tier elevation.'
       : !RACK_CANTILEVER_RESTRAINTS.includes(restraint) ? 'Choose a restraint that provides vertical bearing.' : null;
     if (inputError) { diagnostics.push(issue(`${id || 'Cantilever support'}: ${inputError}`, context)); continue; }
+    if(beamTopMm<0)diagnostics.push({severity:'WARNING',code:'RACK_CANTILEVER_BELOW_DRAWING_DATUM',message:`${id}: top of steel ${beamTopMm} mm below drawing datum EL 0.000 m. Confirm the project datum.`,...context});
     if (loopBay?.status === 'INVALID') {
       diagnostics.push(issue(`${id}: resolve the loop bay dimensions to locate the supporting column.`, context));
       continue;
@@ -106,7 +107,7 @@ function elevationOffset(x, supports) {
 
 export function attachRackCantilevers(supports, lines, geometries, layout, actualLineIds) {
   const blockedLineIds = [], connections = [];
-  const inputDiagnostics = [...supports.diagnostics];
+  const inputDiagnostics = supports.diagnostics.filter(d=>d.severity==='ERROR');
   for (const line of lines.filter(outboardLine)) {
     const model = geometries[line.id], position = layout.layout.find(row => row.id === line.id);
     const imported = actualLineIds.includes(line.id), candidates = bracketsForLine(supports, { ...line, tier: position?.tier ?? line.tier });

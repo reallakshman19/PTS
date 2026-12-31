@@ -7,7 +7,7 @@ export function applySearchToRows(query, rows, options = {}) {
   const parsed = parseEngineeringSearch(query);
   const hasFilters = Object.keys(parsed.filters).length > 0;
   const meaningful = hasFilters || Boolean(parsed.ambiguousComponents?.length) || !parsed.normalized;
-  let strictRows = meaningful && !parsed.conflicting ? rows.filter((row) => rowMatchesFilters(row, parsed.filters)) : [];
+  let strictRows = meaningful && (!parsed.conflicting || parsed.reviewConflict) ? rows.filter((row) => rowMatchesFilters(row, parsed.filters)) : [];
   if (parsed.ambiguousComponents?.length) {
     strictRows = strictRows.filter((row) => {
       const comp = String(row.componentType ?? row.component ?? '').toUpperCase();
@@ -15,7 +15,7 @@ export function applySearchToRows(query, rows, options = {}) {
     });
   }
   const strict = strictRows
-    .map((row) => ({ row, score: scoreRow(row, parsed.filters), matchType: parsed.unmatched.length ? 'partial-query' : 'structured' }))
+    .map((row) => ({ row, score: scoreRow(row, parsed.filters), matchType: parsed.conflicting ? 'conflicting-query' : parsed.unmatched.length || parsed.warnings.length ? 'partial-query' : 'structured' }))
     .sort((a, b) => b.score - a.score || String(a.row.id).localeCompare(String(b.row.id)));
 
   const allowFuzzy = !meaningful && options.allowFuzzy === true && !options.disableFallback;
@@ -45,3 +45,9 @@ function textScore(row, needles) {
 }
 
 export { createSearchChips, parseEngineeringSearch };
+
+// Review candidates remain selectable/exportable but never silently qualify as a handoff.
+export function searchHandoffIssue(search) {
+  return ['conflicting-query','partial-query','fuzzy'].includes(search?.matchType)
+    ? 'Resolve the search or clear it and select a catalog record before transferring.' : null;
+}

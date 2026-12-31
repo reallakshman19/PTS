@@ -7,12 +7,12 @@ export const UNIT_MAP = Object.freeze({
   Imperial: Object.freeze({
     temp: '°F', lenSm: 'in', lenLg: 'ft', stress: 'psi', force: 'lbs',
     moment: 'ft-lb', dens: 'lb/ft³', exp: 'in/100ft', mod: 'ksi',
-    wind: 'lb/ft²', weight: 'lb/ft', inertia: 'in⁴',
+    wind: 'lbf/ft²', weight: 'lb/ft', inertia: 'in⁴',
   }),
   SI: Object.freeze({
     temp: '°C', lenSm: 'mm', lenLg: 'm', stress: 'MPa', force: 'N',
     moment: 'N-m', dens: 'kg/m³', exp: 'mm/m', mod: 'MPa',
-    wind: 'kg/m²', weight: 'kg/m', inertia: 'mm⁴',
+    wind: 'kgf/m²', weight: 'kg/m', inertia: 'mm⁴',
   }),
 });
 
@@ -48,6 +48,11 @@ export function defaultMaterialKey() {
 export function unitLabels(units = 'SI') {
   return UNIT_MAP[units === 'Imperial' ? 'Imperial' : 'SI'];
 }
+
+// Rack allowable values retain the canonical PSI storage in every display unit.
+export function rackAllowableDisplay(psi,units){return convertOut(psi,'stress',units==='SI');}
+export function readRackAllowable(text,units){return text.trim()===''?null:convertInp(Number(text),'stress',units==='SI');}
+export function windMagnitudeIssue(value){return !Number.isFinite(value)||value<0?'Enter a finite, non-negative wind pressure magnitude; blank is unassessed.':null;}
 
 export function convertValue(val, type, toSI, digits = 2) {
   if(val==null||val==='')return val;

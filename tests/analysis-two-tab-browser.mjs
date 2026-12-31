@@ -29,6 +29,14 @@ try{
  assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
  await page.locator('#canvas-loop[data-bundle-canvas-ready="true"]').waitFor();
  await checkModelGrid();await shot('modern-2d-dark');
+ const reviewStatus=state=>page.locator('[data-bundle-input-review-status="'+state+'"]');
+ await reviewStatus('unreviewed').waitFor();
+ await page.getByRole('button',{name:'Mark inputs reviewed',exact:true}).click();await reviewStatus('reviewed').waitFor();
+ await shot('loop-inputs-reviewed');
+ const loopLeg=page.locator('[data-loop-field="h"]');const originalHeight=await loopLeg.inputValue();
+ await loopLeg.fill('8');await loopLeg.press('Tab');await reviewStatus('unreviewed').waitFor();
+ const oldLoopLeg=await loopLeg.elementHandle();await loopLeg.fill(originalHeight);await loopLeg.press('Tab');await page.waitForFunction(el=>!el.isConnected,oldLoopLeg);await oldLoopLeg.dispose();
+
  await page.getByLabel('2D calculation',{exact:true}).selectOption('screening2d');await active('screening2d');
  const calc=page.locator('[data-scr-field="mode"]');
  for(const [mode,phrase] of [['L_SHAPE','thermal centerline'],['Z_SHAPE','thermal centerline'],['CANTILEVER_END_LOAD','Fixed–free cantilever'],['SIMPLE_SPAN_DISTRIBUTED','Simply supported beam']]){
@@ -84,7 +92,8 @@ try{
  const advanced=page.locator('[data-n3-section^="rack-advanced-"]').first();
  if(!await advanced.evaluate(el=>el.open))await advanced.locator(':scope > summary').click();
  const rowField=key=>page.locator('[data-rack-field="'+key+'"]').first();
- const enter=async(key,value)=>{const el=rowField(key);await el.fill(value);await el.press('Tab');};
+ const setNumber=async(el,value)=>{const old=await el.elementHandle(),before=await el.inputValue();await el.fill(value);await el.press('Tab');if(before!==value)await page.waitForFunction(node=>!node.isConnected,old);await old.dispose();};
+ const enter=async(key,value)=>setNumber(rowField(key),value);
  await rowField('loadCaseMode').selectOption('COMBINED');
  await enter('pressureMPa','-1');await page.locator('[data-rack-field="pressureMPa"][aria-invalid="true"]').waitFor();
  await page.getByText('Concurrent cases · NOT_ASSESSED',{exact:true}).waitFor();
@@ -104,6 +113,36 @@ try{
  await minFrequency.fill('-1');await minFrequency.press('Tab');await page.locator('#rack-frequency-limit-issue').waitFor();
  assert.notEqual(await page.locator('#rack_out_status').textContent(),'PASS');
  await minFrequency.fill('4');await minFrequency.press('Tab');await page.locator('#rack-frequency-limit-issue').waitFor({state:'detached'});
+ // Canonical allowable values, current display units, explicit blank versus inherited default.
+ const closeEnough=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<tol*Math.max(1,Math.abs(b)),a+' vs '+b);
+ const waitValue=async(selector,value)=>page.waitForFunction(([selector,value])=>Math.abs(Number(document.querySelector(selector)?.value)-value)<1e-7*Math.max(1,Math.abs(value)),[selector,value]);
+ const allowable='[data-rack-field="allowablePsi"]',defaultAllowable='[data-bundle-global="rackAllowableStressPsi"]';
+ await enter('allowablePsi','250');await waitValue(allowable,250);
+ const def=page.locator(defaultAllowable);await setNumber(def,'175');await waitValue(defaultAllowable,175);
+ await page.locator('[data-bundle-unit-toggle]').click();await waitValue(allowable,250/.006894757293168);await waitValue(defaultAllowable,175/.006894757293168);
+ assert.match(await rowField('allowablePsi').locator('..').innerText(),/psi/);await shot('rack-allowable-imperial');
+ await page.locator('[data-bundle-unit-toggle]').click();await waitValue(allowable,250);await waitValue(defaultAllowable,175);
+ assert.match(await rowField('allowablePsi').locator('..').innerText(),/MPa/);await shot('rack-allowable-metric');
+ await enter('allowablePsi','');await page.waitForFunction(()=>document.querySelector('[data-rack-field="allowablePsi"]')?.closest('label').textContent.includes('explicitly unassessed'));
+ await page.locator('[data-rack-use-default-allowable]').first().click();await waitValue(allowable,175);
+ assert.match(await rowField('allowablePsi').locator('..').innerText(),/inherited rack default/);
+ await rowField('nps').selectOption('4');await rowField('sch').selectOption('40');await enter('spacing','1');await waitValue('[data-rack-field="spacing"]',1);
+ await close.click();await active('screening2d');
+ // Legacy wind value is force-pressure magnitude, not a signed directional load.
+ const wind=page.locator('#global_inp_wind');
+ const openWind=async()=>{await page.getByLabel('Analysis utilities').selectOption('config');await active('config');await wind.waitFor();};
+ const changeWind=async(value)=>setNumber(wind,value);
+ const windCell=()=>page.locator('[data-n3-section="rack-screening-table"] tbody tr').first().locator('td').nth(6);
+ const openWindTable=async()=>{await page.getByRole('button',{name:'Back to calculation'}).click();await active('screening2d');await launch.click();await popup.waitFor();if(!await reports.evaluate(el=>el.open))await reports.locator('summary').click();};
+ await openWind();assert.match(await wind.locator('..').innerText(),/kgf\/m²/);await changeWind('-1');await page.locator('#rack-wind-issue').waitFor();await shot('wind-config-invalid');
+ await openWindTable();await page.getByText(/Wind estimate unavailable/).waitFor();assert.equal(await windCell().innerText(),'—');await page.locator('#canvas-rack-section[data-bundle-drawing-state="ready"]').waitFor();assert.notEqual(await page.locator('#rack_out_status').textContent(),'PASS');await shot('wind-rack-invalid');
+ await close.click();await active('screening2d');await openWind();await changeWind('0');await page.locator('#rack-wind-issue').waitFor({state:'detached'});
+ await openWindTable();assert.equal(await windCell().innerText(),'0');await close.click();await active('screening2d');
+ await openWind();await changeWind('100');await page.waitForFunction(()=>document.querySelector('#global_inp_wind')?.value==='100');
+ await openWindTable();const windMetric=Number((await windCell().innerText()).replaceAll(',',''));assert.equal(windMetric,Math.round(100*9.80665*.1143*1));await shot('wind-rack-hand-metric');
+ await page.locator('[data-bundle-unit-toggle]').click();await page.waitForFunction(()=>document.querySelector('[data-bundle-unit-toggle]')?.textContent==='Imperial');
+ closeEnough(Number((await windCell().innerText()).replaceAll(',','')),Math.round(100*9.80665*.1143*1/4.44822));
+ await shot('wind-rack-hand-imperial');await page.locator('[data-bundle-unit-toggle]').click();await page.waitForFunction(()=>document.querySelector('[data-bundle-unit-toggle]')?.textContent==='Metric');
  await close.click();await active('screening2d');
 
  // Repeat the hosted legacy module-transition case without a manual readiness sleep.
@@ -118,4 +157,4 @@ try{
  await shot('modern-rack-narrow');await close.click();await active('screening2d');
  assert.deepEqual(errors,[]);
  console.log('PASS two Analysis tabs, default numerical rack results, both rack modes, edit persistence, disclosures, utility return, keyboard and narrow popup');
-}finally{if(errors.length)console.error(errors);await browser.close();await new Promise(resolve=>server.close(resolve));}
+}catch(error){await shot('browser-gate-failure');throw error;}finally{if(errors.length)console.error(errors);await browser.close();await new Promise(resolve=>server.close(resolve));}

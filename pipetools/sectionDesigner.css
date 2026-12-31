@@ -473,3 +473,7 @@
   .app-shell[data-solver-workspace="Section Designer"] :is(.workspace,.module-stage,.sd-workbench,.sd-center-pane) {overflow:clip}
   .app-shell[data-solver-workspace="Section Designer"] :is(#sd-preview,#sd-inputs,#sd-results) {scroll-margin-top:0}
 }
+
+.sd-layout-review-notice {flex:0 0 auto;padding:4px 7px;font-size:11px;background:var(--danger-soft);color:var(--danger);border-bottom:1px solid var(--danger-border);overflow-wrap:anywhere}
+.sd-cross-tier-review {padding:6px;min-width:0;border:1px solid var(--line);border-radius:6px;margin:5px 0}
+.sd-cross-tier-review h5,.sd-cross-tier-review p {margin:3px 0;font-size:11px}

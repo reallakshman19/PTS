@@ -6,6 +6,7 @@ import {materialList,materialProblems} from './bundleProperties.js';
 import {fieldIssue} from './bundlePropertyOptions.js';
 import {renderLinkedRackStatic} from './linkedRackStatic.js';
 import {screeningMethodOptions} from './screeningMethodOptions.js';
+import {renderBundleInputReview} from './bundleInputReview.js';
 import {screeningSchematic} from './screeningSchematic.js';
 import { resolveRackLineSection } from '../../../src/engine/props/catalogBridge.js';
 import { toBundleHandoff } from '../handoff/pipeHandoff.js';
@@ -159,6 +160,7 @@ export function renderScreening2dSubView(bState, sdState = {},assets={},linked=n
   return `<div class="solver-split analysis-model-grid">
     <section class="bundle-card" id="solver-inputs" tabindex="-1">
       <div class="bundle-card-head"><h3>Screening inputs</h3></div>
+      ${renderBundleInputReview(bState,'screening2d')}
       <div class="bundle-form-grid"><label>Calculation method<select data-scr-field="mode">${screeningMethodOptions(mode,sdState.lines?.length)}</select></label></div>
       ${fieldset(beam ? 'Span and loading' : 'Geometry and temperatures', `${beam ? '' : numberField('legA_ft', 'Leg A')}${numberField('legB_ft', beam ? 'Span' : 'Leg B')}
         ${beam ? loadField : numberField('tInstallF', 'Installation temperature') + numberField('tOperateF', 'Operating temperature')}

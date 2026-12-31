@@ -1,18 +1,19 @@
 import { primaryDimensionFact, primaryWeightFact, formatFact } from './dimensionDisplay.js';
 import { componentPropertyFacts } from './componentSpecFacts.js';
-import { propertyTitle, displaySourceText } from './engineeringProperty.js';
+import { propertyTitle, displaySourceText, readPropertyPath } from './engineeringProperty.js';
 import { reviewEngineeringData } from './db/engineeringDataReview.js';
+import {searchHandoffIssue} from './search/search.js';
 import { normalizePipeHandoff } from './handoff/pipeHandoff.js';
 import { getPipeSpecSvgKey, toPipeSpecSvgRow } from './svg/pipeSpecSvgEngine.js';
 import { copyIconButtonHtml, extractRawNumericValue } from './utils/copyHelper.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-export function renderPipeSpecInspector(row, settings = {}) {
+export function renderPipeSpecInspector(row, settings = {}, search=null) {
   if (!row) return '<p>Select a table row to preview SVG and source-backed values.</p>';
   const svgRow = toPipeSpecSvgRow(row);
   const svgKey = getPipeSpecSvgKey(row);
-  return `${tabToolbar()}${handoffBar(row)}${detailMetadata(row, svgRow, svgKey, settings)}${jsonPanel(row)}`;
+  return `${tabToolbar()}${handoffBar(row,search)}${detailMetadata(row, svgRow, svgKey, settings)}${jsonPanel(row)}`;
 }
 
 function tabToolbar() {
@@ -25,14 +26,15 @@ function tabToolbar() {
   </div><p class="detail-action-status" data-detail-status="true" role="status" aria-live="polite" hidden></p>`;
 }
 
-function handoffBar(row) {
+function handoffBar(row,search) {
   const component = String(row.componentType ?? row.component ?? '').toUpperCase();
   if (component !== 'PIPE') return '';
   const check = normalizePipeHandoff(row);
-  const attrs = check.ok ? '' : `disabled title="${esc(check.reason)}"`;
-  const note = check.ok ? `Send NPS ${check.npsRaw} (${check.odMm}×${check.wallMm} mm) · Material: ${check.materialRaw||'Unspecified'} · ${check.materialIdentity.issue??('QMS reference: '+check.material)}` : check.reason;
+  const issue=searchHandoffIssue(search)||(!check.ok?check.reason:null);
+  const attrs = issue ? `disabled title="${esc(issue)}"` : '';
+  const note = check.ok ? `Send NPS ${check.npsRaw} (${check.odMm}×${check.wallMm} mm) · Material: ${check.materialRaw||'Unspecified'} · ${check.materialIdentity.issue??('QMS reference: '+check.material)} · Source insulation: ${check.sourceInsulationMm===null?'not stated':check.sourceInsulationMm+' mm'}; target project declaration retained.` : check.reason;
   return `<div class="handoff-bar" data-handoff-bar="true">
-    <span>${esc(note)}</span>
+    <span>${esc(note)}${issue?'<br><strong>'+esc(issue)+'</strong>':''}</span>
     <div class="handoff-actions">
       <button class="detail-icon-btn primary-tool" type="button" data-handoff-target="pipe-span" ${attrs}>→ Pipe Support Span</button>
       <button class="detail-icon-btn" type="button" data-handoff-target="bundle" ${attrs}>→ 2D Bundle</button>
@@ -42,6 +44,7 @@ function handoffBar(row) {
 
 function detailMetadata(row, svgRow, svgKey, settings) {
   const facts=componentPropertyFacts(row), primary=primaryDimensionFact(row), mass=primaryWeightFact(row);
+  const showPartial=row.dataStatus==='PARTIAL'||reviewEngineeringData(row).findings.some(f=>f.code==='UNRESOLVED_CONSTRUCTION');
   const active=facts.filter(f=>f.applicability!=='ALTERNATIVE'), alternative=facts.filter(f=>f.applicability==='ALTERNATIVE');
   return `<section class="detail-metadata details-grid" data-detail-metadata="true" data-inspector-panel="details">
     ${kv('Item', itemLabel(row))}
@@ -56,7 +59,7 @@ function detailMetadata(row, svgRow, svgKey, settings) {
     ${kv('Source', shortSource(row.source??row.provenance?.source))}
     ${kv('Source row', row.sourceRowNumber??row.sourceRow??row.provenance?.sourceRowNumber??row.provenance?.sourceRow??'—')}
     ${kv('Status', row.dataStatus ?? row.provenance?.dataStatus ?? '—')}
-    ${settings.showSourceEngineeringStatus===true?`<details class="detail-provenance"><summary>Source and engineering status</summary>${engineeringReviewRows(row)}</details>`:''}
+    ${settings.showSourceEngineeringStatus===true||showPartial?`<details class="detail-provenance" ${showPartial?'open':''}><summary>Source and engineering status</summary>${engineeringReviewRows(row)}${row.provenance?.notes?kv('Source note',row.provenance.notes):''}</details>`:''}
     ${(row.diagnostics??[]).filter(d=>d.code==='SOURCE_RECONCILIATION').map(d=>kv('Source warning',d.message)).join('')}
     ${facts.filter(f=>f.sourceIssue).map(f=>kv('Source issue',f.label+': '+f.sourceIssue+' (raw '+(f.sourceCell??'—')+')')).join('')}
     ${row.engineeringGeometry ? kv('Derived bore (mm)', row.engineeringGeometry.derivedBoreMm ?? 'Unavailable') + row.engineeringGeometry.warnings.map(w => kv('Engineering warning', w)).join('') : ''}
@@ -112,5 +115,7 @@ function engineeringReviewRows(row){
   kv('Stored active/common facts',groups.source+' source · '+groups.other+' other basis · '+groups.unavailable+' unavailable')+
   kv('Alternative fields',groups.alternative+' available · '+groups.alternativeUnavailable+' unavailable')+
   (groups.notApplicable?kv('Explicit non-applicable fields',groups.notApplicable):'')+
-  findings.map(f=>kv('Engineering review (advisory)',f.detail)).join('');
+  findings.map(f=>kv('Engineering review (advisory)',f.detail)).join('')+
+  componentPropertyFacts(row).filter(f=>!f.available&&f.applicability!=='ALTERNATIVE'&&f.basis==='UNAVAILABLE').map(f=>kv('Unavailable source field',f.label+(f.sourceColumn?' · '+f.sourceColumn:''))).join('')+
+  componentPropertyFacts(row).filter(f=>f.available&&Object.hasOwn(readPropertyPath(row,f.path)??{},'leftSourceCell')).map(f=>kv('Recovered source field',f.label+' · original left cell '+readPropertyPath(row,f.path).leftSourceCell+' · '+f.sourceColumn+' = '+formatFact(f))).join('');
 }

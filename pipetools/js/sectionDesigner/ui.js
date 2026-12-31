@@ -1,3 +1,4 @@
+import { renderLayoutReviewNotice, renderCrossTierReview } from './layoutReview.js';
 import { captureSectionScroll, restoreSectionScroll, sectionMobileNav } from './viewportLayout.js';
 import {renderDesignNavigation,bindDesignNavigation,navigateDesignSource} from '../common/designNavigation.js';
 import {bindSolverLinks,focusSolverTarget,renderSolverLinks} from '../common/solverNavigation.js';
@@ -136,7 +137,7 @@ export function renderSectionDesignerMain(state, actions) {
   const activeDiags = centerTab === 'loopPlan'
     ? [...(effectiveLoops?.diagnostics || []), ...(layoutResult?.diagnostics || [])]
     : (layoutResult?.diagnostics || []);
-  const diagStatus = centerTab === 'loopPlan' ? (effectiveLoops?.status ?? layoutResult?.status ?? 'ERROR') : centerTab === 'structural3d' ? (structRun?.pending?'CALCULATING':structRes?.status ?? 'ERROR') : (layoutResult?.status ?? 'ERROR');
+  const diagStatus = centerTab === 'loopPlan' ? (layoutResult?.status==='NOT_QUALIFIED'?'NOT_QUALIFIED':effectiveLoops?.status ?? layoutResult?.status ?? 'ERROR') : centerTab === 'structural3d' ? (structRun?.pending?'CALCULATING':structRes?.status ?? 'ERROR') : (layoutResult?.status ?? 'ERROR');
   const diagBanner = renderSolverDiagnostics({diagnostics:[...activeDiags,...(preview?.cantileverSupports?.diagnostics??[])],warnings:[...(structRes?.warnings??[]),...(preview?.loopBay?.warnings??[])]},{scope:'section'});
   const selectedFact = selectedLineFactBar(sd.selectedLineId, layoutResult);
   const actualLine=sd.lines.find(l=>l.id===sd.selectedLineId&&l.physicalRoute);
@@ -168,10 +169,10 @@ export function renderSectionDesignerMain(state, actions) {
         <strong class="section-width">${layoutResult?.width_mm != null ? `${preview?.cantileverSupports?.brackets.length ? 'Column C/C' : 'Rack width'} ${esc(displayNumber(sd.globalSettings.unitSystem, 'length', layoutResult.width_mm / 304.8, 2))} ${esc(getUnitLabel(sd.globalSettings.unitSystem, 'length'))}` : 'Rack width unavailable'}</strong>
         <div class="sd-toolbar-tools">${measureBtn}${zoomBtns}${centerTab==='section'&&!cuts?'<button type="button" class="detail-icon-btn" data-sd-action="clear-pos-all">Reset positions</button>':''}<button type="button" class="detail-icon-btn" data-sd-whole-rack ${sd.lines.length ? '' : 'disabled'}>Whole-rack analysis</button><button type="button" class="solver-primary detail-icon-btn" data-sd-study-alternatives ${sd.lines.length ? '' : 'disabled'}>Study alternatives</button></div>
       </div>
-      ${subBar}
+      ${subBar}${renderLayoutReviewNotice(layoutResult)}
       <div id="sd-canvas-stage" class="sd-canvas-stage ${measureActive ? 'measure-cursor' : ''}">${canvasSvg}</div>
       <details class="sd-lower-panel" data-n3-section="section-results"><summary>Results, diagnostics &amp; linked studies · ${esc(diagStatus)}</summary><div class="sd-lower-scroll">${planStatus?`<p class="sd-plan-status" role="status">${esc(planStatus)}</p>`:''}
-      ${diagBanner}${actualBanner}
+      <div id="sd-layout-review" tabindex="-1">${diagBanner}${renderCrossTierReview(layoutResult)}</div>${actualBanner}
       ${renderBottomSplit(viewState, layoutResult)}
       ${selectedFact ? `<div class="section-handoffs">${selectedFact}</div>` : ''}
       <details class="sd-struct-card solver-disclosure" data-n3-section="section-handoff"><summary>Linked studies and design proposals</summary>${renderDesignNavigation(state,sd.selectedLineId,'BASE')}</details></div></details>
@@ -185,7 +186,7 @@ export function renderSectionDesignerMain(state, actions) {
   if (workbench) {
     bindDockEvents(workbench, sd, dbOptions, actions, layoutResult);
     bindLoopSummary(workbench, sd, actions.updateSectionDesigner, id => navigateDesignSource(state, actions, 'bundle', id, 'BASE'));
-    bindDesignNavigation(workbench,state,actions);
+    bindDesignNavigation(workbench,state,actions);bindSolverLinks(workbench);
     bindTierPlanNavigation(workbench,actions,loopViewport);
     workbench.querySelector('[data-sd-open-components]')?.addEventListener('click',()=>navigateDesignSource(state,actions,'bundle',actualLine.id,'BASE'));
     workbench.querySelector('[data-sd-whole-rack]')?.addEventListener('click',()=>navigateDesignSource(state,actions,'rack',sd.selectedLineId ?? sd.lines[0]?.id,'BASE'));

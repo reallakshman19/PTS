@@ -18,6 +18,7 @@ import { applySearchResultToState, runPipeSpecSearch } from './pipespecAdapters.
 import { filterPipeSpecRows, reconcileCatalogSelection } from './pipespecFilters.js';
 import { actionFromFilterKey, createInitialPipeSpecState, reducePipeSpecState, selectedRowForId } from './pipespecState.js';
 import { renderDashboards, renderMain, renderSelectionPanels, renderTabs } from './render.js?v=unified-workbench-v1';
+import {searchHandoffIssue} from './search/search.js';
 import { createSearchController } from './search/searchController.js';
 import { createInitialSectionDesignerState } from './sectionDesigner/state.js';
 import { applySectionDesignerAction, ensureSectionCatalogLoaded } from './sectionDesigner/ui.js';
@@ -61,6 +62,7 @@ function applyPrefsSnapshot(next, spanPatch = {}) {
   state.spanInput=applyChangedNumericDefaults(state.spanInput,next.pipeSpanDefaults,spanPatch);
 }
 
+function pendingQueryIssue(){const pending=document.getElementById('global-search')?.value.trim();return pending!==undefined&&pending!==(state.search?.query??'')?'Wait for the updated search before transferring.':null;}
 const actions = {
   setModule(name) {
     if (!name || disabledModules.has(name) || !state.modules.includes(name) || !visibleModule(name,state.settings) || state.activeModule === name) return;
@@ -132,6 +134,9 @@ const actions = {
     requestRender();
   },
   handoffToPipeSpan(row) {
+    const issue=searchHandoffIssue(state.search)||pendingQueryIssue();
+    if(issue){state.handoffWarning=issue;requestRender();return;}
+    state.handoffWarning=null;
     const handoff = toPipeSpanHandoff(row);
     if (!handoff.ok) return;
     state.spanInput = { ...state.spanInput, ...handoff.spanPatch };
@@ -139,6 +144,8 @@ const actions = {
     if(state.activeModule==='Pipe Span')requestRender();else actions.setModule('Pipe Span');
   },
   handoffToBundle(row) {
+    const issue=searchHandoffIssue(state.search)||pendingQueryIssue();
+    if(issue){state.handoffWarning=issue;requestRender();return;}
     const handoff = toBundleHandoff(row);
     if (!handoff.ok) {state.handoffWarning=handoff.reason;requestRender();return;}
     state.handoffWarning=null;

@@ -142,3 +142,84 @@ test('SD-01/02: intact snapshot and explicit zero/negative/numeric-string/blank 
     else assert.equal(row.x_mm,Number(input));
   }
 });
+
+const crossTierFixture=read('fixtures/negative/pipetools-rack-cross-tier.json');
+test('SD-03: schematic cross-tier Y/Z clearance agrees with independent circle arithmetic and whole-rack static geometry',()=>{
+  const f=crossTierFixture.coincident;
+  for(const mode of ['standard','envelope']){
+    const project=createInitialSectionDesignerState('mixed3TierSupported','auto');
+    project.structuralSettings.spacingMethod=mode;
+    const normal=buildRackProjectGeometry(project,assets).layout;
+    assert.ok(normal.crossTierClearances.every(p=>p.status==='SCREEN_CLEAR'));
+    const sameTier=normal.spacingBreakdowns;
+    project.structuralSettings.tierElevations_mm[3]=f.tier3Mm;project.lines[2].spacing_override=f.line3Ymm;
+    const clash=buildRackProjectGeometry(project,assets).layout;
+    const pair=clash.crossTierClearances.find(p=>p.lineIds.join(' ')===f.pair.join(' '));
+    assert.equal(clash.status,'NOT_QUALIFIED');assert.equal(pair.status,'NOT_QUALIFIED');
+    near(pair.clearanceMm,Math.hypot(0,(273-168.3)/2)-(273+168.3)/2);
+    near(pair.clearanceMm,f.expectedClearanceMm);
+    assert.ok(clash.diagnostics.some(d=>d.code===f.code&&d.lineIds.join(' ')===f.pair.join(' ')));
+    assert.deepEqual(clash.spacingBreakdowns,sameTier,'same-tier rules remain unchanged');
+    const full=solveRackProjectKernel(project,assets);
+    near(full.results.clearancePairs.find(p=>p.a==='L1'&&p.b==='L3').states.static.clearanceMm,f.expectedClearanceMm);
+    assert.notEqual(full.status,'CALCULATED');
+    assert.match(renderSectionSvg(clash,project.structuralSettings),/data-cross-tier-pair-alert="L1 L3"/);
+    project.lines[2].spacing_override=crossTierFixture.flangeOnly.line3Ymm;
+    const flange=buildRackProjectGeometry(project,assets).layout;
+    const potential=flange.crossTierClearances.find(p=>p.lineIds.join(' ')==='L1 L3');
+    assert.equal(potential.status,'ENVELOPE_REVIEW_REQUIRED');assert.ok(potential.clearanceMm>potential.requiredClearanceMm);
+    assert.ok(flange.diagnostics.some(d=>d.code===crossTierFixture.flangeOnly.code&&d.severity==='WARNING'));
+    assert.equal(flange.status,'NOT_QUALIFIED');
+    project.structuralSettings.tierElevations_mm[3]=10600;project.lines[2].insulationThk=null;
+    const incomplete=buildRackProjectGeometry(project,assets).layout;
+    assert.equal(incomplete.crossTierClearances.find(p=>p.lineIds.join(' ')==='L1 L3').status,'INPUT_REVIEW_REQUIRED');
+    assert.equal(incomplete.status,'NOT_QUALIFIED');
+    project.lines[2].physicalRoute={}; // A route with unknown physical data cannot be qualified by schematic coordinates.
+    const authored=solveRackLayoutKernel(project.lines,project.globalSettings,project.structuralSettings,assets);
+    assert.equal(authored.crossTierClearances.find(p=>p.lineIds.join(' ')==='L1 L3').status,'ROUTE_REVIEW_REQUIRED');
+  }
+});
+
+test('SD-04: envelope reserve is a separate measurable interval; single and multiple lines, fixed Y and minimum width',()=>{
+  const f=crossTierFixture.singleReserve;
+  for(const [i,pct] of f.percentages.entries()){
+    const project=createInitialSectionDesignerState('default','auto');
+    Object.assign(project.structuralSettings,{numTiers:1,spacingMethod:'envelope',futureSpacePct:pct});
+    project.lines[0].flangeOdMm=f.flangeOdMm;
+    const l=buildRackProjectGeometry(project,assets).layout,slots=l.layout.filter(x=>x.isFutureSlot);
+    assert.equal(l.summary.futureSlotCount,pct?1:0);assert.equal(slots.length,pct?1:0);
+    near(l.width_mm,f.columnWidthMm[i]);
+    if(pct){const slot=slots[0],pipe=l.layout.find(x=>!x.isFutureSlot);near(slot.gapWidth_mm,f.envelopeGapMm[i]);
+      near(slot.x_mm-slot.gapWidth_mm/2,pipe.x_mm+f.flangeOdMm/2);
+      assert.match(renderSectionSvg(l,project.structuralSettings),new RegExp('data-future-reserve-mm="'+f.envelopeGapMm[i]+'"'));
+    }
+  }
+  const tiny=createInitialSectionDesignerState('default','auto');Object.assign(tiny.structuralSettings,{numTiers:1,spacingMethod:'standard',futureSpacePct:0.01});
+  const rounded=buildRackProjectGeometry(tiny,assets).layout;assert.equal(rounded.summary.futureSlotCount,0);
+  assert.ok(rounded.diagnostics.some(d=>d.code==='RACK_FUTURE_RESERVE_ROUNDED_ZERO'));
+  const multi=createInitialSectionDesignerState('mixed3TierSupported','auto');
+  Object.assign(multi.structuralSettings,{spacingMethod:'envelope',futureSpacePct:20});
+  const baseline=buildRackProjectGeometry(multi,assets).layout;
+  for(const line of multi.lines)assert.equal(baseline.layout.find(x=>x.id===line.id).x_mm,line.spacing_override);
+  assert.equal(baseline.summary.futureSlotCount,3,'two occupied reserves plus existing empty-tier reserve');
+  multi.lines.forEach(line=>{line.spacing_override=null;});multi.structuralSettings.futureSpacePct=0;
+  const noReserve=buildRackProjectGeometry(multi,assets).layout;
+  const t1=noReserve.layout.filter(x=>x.tier===1),occupied=Math.max(...t1.map(x=>x.x_mm+x.flangeOdMmResolved/2))-Math.min(...t1.map(x=>x.x_mm-x.flangeOdMmResolved/2));
+  multi.structuralSettings.futureSpacePct=80;
+  const auto=buildRackProjectGeometry(multi,assets).layout,slot=auto.layout.find(x=>x.id==='FUTURE_1');
+  near(slot.gapWidth_mm,occupied*.8);
+  for(const pipe of auto.layout.filter(x=>x.tier===1&&!x.isFutureSlot))assert.ok(Math.abs(pipe.x_mm-slot.x_mm)+1e-6>=pipe.flangeOdMmResolved/2+slot.gapWidth_mm/2);
+});
+
+test('SD-06: negative elevation is a signed coordinate with a drawing datum warning, not an arbitrary rejection',()=>{
+  const f=crossTierFixture.relativeDatum;
+  for(const mode of ['standard','envelope']){
+    const p=createInitialSectionDesignerState('mixed3TierSupported','auto');p.structuralSettings.spacingMethod=mode;
+    p.structuralSettings.tierElevations_mm[1]=f.tier1Mm;
+    const result=buildRackProjectGeometry(p,assets).layout;
+    assert.notEqual(result.status,'NOT_QUALIFIED');
+    assert.ok(result.diagnostics.some(d=>d.code===f.code&&d.severity==='WARNING'&&d.tier===1));
+    assert.equal(result.layout.find(x=>x.id==='L1').y_mm,f.tier1Mm);
+    assert.match(renderSectionSvg(result,p.structuralSettings),/data-tier-beam-top-mm="-100"/);
+  }
+});

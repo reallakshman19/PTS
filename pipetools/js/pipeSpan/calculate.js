@@ -55,8 +55,10 @@ export function getPipeSpanRow(nps, schedule = null) {
 export function resolveSpanRow(input,assets={}) {
   const legacy=PIPE_SPAN_ROWS.find(row=>row.nps===input.nps&&scheduleKey(row.schedule)===scheduleKey(input.schedule));
   const source=input.customRow??(input.geometrySource==='DB'?resolveSpanCatalogRow(input,assets.pipeRows??[],legacy):legacy);
+  // Ignore fabricated legacy handoff customRow insulation unless source receipt attests it.
+  const inheritedInsulation=input.handoffSource?(input.handoffSource.insulationSourceBasis==='SOURCE_VALUE'?input.handoffSource.sourceInsulationMm:null):source?.insulationMm;
   const row = source ? { ...source, odMm:finiteInput(source.odMm), thicknessMm:finiteInput(source.thicknessMm),
-    insulationMm:finiteInput(input.insulationThicknessMm ?? source.insulationMm) }
+    insulationMm:finiteInput(input.insulationThicknessMm ?? inheritedInsulation) }
     : { nps:input.nps, schedule:input.schedule, odMm:null, thicknessMm:null, insulationMm:finiteInput(input.insulationThicknessMm) };
   const errors=[];
   if (!source || source.catalogMissing) errors.push('No exact Pipe Span catalog row for this NPS and schedule. Enter OD and wall explicitly or transfer an exact PipeSpec record.');
@@ -86,14 +88,22 @@ function qmsKey(input, rack = false) {
   return `${rack ? 'rack' : ''}${rack ? service[0].toUpperCase() + service.slice(1) : service}${insulation}Mm`;
 }
 
-export function qmsReference(input) {
-  if(input.service==='CUSTOM'||input.materialFamilyApproximate||input.fitCases?.OPERATING?.structuralDensityBasis==='HOMOGENEOUS')return {supportStandardMm:null,rackSpanMm:null,selectedMm:null};
-  const materialRows = QMS_REFERENCE[input.material] ?? [];
-  const ref = materialRows.find((item) => Number(item.nps) === Number(input.nps));
-  if (!ref) return { supportStandardMm: null, rackSpanMm: null, selectedMm: null };
-  const supportStandardMm = ref[qmsKey(input, false)] ?? null;
-  const rackSpanMm = ref[qmsKey(input, true)] ?? null;
-  return { supportStandardMm, rackSpanMm, selectedMm: rackSpanMm ?? supportStandardMm };
+export function qmsReference(input,row=null,basis=null) {
+  const unavailable=(reason,status='NON_EQUIVALENT')=>({supportStandardMm:null,rackSpanMm:null,selectedMm:null,status,reason});
+  const legacy=PIPE_SPAN_ROWS.find(r=>r.nps===Number(input.nps)&&scheduleKey(r.schedule)===scheduleKey(input.schedule));
+  const active=row??input.customRow??legacy;
+  const same=(x,y)=>Number.isFinite(Number(x))&&x!=null&&Math.abs(Number(x)-y)<.001;
+  if((input.gravityCase??'OPERATING')!=='OPERATING')return unavailable('QMS is an operating-service reference; active gravity case is not equivalent.');
+  if(!legacy||!active||!same(active.odMm,legacy.odMm)||!same(active.thicknessMm,legacy.thicknessMm))return unavailable('Actual OD/wall does not match the selected legacy geometry.');
+  if(input.service==='CUSTOM'||input.materialFamilyApproximate||input.fitCases?.OPERATING?.structuralDensityBasis==='HOMOGENEOUS')return unavailable('Actual service or material family is not equivalent to a QMS reference.');
+  const expectedDensity=input.service==='WATER'?PIPE_SPAN_CONSTANTS.waterDensityKgM3:PIPE_SPAN_CONSTANTS.vapourDensityKgM3;
+  if(basis&&(!same(basis.fluidDensityKgM3,expectedDensity)||!same(basis.effectiveWallMm,legacy.thicknessMm)||basis.addedWeight>0))return unavailable('Actual fluid density, effective wall or additional load differs from the legacy basis.');
+  if(input.insulation==='INSULATED'&&(!same(active.insulationMm,legacy.insulationMm)||!same(input.insulationDensityKgM3??PIPE_SPAN_CONSTANTS.insulationDensityKgM3,PIPE_SPAN_CONSTANTS.insulationDensityKgM3)))return unavailable('Actual insulation differs from the legacy reference geometry/density.');
+  const ref=(QMS_REFERENCE[input.material]??[]).find(item=>Number(item.nps)===Number(input.nps));
+  if(!ref)return unavailable('No QMS reference row for selected NPS and material.','UNAVAILABLE');
+  const supportStandardMm=ref[qmsKey(input,false)]??null,rackSpanMm=ref[qmsKey(input,true)]??null;
+  if(supportStandardMm===null&&rackSpanMm===null)return unavailable('No QMS value for selected service and insulation.','UNAVAILABLE');
+  return {supportStandardMm,rackSpanMm,selectedMm:rackSpanMm??supportStandardMm,status:'REFERENCE_ONLY',reason:'Legacy NPS/family/service lookup only; original applicability and allowable spacing are not verified.'};
 }
 
 export function calculatePipeSpan(userInput = {}, baseConstants = PIPE_SPAN_CONSTANTS, assets={}) {
@@ -117,10 +127,12 @@ export function calculatePipeSpan(userInput = {}, baseConstants = PIPE_SPAN_CONS
   const selectedSpan = selectedMethodSpanM(cases, input.beamMethod);
   const leastSpan = leastAllowableSpanM(cases, indentation);
   const governingSpan = governingSpanM(cases, indentation, input.beamMethod);
-  const qms = qmsReference(input);
+  const qms = qmsReference(input,row,basis);
+  const sizingQualification=input.beamMethod==='AVERAGE'?'EMPIRICAL_SCREENING_ONLY':'LEGACY_SIZING_SCREEN';
   const raw = { row, constants, ...weights, bearingWidthMm: bearingWidthMm(row, constants), momentOfInertiaCm4: mi,
     indentationSpanM: indentation, ...cases, selectedMethodSpanM: selectedSpan,
     leastAllowableSpanM: leastSpan, governingSpanM: governingSpan,
+    qmsReferenceStatus:qms.status,qmsReferenceReason:qms.reason,sizingQualification,
     qmsReferenceM: qms.selectedMm ? qms.selectedMm / 1000 : null,
     qmsSupportStandardM: qms.supportStandardMm ? qms.supportStandardMm / 1000 : null,
     qmsRackSpanM: qms.rackSpanMm ? qms.rackSpanMm / 1000 : null };
@@ -130,7 +142,7 @@ export function calculatePipeSpan(userInput = {}, baseConstants = PIPE_SPAN_CONS
     [key, typeof value === 'number' ? round(value) : value]));
   rounded.input = input;
   rounded.status = 'CALCULATED';
-  rounded.warnings = [...basis.warnings,...(weights.pipeWeightWarning?[weights.pipeWeightWarning]:[]),'Legacy span coefficients and reference tables have not been independently verified against the original workbook or current standard. Density, modulus and stress limits are editable assumptions.'];
+  rounded.warnings = [...basis.warnings,...(input.beamMethod==='AVERAGE'?['Average method: empirical screening only; no independently established source applicability. Not an allowable or qualified physical result.']:[]),...(weights.pipeWeightWarning?[weights.pipeWeightWarning]:[]),'Legacy span coefficients and reference tables have not been independently verified against the original workbook or current standard. Density, modulus and stress limits are editable assumptions.'];
   rounded.engineering = { ...basis, geometryBasis:input.customRow?'EXPLICIT_OR_TRANSFERRED':input.geometrySource==='DB'?row.geometryBasis:'LEGACY_REFERENCE', totalWeightNPerM:weights.totalWeightNPerM,weightOwnersNPerM:{PIPE_METAL:weights.pipeWeightNPerM,CONTENTS:weights.fluidWeightNPerM,INSULATION:weights.activeInsulationWeightNPerM,ADDITIONAL_WEIGHT:basis.addedWeight},momentOfInertiaMm4:mi*10000,sectionModulusMm3:mi*10000/(row.odMm/2),governingSpanM:governingSpan };
   rounded.formulaTrace = createRoundedTrace(row, constants, raw, input.beamMethod,basis.effectiveWallMm);
   const fluidTrace=rounded.formulaTrace.find(x=>x.id==='fluid-weight');
@@ -163,7 +175,7 @@ export function calculatePipeSpanDetailRows(userInput = {},assets={}) {
       kellogDeflectionM: r.kellogDeflectionM, kellogStressM: r.kellogStressM,
       lcPengDeflectionM: r.averageDeflectionM, lcPengStressM: r.averageStressM,
       leastOfAllM: r.leastAllowableSpanM, feedSpanM: feedM,
-      qmsSpanM: r.qmsSupportStandardM, qmsRackSpanM: r.qmsRackSpanM,
+      qmsSpanM: r.qmsSupportStandardM, qmsRackSpanM: r.qmsRackSpanM,qmsReferenceStatus:r.qmsReferenceStatus,
       qmsVsLeastPct: pct(r.qmsSupportStandardM, r.leastAllowableSpanM),
       feedVsLeastPct: pct(feedM, r.leastAllowableSpanM),
       feedVsBsContBeamPct: pct(feedM, bsContinuous) };

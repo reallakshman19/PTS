@@ -10,3 +10,4 @@ test('sample-control selector is unique and committed drawing metadata has a dis
 import "./network-alpha-screen.test.mjs";
 
 import "./network-projection.test.mjs";
+import './network-fitting-geometry.test.mjs';

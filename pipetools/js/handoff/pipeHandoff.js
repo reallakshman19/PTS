@@ -1,7 +1,7 @@
 import { pipeHandoffMaterial } from './pipeHandoffMaterial.js';
 import { resolveComponentMass } from '../../../src/engine/props/componentMass.js';
 import { SPL2_DB } from '../../../spl2-bundle/js/spl2/spl2_database.js';
-import { getPipeSpanSchedules, listPipeSpanRows } from '../pipeSpan/calculate.js';
+import { listPipeSpanRows } from '../pipeSpan/calculate.js';
 
 const BUNDLE_NPS_BY_VALUE = new Map([
   [0.5, '½'], [0.75, '¾'], [1.25, '1¼'], [1.5, '1½'], [2.5, '2½'], [3.5, '3½'],
@@ -42,6 +42,11 @@ export function normalizePipeHandoff(row) {
   const materialRaw = String(row.material ?? row.materialFamily ?? '').trim();
   const identity=pipeHandoffMaterial(row);
   const material=identity.referenceFamily;
+  // Only a specifically identified source value can be retained as source insulation.
+  const rawInsulation=row.insulationMm??row.dimensions?.insulationMm;
+  const basis=rawInsulation?.basis??row.valueBasis?.insulationMm;
+  const sourceInsulation= numericDim(rawInsulation);
+  const sourceInsulationMm=basis==='SOURCE_VALUE'&&Number.isFinite(sourceInsulation)&&sourceInsulation>=0?sourceInsulation:null;
 
   const dry=resolveComponentMass({id:'handoff',type:'PIPE',diameter:odMm,thickness:wallMm,meta:{catalogRowId:row.id}},[row]);
   return {
@@ -54,7 +59,7 @@ export function normalizePipeHandoff(row) {
     scheduleRaw: scheduleRaw || 'STD',
     odMm,
     wallMm,
-    material, materialRaw, materialIdentity:identity, standard:row.standard??null, source:row.source??null, sourceRow:row.sourceRow??null,
+    sourceInsulationMm, material, materialRaw, materialIdentity:identity, standard:row.standard??null, source:row.source??null, sourceRow:row.sourceRow??null,
   };
 }
 
@@ -65,8 +70,7 @@ export function toPipeSpanHandoff(row) {
   const spanSched = mapScheduleToPipeSpan(base.scheduleRaw);
   const catalogRows = listPipeSpanRows();
   const exactRow = catalogRows.find(item => Number(item.nps)===base.npsNum && item.schedule===spanSched && item.odMm===base.odMm && item.thicknessMm===base.wallMm) || null;
-  const fallbackNps = closestCatalogNps(catalogRows, base.npsNum);
-  const fallbackSched = getPipeSpanSchedules(fallbackNps)[0] || 'Sch 40';
+
 
   return {
     ok: true,
@@ -86,7 +90,7 @@ export function toPipeSpanHandoff(row) {
         schedule: spanSched,
         odMm: base.odMm,
         thicknessMm: base.wallMm,
-        insulationMm: exactRow?.insulationMm??defaultInsulationMm(base.npsNum),
+        insulationMm: base.sourceInsulationMm,
         sourceId: base.sourceId,
       },
       handoffSource: {
@@ -95,7 +99,7 @@ export function toPipeSpanHandoff(row) {
         schedule: base.scheduleRaw,
         odMm: base.odMm,
         wallMm: base.wallMm,
-        dryWeightKgPerM:base.dryWeightKgPerM,exactMatch: Boolean(exactRow), material:base.materialRaw, materialGrade:base.materialIdentity.grade,materialFamily:base.materialIdentity.sourceFamily,referenceFamily:base.material,materialIssue:base.materialIdentity.issue, standard:base.standard,source:base.source,sourceRow:base.sourceRow,
+        sourceInsulationMm:base.sourceInsulationMm,insulationSourceBasis:base.sourceInsulationMm===null?'NOT_STATED':'SOURCE_VALUE',dryWeightKgPerM:base.dryWeightKgPerM,exactMatch: Boolean(exactRow), material:base.materialRaw, materialGrade:base.materialIdentity.grade,materialFamily:base.materialIdentity.sourceFamily,referenceFamily:base.material,materialIssue:base.materialIdentity.issue, standard:base.standard,source:base.source,sourceRow:base.sourceRow,
       },
     },
   };
@@ -140,19 +144,6 @@ function matchBundleSchedule(schedules = {}, raw) {
     if (found) return found;
   }
   return null;
-}
-
-function closestCatalogNps(rows, target) {
-  const unique = [...new Set(rows.map((r) => Number(r.nps)))].sort((a, b) => a - b);
-  return unique.reduce((best, curr) => Math.abs(curr - target) < Math.abs(best - target) ? curr : best, unique[0]);
-}
-
-function defaultInsulationMm(nps) {
-  if (nps <= 1) return 40;
-  if (nps <= 2.5) return 50;
-  if (nps <= 6) return 100;
-  if (nps <= 18) return 120;
-  return 140;
 }
 
 function numericDim(value) {

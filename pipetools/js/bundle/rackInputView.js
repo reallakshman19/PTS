@@ -1,5 +1,5 @@
 import { staticMethodOptions } from '../common/analysisMethodView.js';
-import { sortedNpsList } from './bundleMath.js';
+import { sortedNpsList, rackAllowableDisplay } from './bundleMath.js';
 import { esc, fieldset, metrics, num, opts } from './bundleForm.js';
 import { bundleMaterialChoices, bundleScheduleChoices, fieldIssue } from './bundlePropertyOptions.js';
 
@@ -43,7 +43,7 @@ export function renderRackEditors(state, solved, units) {
       select('bendFactorMethod', 'Elbow factors', opts(['NOMINAL', 'B31J2017_UNFLANGED_90'], row.bendFactorMethod ?? 'NOMINAL', value => value === 'NOMINAL' ? 'Nominal section' : 'B31J-2017 unflanged 90°')),
       select('staticAnalysisMethod', 'Static method', staticMethodOptions(row.staticAnalysisMethod ?? state.globals.staticAnalysisMethod,state.advancedMethods)),
       select('endRestraint', 'End restraint', opts(['ANCHOR', 'FREE'], row.endRestraint ?? 'ANCHOR', value => value === 'FREE' ? 'Free expansion' : 'Both ends anchored')),
-      `<label>Line allowable (psi)<input type="number" step="any" data-rack-field="allowablePsi" value="${esc(Object.hasOwn(row, 'allowablePsi') ? row.allowablePsi : state.globals.rackAllowableStressPsi)}" placeholder="Unassessed if blank"></label>`,
+      `<label>Line allowable (${units.stress}) · ${Object.hasOwn(row,'allowablePsi')?(row.allowablePsi==null?'explicitly unassessed':'explicit line value'):'inherited rack default'}<input type="number" step="any" data-rack-field="allowablePsi" value="${esc(rackAllowableDisplay(Object.hasOwn(row,'allowablePsi')?row.allowablePsi:state.globals.rackAllowableStressPsi,state.units))}" placeholder="Unassessed if blank"></label>${Object.hasOwn(row,'allowablePsi')?'<button type="button" data-rack-use-default-allowable="'+esc(row.id)+'">Use rack default allowable</button>':''}`,
       select('loadCaseMode', 'Load cases', opts(['SEPARATE', 'COMBINED'], row.loadCaseMode ?? 'SEPARATE', value => value === 'COMBINED' ? 'Combined' : 'Separate')),
       number('pressureMPa', 'Internal pressure (MPa)', 'min="0" placeholder="Unknown if blank"'+(out.pressureIssue?` aria-invalid="true" aria-describedby="rack-pressure-${esc(row.id)}"`:''))+(out.pressureIssue?`<p id="rack-pressure-${esc(row.id)}" role="alert" class="warn">${esc(out.pressureIssue)}</p>`:''),
       select('pressureAxialBasis', 'Pressure axial basis', opts(['UNSPECIFIED', 'MEMBRANE_ONLY', 'CLOSED_END_EXTENSION', 'OPEN_END', 'AXIAL_INCLUDED_IN_FRAME'], row.pressureAxialBasis ?? 'UNSPECIFIED', value => value.toLowerCase().replaceAll('_', ' '))),

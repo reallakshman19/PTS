@@ -6,7 +6,7 @@ import {circularSection} from '../../../src/engine/props/sectionProps.js';
 import { solveGc3dKernel } from '../../../src/engine/screening/gc3d.js';
 import { evaluateLoopGeometry } from '../../../src/engine/rack/loopGeometry.js';
 import { N_PER_LBF } from '../../../src/engine/units.js';
-import { bundlePipeSection, convertInp, convertOut, bundleInstallF, resolveBundleMaterial, materialProblems } from './bundleProperties.js';
+import { bundlePipeSection, convertInp, convertOut, bundleInstallF, resolveBundleMaterial, materialProblems, windMagnitudeIssue } from './bundleProperties.js';
 
 export * from './bundleProperties.js';
 export { solveLoop } from './loopCalculation.js';
@@ -14,6 +14,7 @@ export { solveLoop } from './loopCalculation.js';
 export function solveRack(state) {
  const isSI=state.units==='SI',g=state.globals??{},u=(v,t)=>convertInp(v,t,isSI),out=(v,t)=>convertOut(v,t,isSI),finite=Number.isFinite,pipesForCanvas=[];
  const minFreq=g.rackMinFrequencyHz,clearanceMm=g.rackClearanceMm;
+ const windIssue=windMagnitudeIssue(g.windForce);
  const frequencyLimitValid=finite(minFreq)&&minFreq>0,frequencyFactorValid=finite(g.freqFactorC)&&g.freqFactorC>0;
  const forceDisplay=(n)=>finite(n)?(isSI?n:n/N_PER_LBF):null;
  const rateDisplay=(n)=>finite(n)?(isSI?n:n/1.48816394357):null;
@@ -27,7 +28,7 @@ export function solveRack(state) {
   const loopWidth=u(row.loopWidth,'lenLg'),loopDepth=u(row.loopDepth,'lenLg'),radius=u(row.elbowRadius,'lenSm');
   const insulationIssue=insulIn!=null&&(!finite(insulIn)||insulIn<0)?'Insulation thickness must be finite and non-negative.':null;
   const pressureIssue=row.pressureMPa!=null&&(!finite(row.pressureMPa)||row.pressureMPa<0)?'Internal pressure must be finite and non-negative.':null;
-  const errors=[insulationIssue,pressureIssue,!frequencyLimitValid?'Minimum estimated frequency must be positive.':null,!frequencyFactorValid?'Natural frequency factor must be positive.':null].filter(Boolean);
+  const errors=[insulationIssue,pressureIssue,windIssue,!frequencyLimitValid?'Minimum estimated frequency must be positive.':null,!frequencyFactorValid?'Natural frequency factor must be positive.':null].filter(Boolean);
   const warnings=[...props.warnings,...section.warnings],fail=msg=>({id:row.id,valid:false,status:'PARTIAL',errors:[msg],warnings:[...warnings,msg],supportLoads:[],thermalLoads:[]});
   if(![startAnch,endAnch,length].every(finite)||length<=0)return fail('Enter two distinct, finite anchor stations.');
   const mass=bundleLineMass({odMm:section.odMm,wallMm:section.wallMm,insulationMm,sg:row.sg,dryKgM:section.weightKgPerM,densityKgM3:g.rackPipeDensityKgM3,insulationDensityKgM3});
@@ -58,7 +59,7 @@ export function solveRack(state) {
   const maxSpan=supportLoads.length?Math.min(spacing,length):null,lIn=maxSpan*12,wOp=mass.operating===null?null:mass.operating/1.48816394357;
   const freq=sec&&props.ec>0&&wOp>0&&lIn>0&&frequencyFactorValid?(g.freqFactorC*Math.PI/2)*Math.sqrt((props.ec*1e6*sec.inertia*386.4)/((wOp/12)*lIn**4)):null;
   const operatingPeak=peak('operatingN'),friction=finite(operatingPeak)&&finite(g.frictionFactor)&&g.frictionFactor>=0?operatingPeak*g.frictionFactor:null;
-  const wind=u(g.windForce,'wind'),windBent=finite(wind)&&finite(maxSpan)&&finite(insulIn)&&insulIn>=0?out((dIn+2*insulIn)/12*maxSpan*wind,'force'):null;
+  const wind=u(g.windForce,'wind'),windBent=!windIssue&&finite(wind)&&finite(maxSpan)&&finite(insulIn)&&insulIn>=0?out((dIn+2*insulIn)/12*maxSpan*wind,'force'):null;
   // A green aggregate must cover every selected assessment; a nominal screen is not a code pass.
   const combinedComplete=!combined||combined.status==='CALCULATED'&&finite(row.pressureMPa)&&row.pressureMPa>=0;
   const codeStatus=codeAssessment?.result?.assessment;
@@ -74,7 +75,7 @@ export function solveRack(state) {
  });
  const clearance=pipesForCanvas.length===rows.length?bundleClearance(pipesForCanvas,clearanceMm):null;
  if(clearance)for(const p of pipesForCanvas){const x=clearance.positions.find(q=>q.lineId===p.lineId);p.centerMm=x.centerMm;p.envelopeMm=x.envelopeMm;}
- return {valid:rows.some(r=>r.valid),rows,globalStatus:!rows.length?'-':rows.some(r=>r.status==='FAIL')?'FAIL':rows.some(r=>r.status!=='PASS')||!clearance?'PARTIAL':'PASS',pipesForCanvas,clearance,stationLoads:commonStationLoads(rows),stationCoverageComplete:rows.every(r=>r.supportLoads.length&&[r.mass?.dead,r.mass?.operating,r.mass?.hydro].every(finite)),developedGravityComplete:rows.every(r=>r.gravity?.status==='CALCULATED'),thermalLoads:rows.flatMap(r=>r.thermalLoads??[])};
+ return {valid:rows.some(r=>r.valid),rows,windIssue,globalStatus:!rows.length?'-':rows.some(r=>r.status==='FAIL')?'FAIL':rows.some(r=>r.status!=='PASS')||!clearance?'PARTIAL':'PASS',pipesForCanvas,clearance,stationLoads:commonStationLoads(rows),stationCoverageComplete:rows.every(r=>r.supportLoads.length&&[r.mass?.dead,r.mass?.operating,r.mass?.hydro].every(finite)),developedGravityComplete:rows.every(r=>r.gravity?.status==='CALCULATED'),thermalLoads:rows.flatMap(r=>r.thermalLoads??[])};
 }
 
 export function solveSimplified(state){

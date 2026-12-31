@@ -133,7 +133,7 @@ export function renderSelectionPanels(state, actions) {
   highlightSelectedTableRow(state.selectedId);
   const inspectorBody = document.getElementById('inspector-body');
   if (inspectorBody) {
-    inspectorBody.innerHTML = renderPipeSpecInspector(state.selectedRow,state.settings);
+    inspectorBody.innerHTML = renderPipeSpecInspector(state.selectedRow,state.settings,state.search);
     inspectorBody.querySelector('[data-handoff-target="pipe-span"]')?.addEventListener('click', () => actions.handoffToPipeSpan?.(state.selectedRow));
     inspectorBody.querySelector('[data-handoff-target="bundle"]')?.addEventListener('click', () => actions.handoffToBundle?.(state.selectedRow));
   }

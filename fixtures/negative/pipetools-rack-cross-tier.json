@@ -1,0 +1,6 @@
+{
+  "coincident": { "tier3Mm": 4600, "line3Ymm": -450, "pair": ["L1", "L3"], "expectedClearanceMm": -168.3, "code": "RACK_CROSS_TIER_CLEARANCE" },
+  "flangeOnly": { "tier3Mm": 4600, "line3Ymm": -100, "code": "RACK_CROSS_TIER_ENVELOPE_REVIEW" },
+  "relativeDatum": { "tier1Mm": -100, "code": "RACK_TIER_BELOW_DRAWING_DATUM" },
+  "singleReserve": { "flangeOdMm": 600, "percentages": [0,20,80], "envelopeGapMm": [0,120,480], "columnWidthMm": [1200,1200,1280] }
+}

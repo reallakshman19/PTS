@@ -6,7 +6,7 @@ import { rackStationBenchmark, stationReference as expected } from './fixtures/r
 
 const { server, port } = await startStaticServer();
 const origin = 'http://127.0.0.1:' + port;
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({headless:true,...(process.env.PIPETOOLS_BROWSER_PATH?{executablePath:process.env.PIPETOOLS_BROWSER_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']}: {})});
 const context = await browser.newContext({ viewport: { width: 1440, height: 920 } });
 const page = await context.newPage();
 page.setDefaultTimeout(15000);
@@ -99,6 +99,47 @@ async function checkDrag() {
   near(result.spacingCalculation.widthMm,expected.centeredRackWidthMm);
 }
 
+async function checkCrossTierAndReserve() {
+  await page.setViewportSize({width:1366,height:768});
+  for(const mode of ['standard','envelope']){
+    await field('[data-sd-preset]','default',true);await field('[data-sd-preset]','mixed3TierSupported',true);
+    await click('[data-sd-center-tab="section"]');
+    if(await at('.sd-lower-panel').getAttribute('open')!==null)await click('.sd-lower-panel > summary');
+    if(!(await at('[data-sd-struct="spacingMethod"]').isVisible()))await click('[data-sd-toggle="spacingRuleset"]');
+    await field('[data-sd-struct="spacingMethod"]',mode,true);
+    if(!(await at('[data-sd-tier-elev="3"]').isVisible()))await click('[data-sd-toggle="tierConfig"]');
+    await field('[data-sd-tier-elev="3"]','4600');
+    const transverse='[data-sd-line-field="L3"][data-field="spacing_override"]';
+    if(!(await at(transverse).isVisible()))await click('[data-sd-edit-toggle="L3"]');
+    await field(transverse,'-450');
+    assert.equal(await at('.sd-toolbar .chip').innerText(),'NOT_QUALIFIED');
+    assert.match(await at('.sd-layout-review-notice').innerText(),/-168.3 mm/);
+    await at('[data-cross-tier-pair-alert="L1 L3"]').waitFor();
+    assert.ok((await at(section).boundingBox()).height>=300);
+    await click('.sd-layout-review-notice a');
+    assert.match(await at('[data-sd-cross-tier-pair="L1 L3"]').innerText(),/-168.3 mm/);
+    await click('[data-sd-center-tab="loopPlan"]');assert.equal(await at('.sd-toolbar .chip').innerText(),'NOT_QUALIFIED');
+    await click('[data-sd-center-tab="section"]');await field('[data-sd-tier-elev="3"]','10600');await field(transverse,'0');await field('[data-sd-tier-elev="1"]','-100');
+    assert.notEqual(await at('.sd-toolbar .chip').innerText(),'NOT_QUALIFIED');
+    assert.match(await at('.sd-layout-review-notice').innerText(),/below drawing EL 0.000 m/);
+    await field('[data-sd-preset]','default',true);
+    if(!(await at('[data-sd-struct="spacingMethod"]').isVisible()))await click('[data-sd-toggle="spacingRuleset"]');
+    await field('[data-sd-struct="spacingMethod"]',mode,true);
+    if(!(await at('[data-sd-struct="numTiers"]').isVisible()))await click('[data-sd-toggle="tierConfig"]');
+    await field('[data-sd-struct="numTiers"]','1');
+    const flange='[data-sd-line-field="L1"][data-field="flangeOdMm"]';if(!(await at(flange).isVisible()))await click('[data-sd-edit-toggle="L1"]');
+    await field(flange,'600');
+    if(!(await at('[data-sd-struct="futureSpacePct"]').isVisible()))await click('[data-sd-toggle="misc"]');
+    for(const [pct,gap,width] of mode==='envelope'?[[0,0,1200],[20,120,1200],[80,480,1280]]:[[0,0,1200],[20,350,1200],[80,1350,2200]]){
+      await field('[data-sd-struct="futureSpacePct"]',String(pct));
+      assert.equal(await page.locator('[data-future-reserve-mm]').count(),pct?1:0);
+      near(+(await at(section).getAttribute('data-section-width-mm')),width);
+      if(pct){near(+(await at('[data-future-reserve-mm]').getAttribute('data-future-reserve-mm')),gap);assert.match(await at('[data-minimap-reserve="1"]').textContent(),/future space/);}
+    }
+  }
+  console.log('SD-03/04/06 actual UI: both modes cross-tier clash, signed datum, and 0/20/80% reserve passed.');
+}
+
 try {
   await page.goto(origin + '/pipetools/index.html?fresh=1');
   await click('[data-module="Section Designer"]');
@@ -183,6 +224,7 @@ try {
   assert.match(await download('[data-rack-shared-export="spacing-md"]'),/OFFSET displaced[\s\S]*BELOW_LIMIT/);
   await click('[data-bundle-open-rack-source]');
   await checkDrag();
+  await checkCrossTierAndReserve();
   await page.setViewportSize({ width: 390, height: 844 });
   await at(section).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

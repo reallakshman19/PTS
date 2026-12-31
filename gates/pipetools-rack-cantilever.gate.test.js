@@ -94,3 +94,15 @@ test('Invalid cantilever inputs block the affected line across whole-rack and li
     assert.equal(resolveRackLineInput(project, assets).geometry, null);
   }
 });
+
+// The drawing zero is not a mandatory physical grade.
+test('signed steel datum below EL 0 warns but preserves cantilever bearings and coordinates',()=>{
+  const project=rackCantileverFixture();
+  project.structuralSettings.cantilevers.forEach(row=>{row.beamTopMm=-100;});
+  const actual=buildRackProjectGeometry(project,assets);
+  assert.deepEqual(actual.cantileverSupports.blockedLineIds,[]);
+  assert.equal(actual.cantileverSupports.connections.length,8);
+  assert.ok(actual.cantileverSupports.diagnostics.every(row=>row.code==='RACK_CANTILEVER_BELOW_DRAWING_DATUM'&&row.severity==='WARNING'));
+  assert.ok(actual.cantileverSupports.connections.every(row=>Math.abs(row.centerMm-(-100+168.3/2))<1e-6));
+  assert.ok(actual.layout.crossTierClearances.filter(row=>row.lineIds.includes('L4')).every(row=>row.status==='SUPPORT_REVIEW_REQUIRED'));
+});

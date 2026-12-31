@@ -52,6 +52,7 @@ export function createSearchController(ctx) {
 
   async function executeSearch(rawQuery, switchTab = false) {
     const query = String(rawQuery ?? '').trim();
+    state.handoffWarning=null;
     const token = bumpLoadToken();
     const input = document.getElementById('global-search');
     if (input && input.value.trim() !== query) input.value = query;

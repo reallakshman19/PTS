@@ -17,13 +17,13 @@ export function renderCantileverControls(state, supports, layout, numTiers) {
     const resolved = supports?.brackets.find(b => b.id === id);
     const diagnostics = supports?.diagnostics.filter(d => d.supportId === id && !d.lineId) ?? [];
     const attrs = key => `data-sd-cantilever-row="${index}" data-sd-cantilever-field="${key}"`;
-    const field = (label, key, min, placeholder = '') => `<label>${label}<input type="number" step="any" min="${min}" ${attrs(key)} value="${esc(row?.[key])}" placeholder="${esc(placeholder)}"></label>`;
+    const field = (label, key, min, placeholder = '') => `<label>${label}<input type="number" step="any" ${min==null?'':`min="${min}"`} ${attrs(key)} value="${esc(row?.[key])}" placeholder="${esc(placeholder)}"></label>`;
     return `<fieldset class="sd-cantilever-row"><legend>${esc(id)}</legend><div class="sd-cantilever-fields">
       ${field('Station X (mm)', 'stationMm', 0)}
       <label>Tier<select ${attrs('tier')}>${option('', 'Select', row?.tier ?? '')}${Array.from({ length: numTiers }, (_, i) => option(i + 1, `Tier ${i + 1}`, row?.tier)).join('')}</select></label>
       <label>Side<select ${attrs('side')}>${option('', 'Select', row?.side ?? '')}${Object.entries(sides).map(([key, label]) => option(key, label, row?.side)).join('')}</select></label>
       ${field('Reach from column C/L (mm)', 'reachMm', 0)}
-      ${field('Top of steel Z (mm)', 'beamTopMm', 0, `Tier · ${tierElevationMm(struct, Number(row?.tier) || 1)}`)}
+      ${field('Top of steel Z (mm from EL 0)', 'beamTopMm', null, `Tier · ${tierElevationMm(struct, Number(row?.tier) || 1)}`)}
       <label>Pipe restraint<select ${attrs('restraint')}>${option('', 'Select', row?.restraint ?? '')}${RACK_CANTILEVER_RESTRAINTS.map(value => option(value, restraints[value] ?? value, row?.restraint)).join('')}</select></label>
       </div>${resolved ? `<div class="sd-cantilever-note">Y ${mm(resolved.rootYmm)} to ${mm(resolved.tipYmm)} mm · ${esc(resolved.lineIds.join(', ') || 'No resolved pipe bearing')}</div>` : ''}
       ${diagnostics.map(d => `<p class="solver-field-issue" role="status">${esc(d.message)}</p>`).join('')}

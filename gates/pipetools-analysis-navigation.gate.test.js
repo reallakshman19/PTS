@@ -103,3 +103,38 @@ test('screening drawing follows entered geometry, units, signed loads and restra
  const invalid=screeningSchematic({...base,legB_ft:-1},'SI','L_SHAPE',true);
  assert.match(invalid,/Geometry unavailable/);assert.doesNotMatch(invalid,/class="model-line"/);
 });
+
+import {rackAllowableDisplay,readRackAllowable} from '../pipetools/js/bundle/bundleProperties.js';
+import {toggleBundleUnits} from '../pipetools/js/bundle/bundleState.js';
+import {bundleReviewKey,markBundleInputReview,renderBundleInputReview} from '../pipetools/js/bundle/bundleInputReview.js';
+const near=(actual,expected,tolerance=1e-8)=>assert.ok(Math.abs(actual-expected)<=tolerance*Math.max(1,Math.abs(expected)),actual+' vs '+expected);
+test('rack allowables use current display units and canonical PSI, preserving inheritance and explicit blank',()=>{
+ const b=qualifiedRack(),row=b.rackRows[0];
+ b.globals.rackAllowableStressPsi=readRackAllowable('137.89514586336','SI');near(b.globals.rackAllowableStressPsi,20000);
+ row.allowablePsi=readRackAllowable('250','SI');near(rackAllowableDisplay(row.allowablePsi,'SI'),250);
+ const imp=toggleBundleUnits(b,'Imperial'),back=toggleBundleUnits(imp,'SI');
+ assert.equal(imp.rackRows[0].allowablePsi,row.allowablePsi);assert.equal(back.globals.rackAllowableStressPsi,b.globals.rackAllowableStressPsi);
+ const result=solveRack(b),iResult=solveRack(imp);near(result.rows[0].stress,iResult.rows[0].stress*.006894757293168);near(result.rows[0].allowStress,250);near(iResult.rows[0].allowStress,row.allowablePsi);
+ assert.match(renderRackSubView(b,result),/Line allowable \(MPa\) · explicit line value/);
+ assert.match(renderRackSubView(imp,iResult),/Line allowable \(psi\)/);
+ row.allowablePsi=readRackAllowable('','SI');assert.equal(row.allowablePsi,null);assert.notEqual(solveRack(b).globalStatus,'PASS');
+ assert.match(renderRackSubView(b,solveRack(b)),/explicitly unassessed/);
+ delete row.allowablePsi;near(solveRack(b).rows[0].allowStress,137.89514586336);assert.match(renderRackSubView(b,solveRack(b)),/inherited rack default/);
+});
+test('legacy wind-screen magnitude is positive force pressure, not a directional load; invalid only holds wind',()=>{
+ const b=qualifiedRack();b.globals.windForce=100;const a=solveRack(b);
+ assert.equal(a.globalStatus,'PASS');const hand=100*9.80665*.1143*1;
+ near(a.rows[0].windBent,hand,1e-5);
+ const imp=toggleBundleUnits(b,'Imperial'),r=solveRack(imp);near(r.rows[0].windBent*4.44822,a.rows[0].windBent);
+ for(const invalid of [-1,null,Infinity]){b.globals.windForce=invalid;const q=solveRack(b);assert.equal(q.rows[0].windBent,null);assert.equal(q.globalStatus,'PARTIAL');assert.ok(q.windIssue);assert.deepEqual(q.clearance,a.clearance);assert.equal(q.rows[0].stress,a.rows[0].stress);assert.equal(q.rows[0].freq,a.rows[0].freq);}
+ b.globals.windForce=0;const zero=solveRack(b);assert.equal(zero.rows[0].windBent,0);assert.equal(zero.globalStatus,'PASS');
+});
+test('input review is a source-bound user acknowledgment, not a solver approval',()=>{
+ const b=qualifiedRack();assert.match(renderBundleInputReview(b,'rack'),/Unreviewed example\/default-based draft/);const key=bundleReviewKey(b,'rack');
+ const reviewed=markBundleInputReview(b,'rack',key,false);assert.match(renderBundleInputReview(reviewed,'rack'),/User reviewed these inputs/);
+ assert.deepEqual(solveRack(reviewed),solveRack(b));
+ assert.match(renderBundleInputReview({...reviewed,rackRows:[{...reviewed.rackRows[0],spacing:2}]},'rack'),/Unreviewed/);
+ assert.match(renderBundleInputReview({...reviewed,globals:{...reviewed.globals,windForce:0}},'rack'),/Unreviewed/);
+ assert.match(renderBundleInputReview(toggleBundleUnits(reviewed,'Imperial'),'rack'),/Unreviewed/);
+ assert.match(renderBundleInputReview(markBundleInputReview(reviewed,'rack',key,true),'rack'),/Unreviewed/);
+});

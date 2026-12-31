@@ -15,6 +15,7 @@ export function parseEngineeringSearch(query) {
     if (parsed.filters[key] != null && String(parsed.filters[key]) !== String(value)) {
       parsed.warnings.push('Conflicting '+key+' values: '+parsed.filters[key]+' / '+value);
       parsed.conflicting = true;
+      if([...Object.keys(TYPE_FAMILIES),'facing','endType'].includes(key))parsed.reviewConflict=true;
     } else parsed.filters[key] = value;
   };
   // Pressure in psi is not an ASME class designation.
@@ -50,6 +51,8 @@ export function parseEngineeringSearch(query) {
     if(type.alias==='SW CROSS')set('endType','SOCKET-WELD');
     if(type.alias==='THREADED CROSS')set('endType','THREADED');
     remove(type.alias);
+    // Consume additional disjoint aliases in the same engineering role.
+    for(let another=match(type.key);another;another=match(type.key)){set(type.key,another.canonical);remove(another.alias);}
   }
   if(comp){
     if(!type && comp.alias==='FL'){
@@ -64,7 +67,7 @@ export function parseEngineeringSearch(query) {
     delete parsed.filters.fittingType;parsed.filters.component='REDUCER';
   }
   for(const field of ['endType','facing','schedule']){
-    const m=match(field);if(m){set(field,m.canonical);remove(m.alias);}
+    for(let m=match(field);m;m=match(field)){set(field,m.canonical);remove(m.alias);}
   }
   // Bare ratings preserve the established shorthand. DN and NPS were already consumed.
   for(const token of remaining.split(' '))if(CLASS_VALUES.has(token)){ratings.push(token);remove(token);}
@@ -79,6 +82,7 @@ export function parseEngineeringSearch(query) {
   }
   parsed=applyInferenceRules(parsed);
   parsed.unmatched=remaining.split(' ').filter(Boolean);
+  if(parsed.unmatched.some(t=>t==='ASTM'||/^A\d{3}[A-Z]*$/.test(t)))parsed.warnings.push('Material specification unresolved: search does not verify the requested ASTM grade.');
   if(parsed.unmatched.length && Object.keys(parsed.filters).length)parsed.warnings.push('Uninterpreted query text: '+parsed.unmatched.join(' '));
   return parsed;
 }

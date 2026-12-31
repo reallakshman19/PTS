@@ -35,7 +35,7 @@ test('CF source lower and upper advanced applicability; standard stays available
 test('CF workbook OD gap not interpolated; unresolved process preserves geometry',()=>{
  for(const D of [219,219.1,250,272.9,273]){
   const x=calculateFIT({odMm:D,wallMm:10,spanM:20,phase:'LIQUID',densityKgM3:1000,velocityMps:30});
-  assert.equal(x.status,D===219||D===273?'CALCULATED':'UNDEFINED');assert.equal(x.odMm,D);assert.equal(x.spanM,20);
+  assert.equal(x.status,D===219||D===273?'CALCULATED':'HOLD');assert.equal(x.odMm,D);assert.equal(x.spanM,20);if(x.status==='HOLD'){assert.equal(x.holdReason,'FIT_SOURCE_RANGE');assert.equal(x.lof,null);assert.equal(x.refinedLof,null);}
  }
  const x=calculateFIT({odMm:200,wallMm:10,spanM:4});
  assert.equal(x.status,'UNDEFINED');assert.equal(x.odMm,200);assert.equal(x.wallMm,10);assert.equal(x.spanM,4);assert.equal(x.lof,null);
