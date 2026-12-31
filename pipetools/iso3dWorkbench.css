@@ -1885,3 +1885,5 @@ body:has(.app-shell[data-active-module="3D Iso Draw"]) {
 .iso-spec-drawer .iso-waterfall-section [data-iso-apply-manual-spec]{min-height:36px}
 @media(max-width:959px),(pointer:coarse){.iso-spec-drawer .iso-waterfall-section [data-iso-apply-manual-spec]{min-height:44px}}
 .iso-draft-plane-note{font-size:10px;color:var(--iso-pipe);white-space:nowrap}
+.iso-palette-drop{position:absolute;z-index:18;top:8px;left:50%;transform:translateX(-50%);max-width:calc(100% - 16px);padding:6px 10px;border:1px solid var(--iso-pipe);border-radius:6px;color:var(--text);background:var(--canvas-bg);font-size:12px;pointer-events:none}
+.iso-palette-drop[data-blocked="true"]{border-color:var(--danger-border);color:var(--danger)}

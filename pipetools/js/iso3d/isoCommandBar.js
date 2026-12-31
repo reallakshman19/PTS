@@ -1,3 +1,4 @@
+import {bindIsoPaletteSources} from './isoPaletteDrag.js';
 import { allowIsoExitEdit, downloadIsoProject, hasUnsavedIsoWork } from './isoWorkProtection.js';
 import { fitCameraToPoints } from '../../../src/iso3d/isoCamera.js';
 import { undoIsoDoc, redoIsoDoc, createEmptyIsoDoc } from '../../../src/iso3d/isoRouteModel.js';
@@ -108,6 +109,7 @@ function bindFileMenu(host) {
 
 export function bindIso3dStrip(host, state, onMutateDoc, rerender, onLoadDoc = onMutateDoc) {
   bindFileMenu(host);
+  bindIsoPaletteSources(host,state);
   bindIsoUndo(host.querySelector('[data-iso-action="undo"]'), state, onMutateDoc);
   host.querySelector('[data-iso-toggle-edit-mode]')?.addEventListener('click', () => {
     state.iso3d = toggleIsoEditing(state.iso3d);

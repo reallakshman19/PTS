@@ -11,8 +11,8 @@
     {
       "path": "pipetools/js/iso3d/isoCanvasHandlers.js",
       "sharedSha256": "fe913acb5b00720a92194b2eabd4c26ef9bc18547dee9c2ffee1f6b6666bdad8",
-      "modelOnlySha256": "f6ee9fb4d36f671973a0b306e95e3c4f9ef18b8d5d5310742810772daf0e78f7",
-      "reason": "PTS-only pointer context and explicit user-armed tie to existing native node ID; preserved selection/culling and guarded authoring; Simplified Analysis unchanged. Explicit active plane constrains native route-drag without changing 3D default."
+      "modelOnlySha256": "e71e18b4a23b37ffa0d3a1e039e686955517847f5366a8b07b9025a86598c970",
+      "reason": "PTS-only pointer context and explicit user-armed tie to existing native node ID; preserved selection/culling and guarded authoring; Simplified Analysis unchanged. Explicit active plane constrains native route-drag without changing 3D default. Palette drag initiates native preview only."
     },
     {
       "path": "pipetools/js/iso3d/isoSpecPickerDrawer.js",

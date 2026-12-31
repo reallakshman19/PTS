@@ -1,6 +1,7 @@
 /** Canvas ResizeObserver, rAF-coalesced redraw & Edit-Mode-guarded gesture callbacks for 3D Iso Draw. */
 
 import { planIsoExplicitTie } from './isoExplicitTie.js';
+import {bindIsoPaletteDrop} from './isoPaletteDrag.js';
 import { isoDragPlaneError } from './isoPlaneDrag.js';
 import { extricateRouteFromNode } from '../../../src/iso3d/isoRouteModel.js';
 import { assertIsoEditMode } from '../../../src/iso3d/isoEditGuard.js';
@@ -69,6 +70,7 @@ export function bindIsoCanvasStage(canvasHost, state, onMutate, rerender) {
     dispatch({kind:'support',node},'inspectSupport');
     canvasHost.focus({preventScroll:true});
   });
+  bindIsoPaletteDrop(canvasHost,state,rerender);
   bindIsoBubbleActions(canvasHost,state,onMutate,rerender,()=>getIsoCanvasViewport(canvasHost));
   bindIsoSplitHud(canvasHost,state,onMutate,rerender,()=>scheduleIsoCanvasRedraw(canvasHost,()=>state.iso3d));
   bindIsoPointerController(canvasHost, () => ({ iso: state.iso3d, proj: canvasHost._isoProj }), {
