@@ -7,7 +7,7 @@ test('view-only context has no mutation and edit only offers preview for straigh
 import {renderIsoInspectorTabs} from '../pipetools/js/iso3d/isoInspectorLayout.js';
 test('visible waterfall tab retains selected identity on wide and compact screens without changing active Supports',()=>{
   const html=renderIsoInspectorTabs('support','S1',0);
-  assert.match(html, /iso-dtab-wide">Waterfall Props \(S1\)<\/span><span class="iso-dtab-short">Spec \(S1\)/);
+  assert.match(html, /iso-dtab-wide">Waterfall Properties \(S1\)<\/span><span class="iso-dtab-short">Spec \(S1\)/);
   assert.match(html, /class="iso-dtab active" data-iso-open="support"/);
   assert.doesNotMatch(renderIsoInspectorTabs('support',null,0), /\(S1\)/);
   assert.doesNotMatch(renderIsoInspectorTabs('support','<img>',0), /<img>/);

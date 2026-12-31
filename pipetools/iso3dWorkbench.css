@@ -1853,7 +1853,24 @@ body:has(.app-shell[data-active-module="3D Iso Draw"]) {
 /* Desktop CAD density. Keep the touch targets at their existing physical size. */
 @media(min-width:1280px) and (pointer:fine){
  .iso-strip .seg-btn{min-height:28px;padding-block:3px;padding-inline:6px;font-size:11px;}
+ .iso-strip-row .iso-tool-group{flex:0 0 auto;max-width:100%;flex-wrap:wrap}
  .iso-view-controls :is(.iso-hud-btn,.iso-hud-select){min-height:29px;padding-block:3px;font-size:11px;}
  .iso-workbench .iso-side-col:not([hidden]) .iso-drawer-tabs{grid-template-columns:repeat(3,minmax(0,1fr));}
  .iso-workbench .iso-side-col:not([hidden]) .iso-drawer-tabs>.iso-dtab{grid-column:auto!important;padding:5px 3px;min-width:0;font-size:11px;}
+}
+/* File actions stay in the native command bar; the top-layer menu cannot clip
+   against the fixed-height workspace or consume the drawing viewport. */
+.iso-file-menu{flex:0 0 auto;min-width:0}
+.iso-file-menu>summary{list-style:none;cursor:pointer;white-space:nowrap;display:flex;align-items:center;justify-content:center}
+.iso-file-menu>summary::-webkit-details-marker{display:none}
+.iso-file-menu-popup{position:fixed;inset:auto;margin:0;width:min(240px,calc(100vw - 16px));max-height:min(350px,60dvh);overflow:auto;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--canvas-bg);color:var(--text);box-shadow:0 8px 22px #0007;box-sizing:border-box}
+.iso-file-menu-popup:popover-open{display:grid;gap:4px}
+.iso-file-menu-popup :is(button,select){width:100%;text-align:left;min-height:32px}
+@media(max-width:959px),(pointer:coarse){.iso-file-menu>summary,.iso-file-menu-popup :is(button,select){min-height:44px}}
+@media(min-width:1280px) and (pointer:fine){.iso-strip .iso-file-menu>summary{min-height:28px;padding:3px 6px;font-size:11px}}
+@media(min-width:640px) and (max-width:1279px){
+ .app-shell[data-active-module="3D Iso Draw"] .iso-strip-row{flex-wrap:wrap;justify-content:flex-start;overflow-x:visible}
+ .iso-tool-group-label{display:none}
+ .iso-strip .seg-btn{font-size:11px;padding-inline:6px}
+ .iso-strip-row .iso-tool-group{flex:0 0 auto;max-width:100%;flex-wrap:wrap}
 }

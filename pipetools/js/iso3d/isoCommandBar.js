@@ -40,15 +40,17 @@ export function renderIso3dStripHtml(iso, sectionDesigner = null) {
     + command('redo','Redo',editOn && Boolean(history?.future?.length))
     + command('delete','Delete selection',editOn && Boolean(iso.doc.selectedNodeId || iso.doc.selectedSegmentId),'Delete')
     + command('clear','Clear sketch',editOn && (hasSketch||unsaved),'Clear');
-  const files = command('sample','Sample Loop',true,'Sample')
-    + command('wt01','WT01 UXML',true,'WT01') + renderRackImportControl(sectionDesigner)
-    + command('import-uxml','Open project or import UXML',true,'Open') + command('export-uxml','Export UXML',hasSketch,'UXML')
-    + command('export-project-uxml','Export native project UXML',hasSketch,'Native UXML')
-    + command('export-svg','Export complete ISO SVG',hasSketch,'SVG')
+  const moreFiles = command('sample','Sample Loop',true,'Sample loop')
+    + command('wt01','WT01 UXML',true,'WT01 example') + renderRackImportControl(sectionDesigner)
+    + command('export-project-uxml','Export native project UXML',hasSketch,'Native project UXML')
     + command('export-pdf',pdfRunning?'Cancel PDF export':'Export Isometric PDF',hasSketch,
-      toolLabel(pdfRunning?'Cancel PDF':'Export PDF…',pdfRunning?'Cancel':'PDF…'),!pdfRunning)
+      pdfRunning?'Cancel PDF':'Isometric PDF…',!pdfRunning);
+  const files = command('import-uxml','Open project or import UXML',true,'Open')
     + command('save-project','Save project',hasSketch||unsaved,
-      toolLabel(unsaved?'Save project •':'Save project',unsaved?'Save •':'Save'));
+      toolLabel(unsaved?'Save project •':'Save project',unsaved?'Save •':'Save'))
+    + command('export-uxml','Export UXML',hasSketch,'UXML')
+    + command('export-svg','Export complete ISO SVG',hasSketch,'SVG')
+    + `<details class="iso-file-menu" data-iso-file-menu><summary class="seg-btn" title="Examples, rack import and additional exports">File ▾</summary><div class="iso-file-menu-popup" popover="auto" aria-label="Additional file actions">${moreFiles}</div></details>`;
   return `<section class="strip iso-strip" data-iso-strip>
     <div class="iso-strip-row" role="toolbar" aria-label="3D Iso Draw toolbar">
       ${group('mode','Mode',toggle+'<button type="button" class="seg-btn" data-engineering-table>Engineering Table</button>'+modes)}
@@ -86,7 +88,26 @@ export function bindIsoUndo(button, state, onMutate) {
   }, {passive:false});
 }
 
+function bindFileMenu(host) {
+  const menu=host.querySelector('[data-iso-file-menu]');
+  if(!menu)return;
+  const summary=menu.querySelector('summary'),popup=menu.querySelector('[popover]');
+  const close=()=>{menu.open=false;if(popup.matches(':popover-open'))popup.hidePopover();};
+  menu.addEventListener('toggle',()=>{
+    if(!menu.open)return close();
+    const box=summary.getBoundingClientRect();
+    popup.style.left=Math.max(8,Math.min(box.left,innerWidth-248))+'px';
+    popup.style.top=box.bottom+5+'px';
+    if(!popup.matches(':popover-open'))popup.showPopover();
+    popup.style.top=Math.max(8,Math.min(box.bottom+5,innerHeight-popup.offsetHeight-8))+'px';
+  });
+  popup.addEventListener('toggle',e=>{if(e.newState==='closed'&&menu.isConnected)menu.open=false;});
+  popup.addEventListener('click',e=>{if(e.target.closest('button:not(:disabled)'))close();});
+  popup.addEventListener('change',e=>{if(e.target.matches('[data-iso-rack-import]'))close();});
+}
+
 export function bindIso3dStrip(host, state, onMutateDoc, rerender, onLoadDoc = onMutateDoc) {
+  bindFileMenu(host);
   bindIsoUndo(host.querySelector('[data-iso-action="undo"]'), state, onMutateDoc);
   host.querySelector('[data-iso-toggle-edit-mode]')?.addEventListener('click', () => {
     state.iso3d = toggleIsoEditing(state.iso3d);
