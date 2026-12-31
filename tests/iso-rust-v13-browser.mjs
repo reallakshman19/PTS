@@ -31,7 +31,9 @@ await page.route('**/*',async route=>{
  if(url.endsWith('fea_kernel_rs_bg.wasm')){wasmRequests.push(url);if(delayWasm)await new Promise(r=>setTimeout(r,500));}
  try{await route.continue();}catch{}
 });
-const click=async s=>{const l=page.locator(s).first();await l.scrollIntoViewIfNeeded();await l.click();};
+// A material-pack refresh can replace inspector buttons. Let locator.click own
+// scrolling and actionability in one retryable operation, not a separate stale handle.
+const click=async s=>{await page.locator(s).first().click();};
 const project=(invalid=false)=>{
  const doc={...createEmptyIsoDoc(),nodes:[{id:'N1',x:0,y:0,z:0,restraint:'ANCHOR'},{id:'N2',x:1000,y:0,z:0,restraint:'FREE'}],segments:[{id:'S1',type:'PIPE',startNodeId:'N1',endNodeId:'N2',diameter:invalid?null:114.3,thickness:6,material:invalid?'EXPLICIT_TEST_MATERIAL_UNKNOWN':'A106 Gr B',meta:{modulusMPa:200000,explicitModulusOverride:true,...(!invalid?{poisson:.3}:{}),densityKgM3:7850,fluidDensityKgM3:0,insulationMm:0,insulationDensityKgM3:0}}],nextNodeSeq:3,nextSegSeq:2,activeNodeId:'N2'};
  return {schema:'pipetools-iso3d-project/v1',doc,solverMode:'AUTO',solverConfig:{accelerationMmS2:[0,0,-9806.65],tInstall:70}};
