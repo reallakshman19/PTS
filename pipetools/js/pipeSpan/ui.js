@@ -96,10 +96,10 @@ function inputPanel(input,row,pipeRows) {
   return `<section class="span-pipe-inputs">
     <div class="span-region-head"><h4>Geometry</h4><button id="span-calc" type="button">Recalculate</button></div>
     <div class="span-fields pipe-span-inputs">
-      <label>Geometry source<select id="span-geometrySource" data-catalog-count="${pipeRows.length}">${options(['LEGACY','DB'],input.geometrySource??'LEGACY')}</select></label>
+      <label>${input.customRow?'Replacement catalogue':'Geometry source'}<select id="span-geometrySource" data-catalog-count="${pipeRows.length}">${options(['LEGACY','DB'],input.geometrySource??'LEGACY')}</select></label>
       <label>NPS<select id="span-nps">${options(uniqueNps, input.nps, Number)}</select></label>
       <label>Schedule<select id="span-schedule">${options(schedules, input.schedule)}</select></label>
-      ${input.customRow?'<span class="span-small span-field-heading">Manual / transferred geometry</span>':''}
+      ${input.customRow?'<span class="span-small span-field-heading" data-span-active-geometry>Manual / transferred geometry'+(input.customRow.sourceId?' · '+esc(input.customRow.sourceId):'')+'</span>':''}
       <label>OD (mm)<input id="span-odMm" type="number" step="any" value="${esc(row.odMm)}"></label>
       <label>Wall (mm)<input id="span-thicknessMm" type="number" step="any" value="${esc(row.thicknessMm)}"></label>
       <label>Corrosion allowance (mm)<input id="span-corrosionMm" type="number" step="any" value="${esc(Object.hasOwn(input,'corrosionMm')?input.corrosionMm:0)}"></label>

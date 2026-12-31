@@ -47,11 +47,13 @@ export function renderSectionDesignerStrip(host, state, actions) {
   const pressU = getUnitLabel(unit, 'pressure');
   const basisOpen = host.querySelector('[data-sd-basis]')?.open;
   const filesOpen = host.querySelector('[data-sd-files]')?.open;
+  const template=RACK_PRESETS[sd.presetKey];
+  const templateSelection=sd.presetKey==='imported'?'imported':template&&template.lines.length!==sd.lines.length?'custom':sd.presetKey;
 
   const markup = `<section class="section-workspace-header">
     <div class="section-workspace-title"><h2>Section Designer</h2><p>Arrange pipe tiers, preview clearances and nest expansion loops.</p></div>
     <div class="section-workspace-actions">
-      <button type="button" class="solver-primary" data-sd-action="run-loops">Run Loop Nesting</button>
+      <button type="button" class="solver-primary" data-sd-action="run-loops" ${sd.lines.length?'':'disabled title="Add at least one pipe"'}>Run Loop Nesting</button>
       <details data-sd-files class="solver-disclosure section-file-menu" ${filesOpen ? 'open' : ''}><summary>Files</summary>
         <div class="solver-actions">
           <button type="button" class="detail-icon-btn" data-sd-action="export-json">Export JSON</button>
@@ -63,8 +65,9 @@ export function renderSectionDesignerStrip(host, state, actions) {
     </div>
     ${sd.importReview?.status==='REJECTED'?'<div class="sd-alert-banner" role="alert" data-sd-import-review><strong>Import rejected — current rack retained.</strong> '+sd.importReview.diagnostics.map(d=>esc(d.code+': '+d.message)).join(' ')+' <button type="button" data-sd-import-diagnostics>Download import diagnostics</button></div>':''}
     <div class="bundle-form-grid section-quick-controls">
-      <label>Pipe arrangement preset<select class="seg-select" data-sd-preset>
-        ${Object.entries(RACK_PRESETS).map(([key, preset]) => `<option value="${esc(key)}" ${sd.presetKey === key ? 'selected' : ''}>${esc(preset.label)}</option>`).join('')}
+      <label>Load rack template (replaces layout)<select class="seg-select" data-sd-preset aria-label="Load rack template">
+        ${['imported','custom'].includes(templateSelection)?'<option value="'+templateSelection+'" selected disabled>'+(templateSelection==='imported'?'Imported':'Edited')+' rack ('+sd.lines.length+' lines)</option>':''}
+        ${Object.entries(RACK_PRESETS).map(([key, preset]) => `<option value="${esc(key)}" ${templateSelection === key ? 'selected' : ''}>${esc(preset.label)}</option>`).join('')}
       </select></label>
       <label>Display units<select class="seg-select" data-sd-global="unitSystem" data-type="string">
         <option value="metric" ${unit === 'metric' ? 'selected' : ''}>Metric</option>
@@ -224,7 +227,7 @@ function bindStripEvents(host, state, actions) {
   // Commit the selection at the first native selection event, before an asynchronous
   // catalog refresh can replace the control. Ignore its paired change event.
   const presetSelect=host.querySelector('[data-sd-preset]');
-  if(presetSelect){let applied=sd.presetKey;const applyPreset=e=>{const key=e.currentTarget.value;if(key===applied||!Object.hasOwn(RACK_PRESETS,key))return;applied=key;dispatch({type:'LOAD_PRESET',presetKey:key});};presetSelect.addEventListener('input',applyPreset);presetSelect.addEventListener('change',applyPreset);}
+  if(presetSelect){let applied=presetSelect.value;const applyPreset=e=>{const key=e.currentTarget.value;if(key===applied||!Object.hasOwn(RACK_PRESETS,key))return;applied=key;dispatch({type:'LOAD_PRESET',presetKey:key});};presetSelect.addEventListener('input',applyPreset);presetSelect.addEventListener('change',applyPreset);}
   host.querySelectorAll('[data-sd-global]').forEach((el) => el.addEventListener('change', () => {
     const key = el.dataset.sdGlobal;
     const type = el.dataset.type;

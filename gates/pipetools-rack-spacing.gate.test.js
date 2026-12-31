@@ -223,3 +223,20 @@ test('SD-06: negative elevation is a signed coordinate with a drawing datum warn
     assert.match(renderSectionSvg(result,p.structuralSettings),/data-tier-beam-top-mm="-100"/);
   }
 });
+
+test('T3 imported rack no longer claims unrelated active template; blank template permits authored creation',()=>{
+  const previous=createInitialSectionDesignerState('sixLine','auto');
+  const blank=reduceSectionDesignerState(previous,{type:'LOAD_PRESET',presetKey:'blank'});
+  assert.equal(blank.lines.length,0);
+  assert.equal(blank.selectedLineId,null);
+  const made=reduceSectionDesignerState(blank,{type:'ADD_LINE'});
+  assert.equal(made.lines.length,1);
+  assert.equal(made.lines[0].id,'L1');
+  const snapshot={inputSchema:'rack-project-input/v1',globalSettings:made.globalSettings,structuralSettings:made.structuralSettings,lines:made.lines};
+  const restored=reduceSectionDesignerState(previous,{type:'IMPORT_SNAPSHOT',snapshot});
+  assert.equal(restored.presetKey,'imported');
+  assert.equal(restored.editingLineId,null);
+  assert.deepEqual(restored.lines,made.lines);
+  const reset=reduceSectionDesignerState(restored,{type:'LOAD_PRESET',presetKey:'sixLine'});
+  assert.equal(reset.lines.length,6);
+});

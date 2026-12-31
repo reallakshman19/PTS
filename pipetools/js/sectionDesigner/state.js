@@ -233,6 +233,8 @@ export function reduceSectionDesignerState(state, action = {}) {
       const full = snap.inputSchema === 'rack-project-input/v1' && snap.structuralSettings && snap.globalSettings;
       return {
         ...s,
+        presetKey: 'imported',
+        editingLineId: null,
         globalSettings: { ...(full ? {} : defaults.globalSettings), ...snap.globalSettings },
         structuralSettings: { ...(full ? {} : defaults.structuralSettings), ...snap.structuralSettings },
         lines: snap.lines.map((l, idx) => ({...createDefaultLine(l, idx),spacing_override:parseRackPosition(l.spacing_override).value,...(l.physicalRoute?{physicalRoute:structuredClone(l.physicalRoute)}:{})})),
