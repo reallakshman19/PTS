@@ -32,6 +32,30 @@ async function fetchFamily(family, dbIndex, root = '..') {
   return res;
 }
 
+function completedIsoCatalog(current,context,family,type,target,pipe,support){
+  const rows=isoRowsForContext(target.rows??[],context),pipeRows=pipe.rows??[];
+  return {...current,catalog:{...current.catalog,family,type,contextKey:context.key,loading:false,rows,pipeRows,
+    supportRows:support.rows??[],issues:target.issues??[],
+    filters:defaultIsoCatalogFilters(context,current.fittingPreferences,family,rows,pipeRows)}};
+}
+
+// With all immutable family rows already loaded, resolve the same context
+// before rendering a view-only selection, rather than synchronously entering
+// a second complete drawer render from mount. Never prime a pending request.
+export function primeCachedIsoPipeSelection(state){
+  const iso=state.iso3d,dbIndex=state.dbIndex,seg=isoCatalogTarget(iso);
+  if(!dbIndex||iso.editMode||!seg||seg.type!=='PIPE'||iso.catalog.loading||currentIsoPlacement(iso))return false;
+  const type='PIPE',family=dbFamilyForIsoType(type),context={...isoCatalogContext(iso,seg),type};
+  if(iso.catalog.family===family&&iso.catalog.contextKey===context.key)return false;
+  const cache=cacheFor(dbIndex),target=cache.get(family),
+    pipe=iso.catalog.pipeRows?.length?{rows:iso.catalog.pipeRows}:cache.get('PIPE'),
+    support=iso.catalog.supportRows?.length?{rows:iso.catalog.supportRows}:cache.get('SUPPORT');
+  if(!target||!pipe||!support)return false;
+  requestIds.set(state,(requestIds.get(state)??0)+1);
+  state.iso3d=completedIsoCatalog(iso,context,family,type,target,pipe,support);
+  return true;
+}
+
 /** Load matching PipeSpec DB rows (+ PIPE table + SUPPORT rows) for the selected iso element. */
 export async function ensureIsoCatalogForSegment(state, segmentType, rerender) {
   const iso = state.iso3d;
@@ -46,15 +70,7 @@ export async function ensureIsoCatalogForSegment(state, segmentType, rerender) {
   const context = { ...isoCatalogContext(iso, isoCatalogTarget(iso)), type };
   const finish = (target, pipe, support) => {
     const current = state.iso3d;
-    const rows = isoRowsForContext(target.rows ?? [], context), pipeRows = pipe.rows ?? [];
-    state.iso3d = {
-      ...current,
-      catalog: {
-        ...current.catalog, family, type, contextKey: context.key, loading: false, rows, pipeRows,
-        supportRows: support.rows ?? [], issues: target.issues ?? [],
-        filters: defaultIsoCatalogFilters(context, current.fittingPreferences, family, rows, pipeRows),
-      },
-    };
+    state.iso3d=completedIsoCatalog(current,context,family,type,target,pipe,support);
     rerender();
   };
   const pipeCached = iso.catalog.pipeRows?.length ? { rows: iso.catalog.pipeRows } : familyCache.get('PIPE');

@@ -21,6 +21,20 @@ import { bindIsoMaterialControls, renderIsoMaterialControls } from './isoMateria
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const visibleRowsCache=new WeakMap();
+function cachedViewRows(rows,filters,editOn){
+  // Editing or non-literal filter input follows the unmodified evaluation.
+  if(editOn||!Array.isArray(rows)||!rows.length||!filters||
+    Object.getPrototypeOf(filters)!==Object.prototype||
+    Object.values(filters).some(x=>x!==null&&x!==undefined&&(!['string','number','boolean'].includes(typeof x)||typeof x==='number'&&!Number.isFinite(x))))
+    return filterPipeSpecRows(rows,filters);
+  const key=JSON.stringify(Object.entries(filters).sort(([a],[b])=>a.localeCompare(b)));
+  let cache=visibleRowsCache.get(rows);if(!cache){cache=new Map();visibleRowsCache.set(rows,cache);}
+  if(cache.has(key))return cache.get(key);
+  const filtered=filterPipeSpecRows(rows,filters);
+  if(cache.size>=12)cache.delete(cache.keys().next().value);
+  cache.set(key,filtered);return filtered;
+}
 export function renderIsoSpecDrawerHtml(iso) {
   if (currentIsoPlacement(iso)?.compact) return '<div class="iso-drawer-empty">Choose a fitting on the canvas.</div>';
   const seg = isoCatalogTarget(iso);
@@ -46,7 +60,7 @@ export function renderIsoSpecDrawerHtml(iso) {
   const expectedFamily = dbFamilyForIsoType(context.type);
   const familyMismatch = iso.catalog.family !== expectedFamily || iso.catalog.contextKey !== context.key;
   const rows = familyMismatch ? [] : (iso.catalog.rows ?? []);
-  const filtered = filterPipeSpecRows(rows, iso.catalog.filters ?? {});
+  const filtered = cachedViewRows(rows, iso.catalog.filters ?? {}, iso.editMode);
   const previewRows = filtered.slice(0, 20);
   const showConvertBar = !draft && seg.type === 'PIPE' && iso.drawToolArmed && iso.drawType !== 'PIPE';
   const inline = ISO_INLINE_COMPONENTS.includes(iso.drawType);
@@ -94,7 +108,7 @@ export function renderIsoSpecDrawerHtml(iso) {
     ${showConvertBar ? `<div class="iso-convert-bar"><button type="button" class="iso-mini-btn" data-iso-convert-seg="inline" ${dis}>${inline ? 'Place' : 'Fit at node'} ${esc(iso.drawType)}</button>${inline ? ` <button type="button" class="iso-mini-btn" data-iso-convert-seg="replace" ${dis}>Resize &amp; replace ${esc(seg.id)}</button>` : ''}</div>` : ''}
 
     <div class="iso-catalog-picker" aria-label="PipeSpec catalogue">
-      ${renderIsoCatalogFilters(rows,iso.catalog.filters)}
+      ${renderIsoCatalogFilters(rows,iso.catalog.filters,!iso.editMode)}
       ${draft?'':renderIsoMaterialControls(iso,seg)}
       <div class="iso-match-count">${loading ? `Loading ${esc(expectedFamily)}…` : `${filtered.length} matches`}</div>
       <div class="iso-spec-rows">
