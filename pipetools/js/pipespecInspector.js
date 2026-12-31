@@ -1,3 +1,4 @@
+import {catalogNominalSection,nominalSectionValues,nominalSectionFormula,sectionNumber} from './pipeSectionReceipt.js';
 import { primaryDimensionFact, primaryWeightFact, formatFact } from './dimensionDisplay.js';
 import { componentPropertyFacts } from './componentSpecFacts.js';
 import { propertyTitle, displaySourceText, readPropertyPath } from './engineeringProperty.js';
@@ -66,6 +67,7 @@ function detailMetadata(row, svgRow, svgKey, settings) {
     ${kv('Standard', row.standard ?? svgRow.standard ?? '—')}
     ${factRows('Dimensions', active.filter(f=>f.category!=='weight'))}
     ${factRows('Weights', active.filter(f=>f.category==='weight'))}
+    ${nominalSectionRows(row)}
     ${alternative.length?factRows('Alternative construction',alternative):''}
   </section>`;
 }
@@ -118,4 +120,15 @@ function engineeringReviewRows(row){
   findings.map(f=>kv('Engineering review (advisory)',f.detail)).join('')+
   componentPropertyFacts(row).filter(f=>!f.available&&f.applicability!=='ALTERNATIVE'&&f.basis==='UNAVAILABLE').map(f=>kv('Unavailable source field',f.label+(f.sourceColumn?' · '+f.sourceColumn:''))).join('')+
   componentPropertyFacts(row).filter(f=>f.available&&Object.hasOwn(readPropertyPath(row,f.path)??{},'leftSourceCell')).map(f=>kv('Recovered source field',f.label+' · original left cell '+readPropertyPath(row,f.path).leftSourceCell+' · '+f.sourceColumn+' = '+formatFact(f))).join('');
+}
+
+function nominalSectionRows(row){
+ if(String(row.componentType??row.component??'').toUpperCase()!=='PIPE')return '';
+ const section=catalogNominalSection(row);
+ if(!section)return kv('Derived nominal section','Unavailable: invalid or missing OD/wall.');
+ const raw=componentPropertyFacts(row).find(f=>f.path==='momentOfInertiaSource');
+ return '<div class="detail-row detail-section"><span>Derived nominal section</span><strong>Calculated from OD / wall</strong></div>'+
+  '<div data-catalog-nominal-section="true">'+(raw?.available?kv(raw.label,formatFact(raw)):'')+nominalSectionValues(section).map(([label,value,unit])=>kv(label,sectionNumber(value)+' '+unit)).join('')+
+  kv('Bending I (cm⁴)',sectionNumber(section.inertia/1e4)+' cm⁴')+
+  kv('Basis','DERIVED_VALUE · '+nominalSectionFormula+' · nominal, no corrosion or mill tolerance. Raw source inertia is not used.')+'</div>';
 }

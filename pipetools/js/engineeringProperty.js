@@ -58,7 +58,7 @@ export function makePropertyFact(row,path,options={}) {
  const sourceRowNumber=raw&&typeof raw==='object'&&Object.hasOwn(raw,'sourceRowNumber')?raw.sourceRowNumber:
   row.sourceRowNumber??row.sourceRow??row.provenance?.sourceRowNumber??row.provenance?.sourceRow??null;
  const unit=raw?.unit??options.unit??propertyUnit(key,raw,category);
- const label=options.label??propertyLabel(key);
+ const label=options.label??(key==='momentOfInertiaSource'&&!unit?'Moment of inertia (source; unit unverified)':propertyLabel(key));
  const basis=raw?.basis??raw?.valueBasis??row.valueBasis?.[path]??row.valueBasis?.[key]??'';
  const displayValue=available&&typeof value==='number'?Math.round((value+Number.EPSILON*Math.sign(value))*1000)/1000:value;
  return {path,label,value:available?displayValue:null,rawValue:available?value:null,available,unit,category,

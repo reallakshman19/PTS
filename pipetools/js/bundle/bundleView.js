@@ -82,7 +82,7 @@ export function renderBundleMain(state, actions = {}, host = document.getElement
   </select></label>`:'';
   const snapshotNotice=!wholeRack&&!reviewMode&&(tab==='loop'&&bState.loop?.linkedLineId||tab==='rack'&&bState.rackRows.some(r=>r.linkedLineId))?'<p class="solver-notice" role="status">Editable copy from Section Designer. Select the source line again to refresh its inputs.</p>':'';
   const banner = bState.handoffSource
-    ? `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> ${esc(bState.handoffSource.id)} · NPS ${esc(bState.handoffSource.nps)} · Sch ${esc(bState.handoffSource.schedule)}</span>
+    ? `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> (transfer history; see active resolved geometry) ${esc(bState.handoffSource.id)} · NPS ${esc(bState.handoffSource.nps)} · Sch ${esc(bState.handoffSource.schedule)}</span>
         <button class="detail-icon-btn" type="button" data-bundle-clear-handoff="true">Clear Handoff</button></div>`
     : '';
   const catalogStatus=['loop','rack','simp','db'].includes(tab)||linkedActive||reviewMode?renderSectionCatalogStatus(state):'';
