@@ -1887,3 +1887,11 @@ body:has(.app-shell[data-active-module="3D Iso Draw"]) {
 .iso-draft-plane-note{font-size:10px;color:var(--iso-pipe);white-space:nowrap}
 .iso-palette-drop{position:absolute;z-index:18;top:8px;left:50%;transform:translateX(-50%);max-width:calc(100% - 16px);padding:6px 10px;border:1px solid var(--iso-pipe);border-radius:6px;color:var(--text);background:var(--canvas-bg);font-size:12px;pointer-events:none}
 .iso-palette-drop[data-blocked="true"]{border-color:var(--danger-border);color:var(--danger)}
+.iso-context-group{display:flex;flex-direction:column;gap:1px;padding:2px 0}
+.iso-context-group+.iso-context-group{border-top:1px solid var(--line)}
+.iso-context-group-label{color:var(--muted);font-size:10px;font-weight:700;padding:3px 7px}
+.iso-context-group button{display:flex;align-items:center;gap:7px;min-height:29px}
+.iso-context-group button svg{width:16px;height:16px;flex:0 0 16px;color:var(--iso-pipe)}
+.iso-context-group button.is-danger svg{color:inherit}
+@media(pointer:coarse){.iso-context-group button{min-height:44px}}
+.iso-symbol-detail{display:block;font-size:11px;color:var(--muted);padding:4px 0 6px;overflow-wrap:anywhere}

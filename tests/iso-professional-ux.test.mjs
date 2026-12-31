@@ -12,3 +12,15 @@ test('visible waterfall tab retains selected identity on wide and compact screen
   assert.doesNotMatch(renderIsoInspectorTabs('support',null,0), /\(S1\)/);
   assert.doesNotMatch(renderIsoInspectorTabs('support','<img>',0), /<img>/);
 });
+import {isoContextActionGroup,isoContextMenuMarkup} from '../pipetools/js/iso3d/isoContextPopup.js';
+test('grouped menu preserves every native command, protects removal, and exposes explicit tie only in true-scale Edit',()=>{
+ const doc={nodes:[{id:'N1',x:0,y:0,z:0}],segments:[]},hit={kind:'node',node:doc.nodes[0]};
+ const commands=isoContextPopupCommands({editMode:true,doc,overlay:{nts:false}},hit);
+ assert.equal(commands.filter(x=>x.action==='tie:node').length,1);
+ assert.equal(isoContextActionGroup('tie:node'),1);assert.equal(isoContextActionGroup('remove'),5);
+ assert.equal(isoContextPopupCommands({editMode:true,doc,overlay:{nts:true}},hit).some(x=>x.action==='tie:node'),false);
+ assert.equal(isoContextPopupCommands({editMode:false,doc},hit).some(x=>x.action==='tie:node'),false);
+ const markup=isoContextMenuMarkup(commands);for(const c of commands)assert.equal(markup.split('data-iso-context-action="'+c.action+'"').length,2);
+ assert.match(markup,/role="group" aria-label="Restraints"/);assert.match(markup,/aria-hidden="true" focusable="false"/);
+ assert.match(markup,/class="is-danger" data-iso-context-action="remove"/);
+});

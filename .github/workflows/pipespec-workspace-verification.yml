@@ -149,6 +149,20 @@ jobs:
         run: |
           node --test tests/iso-palette-drag.test.mjs
           node tests/iso-palette-drag-browser.mjs
+      - name: Grouped context menu and native keyboard/touch command ownership
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          ISO_STAGE_EVIDENCE: 'D:/pipespec-workspace/iso-context-group'
+        run: node tests/iso-context-group-browser.mjs
+      - name: Source graphic fidelity and real WT01 symbol audit
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          ISO_STAGE_EVIDENCE: 'D:/pipespec-workspace/iso-symbol-audit'
+        run: |
+          node --test tests/iso-source-graphics.test.mjs
+          node tests/iso-symbol-audit-browser.mjs
       - name: Other tab positive control — 3D Stress and Network actual engineering walkthrough
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
@@ -188,4 +202,6 @@ jobs:
             D:/pipespec-workspace/iso-explicit-tie/*
             D:/pipespec-workspace/iso-plane-drag/*
             D:/pipespec-workspace/iso-palette-drag/*
+            D:/pipespec-workspace/iso-context-group/*
+            D:/pipespec-workspace/iso-symbol-audit/*
             D:/pipespec-workspace/full-analysis-rust/*

@@ -1,3 +1,4 @@
+import {isoSourceGraphic} from './isoSourceGraphic.js';
 /** Contextual PipeSpec filters, results and downstream propagation. */
 
 import { buildPrimaryReadout } from '../mobileDialModel.js';
@@ -52,6 +53,11 @@ export function renderIsoSpecDrawerHtml(iso) {
     <button type="button" class="iso-mini-btn" data-iso-edit-in-table="section" ${iso.editMode?'':'disabled'}>Edit rigid in table</button>
   </div>`;
   const m = basis.meta ?? {};
+  const graphic=isoSourceGraphic(iso.doc,basis);
+  const symbolDetail=seg.type==='FLANGE'?[m.subtype||graphic?.subtype||'Subtype unset',graphic?.flangeFace?`Source mating face: ${graphic.flangeFace} (${graphic.faceRole})`:'Mating face unset'].join(' · ')
+    :seg.type==='VALVE'?[m.subtype||graphic?.subtype||'Subtype unset',m.endType||m.component?.endType||graphic?.endType||'End type unset'].filter(Boolean).join(' · ')
+    :seg.type==='REDUCER'?[m.subtype||'Subtype unset',m.outletOdMm>0?`Outlet OD ${m.outletOdMm} mm`:'Outlet OD unset',String(m.subtype??'').toUpperCase().includes('ECCENTRIC')?`Flat side: ${m.eccentricFlatSide??'unset'}`:null].filter(Boolean).join(' · '):'';
+
   const attachment = iso.doc.nodes.find(node => node.meta?.branchFitting?.branchSegmentId === seg.id && node.meta.branchFitting.catalogRowId);
   const od = m.pipe?.od_mm ?? basis.diameter ?? '';
   const wt = m.pipe?.wall_mm ?? basis.thickness ?? '';
@@ -86,7 +92,7 @@ export function renderIsoSpecDrawerHtml(iso) {
       <div><strong>${draft ? `${esc(draft.type)} for ${esc(draft.segmentId ?? draft.nodeId)}` : `${esc(seg.id)} · ${esc(seg.type)}`}</strong>
         ${attachment && !draft ? `<span class="iso-pill">${esc(attachment.meta.branchFitting.subtype ?? 'Olet')} at ${esc(attachment.id)}</span>` : ''}
         <span class="iso-pill">${od && wt ? `${od} × ${wt} mm${sch ? ` (Sch ${sch})` : ''}` : 'Unassigned OD/Wall'}</span>
-        ${wallCheck ? `<span class="iso-pill" title="${esc(wallCheck.readout)}">Code wall · ${esc(wallCheck.readout.includes('Set ') ? 'Inputs needed' : wallCheck.readout)}</span>` : ''}
+        ${wallCheck ? `<span class="iso-pill" title="${esc(wallCheck.readout)}">Code wall · ${esc(seg.type!=='PIPE'?'Not assessed for fitting':wallCheck.readout.includes('Set ') ? 'Inputs needed' : wallCheck.readout)}</span>` : ''}
       </div>
       <div class="iso-head-actions">
         <button type="button" class="iso-mini-btn ${iso.cascadeDownstream ? 'is-on' : ''}" data-iso-toggle-cascade aria-pressed="${iso.cascadeDownstream}">${iso.cascadeDownstream ? `Cascade +${downIds.length}*` : 'Selected Only'}</button>
@@ -95,6 +101,7 @@ export function renderIsoSpecDrawerHtml(iso) {
       </div>
     </div>
 
+    ${!draft&&symbolDetail?`<small class="iso-symbol-detail" data-iso-symbol-detail>${esc(symbolDetail)}</small>`:''}
     ${iso.gestureDimensions === seg.id ? `<div class="iso-edit-sec" data-iso-fitting-geometry><strong>Fitting geometry</strong>${formatIsoFittingGeometry(seg).map(([label,value])=>`<div>${esc(label)} · ${esc(value)}</div>`).join('')}<small>Choose a compatible fitting below. Branch and bend direction follow the connected pipe geometry.</small></div>` : ''}
     ${draft ? `<p class="iso-muted">${context.valveFace ? `Match ${esc(context.valveFace.valve.id)}${context.valveFace.rating ? ` · Class ${esc(context.valveFace.rating)}` : ''}${context.valveFace.facing ? ` · ${esc(context.valveFace.facing)}` : ''}. ` : context.sizeSource ? `Size from ${esc(context.sizeSource.id)}. ` : ''}Choose a row to preview placement.</p>` : `<section class="iso-waterfall-section" aria-label="Section dimensions"><h3>Section dimensions</h3>
     <div class="iso-manual-row">

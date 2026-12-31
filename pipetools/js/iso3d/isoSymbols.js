@@ -36,11 +36,11 @@ function sampleArcScreenPts(seg, n1, n2, projectPt, steps = 8) {
 }
 
 /** Draw pipe centerline or true curved 3D Elbow arc + crisp CAD inline component symbols. */
-export function segmentBodyAndGlyphSvg(seg, a, b, w, color, { isSelected, selectionColor = '#facc15', hasSpecs, isNts, rn1, rn2, projectPt }) {
+export function segmentBodyAndGlyphSvg(seg, a, b, w, color, { isSelected, selectionColor = '#facc15', hasSpecs, isNts, rn1, rn2, projectPt, sourceGraphic }) {
   const selCol = /^#[0-9a-fA-F]{6}$/.test(String(selectionColor ?? '')) ? selectionColor : '#facc15';
   const t = String(seg.type ?? 'PIPE').toUpperCase();
   if (t==='RIGID' || t==='VALVE' || t==='FLANGE' && seg.meta?.terminalKind!=='CAP') {
-    return isoInlineMarkSvg(seg,a,b,w,color,undefined,isSelected ? selCol : color);
+    return isoInlineMarkSvg(seg,a,b,w,color,undefined,isSelected ? selCol : color,sourceGraphic);
   }
   const dash = hasSpecs ? '' : 'stroke-dasharray="7 4"';
   if (t === 'ELBOW' && seg.meta?.arc && rn1 && rn2) {
@@ -70,7 +70,7 @@ export function segmentBodyAndGlyphSvg(seg, a, b, w, color, { isSelected, select
     const p = projectPt([rn1.x,rn1.y,rn1.z]), up = projectPt([rn1.x,rn1.y,rn1.z+1]);
     projectedUp = [up.x-p.x,up.y-p.y];
   }
-  return bodySvg + isoInlineMarkSvg(seg, a, b, w, color,projectedUp);
+  return bodySvg + isoInlineMarkSvg(seg, a, b, w, color,projectedUp,undefined,sourceGraphic);
 }
 
 /** Render Welding Tee crotch/weld dots or Weldolet reinforcing saddle at 3-way junctions. */
@@ -78,8 +78,8 @@ export function junctionSymbolSvg(node, pt, incSegs, nodeProj, showLabels) {
   const fk = String(node.meta?.fittingKind ?? '').toUpperCase();
   const branchKind = String(node.meta?.branchFitting?.kind ?? '').toUpperCase();
   const isOlet = fk === 'OLET' || branchKind === 'WELDOLET';
-  const isTee = fk === 'TEE' || fk === 'WELDING_TEE' || branchKind === 'WELDING_TEE' || (incSegs.length === 3 && !isOlet);
-  if (!isTee && !isOlet) return '';
+  const isTee = fk === 'TEE' || fk === 'WELDING_TEE' || branchKind === 'WELDING_TEE';
+  if (!isTee && !isOlet) return incSegs.length===3 ? `<g class="iso-cad-junction-unclassified" data-iso-hit="node" data-iso-hit-id="${esc(node.id)}"><circle cx="${f(pt.x)}" cy="${f(pt.y)}" r="11" fill="none" stroke="var(--iso-warn,#f59e0b)" stroke-width="1.7" stroke-dasharray="3 2"/><title>Three-way junction; fitting not assigned</title></g>` : '';
 
   const dirs = incSegs.map((s) => {
     const o = nodeProj.get(s.startNodeId === node.id ? s.endNodeId : s.startNodeId);

@@ -34,6 +34,7 @@ export function bindIsoNavigationKeys(canvas,state,rerender) {
     if (state.activeModule!=='3D Iso Draw' || !canvas.isConnected || event.defaultPrevented || event.isComposing ||
         event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (document.querySelector('dialog[open]')) return; // Native modal Escape owns its own cancellation.
+    if (workbench.querySelector('[data-iso-context-menu]:not([hidden])')) return; // Native menu owns Home/End/Arrow/Escape; never move/delete geometry underneath.
     const iso=state.iso3d;
     if (!iso) return;
     const key=event.key;

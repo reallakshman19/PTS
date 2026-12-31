@@ -1,3 +1,4 @@
+import {isoSourceGraphic} from './isoSourceGraphic.js';
 import { isoSupportPresentation } from '../../../src/iso3d/isoSupportPresentation.js';
 import { selectIsoCanvasTarget } from './isoCanvasGestureActions.js';
 import { openIsoDrawer } from './isoPresentation.js';
@@ -13,9 +14,11 @@ export function isoExplorerRecords(doc,up='Z') {
  for(const s of doc.segments){
   const a=nodes.get(s.startNodeId),b=nodes.get(s.endNodeId),len=a&&b?Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z):null;
   const kind=s.type==='PIPE'?'spans':'fittings';
-  const title=`${s.id} · ${s.meta?.designation??s.type}`;
-  const detail=`${fmt(s.diameter)} × ${fmt(s.thickness)} mm${s.schedule?` · Sch ${s.schedule}`:''} · ${fmt(len)} mm${s.meta?.arc||s.type!=='PIPE'?' chord':''}`;
-  rows[kind].push({id:s.id,kind:'segment',title,detail,search:`${title} ${detail} ${s.meta?.nps??''} ${s.material??''} ${s.meta?.lineNo??''}`.toLowerCase()});
+  const graphic=isoSourceGraphic(doc,s),subtype=s.meta?.subtype??s.meta?.component?.subtype??graphic?.subtype,schedule=s.meta?.schedule??s.schedule;
+  const title=`${s.id} · ${s.meta?.designation??s.type}${kind==='fittings'&&subtype?` · ${subtype}`:''}`;
+  const end=graphic?.flangeFace?` · Face ${graphic.flangeFace}`:graphic?.endType?` · ${graphic.endType}`:'';
+  const detail=`${fmt(s.diameter)} × ${fmt(s.thickness)} mm${schedule?` · Sch ${schedule}`:''} · ${fmt(len)} mm${s.meta?.arc||s.type!=='PIPE'?' chord':''}${end}`;
+  rows[kind].push({id:s.id,kind:'segment',title,detail,search:`${title} ${detail} ${s.meta?.nps??''} ${s.material??''} ${s.meta?.lineNo??''} ${s.meta?.catalogRowId??''} ${s.meta?.sourceComponentId??''}`.toLowerCase()});
  }
  for(const n of doc.nodes){
   const kind=n.meta?.fittingKind?String(n.meta.fittingKind):'Node';
