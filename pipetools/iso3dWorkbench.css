@@ -1825,3 +1825,35 @@ body:has(.app-shell[data-active-module="3D Iso Draw"]) {
 .iso-pdf-settings [data-iso-pdf-reset] { margin-inline-end: auto; }
 .iso-pdf-settings [data-iso-pdf-submit] { background: var(--active-surface); border-color: var(--active-ring); }
 .iso-pdf-settings :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Professional CAD explorer: scoped, bounded, independent of model data. */
+.iso-left-explorer { display:flex; flex-direction:column; min-width:0;min-height:0;gap:6px;padding:7px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--canvas-bg); color:var(--text); }
+.iso-explorer-head { display:flex;gap:5px;align-items:center;justify-content:space-between;font-size:12px; }
+.iso-explorer-head strong { flex:1;min-width:0; }.iso-explorer-head small{ white-space:nowrap; color:var(--muted);font-size:11px; }
+.iso-explorer-class {padding:5px 6px;border:1px solid var(--line);border-radius:6px;color:var(--muted);font-size:11px;overflow-wrap:anywhere;}
+.iso-left-explorer input { min-width:0;width:100%;box-sizing:border-box;padding:6px 7px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text);font:inherit; }
+.iso-explorer-filters {display:flex;flex-wrap:wrap;gap:3px;}.iso-explorer-filters [aria-pressed="true"] {border-color:var(--iso-pipe);color:var(--iso-pipe);background:color-mix(in srgb,var(--iso-pipe) 12%,var(--canvas-bg));}
+.iso-explorer-scroll {min-height:0;overflow:auto;overscroll-behavior:contain;}.iso-explorer-scroll details {margin-bottom:5px;}.iso-explorer-scroll summary {font-size:11px;color:var(--iso-pipe);font-weight:600;cursor:pointer;padding:4px 0;}
+.iso-explorer-row {display:block;text-align:left;color:inherit;background:color-mix(in srgb,var(--canvas-bg) 94%,var(--text));border:1px solid transparent;border-radius:5px;padding:5px 6px;width:100%;min-width:0;font-size:12px;cursor:pointer;}.iso-explorer-row span,.iso-explorer-row small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.iso-explorer-row small,.iso-explorer-empty {color:var(--muted);font-size:10px;}.iso-explorer-row.is-selected {border-color:#facc15;background:color-mix(in srgb,#facc15 10%,var(--canvas-bg));}.iso-explorer-row:focus-visible {outline:1px solid var(--iso-pipe);}
+@media(min-width:1280px) and (pointer:fine){
+ .iso-workbench[data-iso-explorer-open="true"][data-iso-table="closed"][data-iso-side-hidden="false"]:not([data-iso-inspector-floating="true"]) {grid-template-columns: minmax(190px,216px) minmax(0,1fr) clamp(230px,var(--iso-inspector-width,clamp(230px,24vw,355px)),45%);}
+ .iso-workbench[data-iso-explorer-open="true"][data-iso-table="closed"][data-iso-side-hidden="true"]:not([data-iso-inspector-floating="true"]) {grid-template-columns:minmax(190px,216px) minmax(0,1fr) auto;}
+ .iso-workbench[data-iso-explorer-open="true"][data-iso-table="closed"][data-iso-inspector-floating="true"]{grid-template-columns:minmax(190px,216px) minmax(0,1fr);}
+ .iso-workbench[data-iso-explorer-open="true"][data-iso-table="closed"] .iso-left-explorer{grid-area:3/1;}
+ .iso-workbench[data-iso-explorer-open="true"][data-iso-table="closed"] .iso-canvas-host{grid-area:3/2;}
+ .iso-workbench[data-iso-explorer-open="true"][data-iso-table="closed"]:not([data-iso-inspector-floating="true"]) .iso-side-col{grid-area:3/3;}
+}
+@media(max-width:1279px),(pointer:coarse){
+ .iso-workbench .iso-left-explorer{position:absolute;z-index:24;inset:6px auto 6px 6px;width:min(310px,calc(100% - 12px));box-shadow:0 8px 25px #0006;}
+ .iso-explorer-toggle span{display:none;}
+}
+.iso-context-popup { position:fixed; z-index:80; display:flex;flex-direction:column;gap:2px;min-width:205px; max-width:min(285px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;padding:5px;border:1px solid var(--iso-pipe);border-radius:9px;background:var(--canvas-bg);box-shadow:0 10px 30px #0009;color:var(--text);font-size:12px; }
+.iso-context-popup header{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--iso-pipe);padding:3px 5px;border-bottom:1px solid var(--line);}
+.iso-context-popup button{font:inherit;background:none;color:inherit;border:1px solid transparent;text-align:left;padding:6px 8px;border-radius:5px;cursor:pointer;}.iso-context-popup button:is(:hover,:focus-visible){border-color:var(--iso-pipe);background:color-mix(in srgb,var(--iso-pipe) 12%,var(--canvas-bg));outline:0;}.iso-context-popup button.is-danger{color:var(--danger);}.iso-context-popup .iso-ctx-close{padding:2px 4px;}
+/* Desktop CAD density. Keep the touch targets at their existing physical size. */
+@media(min-width:1280px) and (pointer:fine){
+ .iso-strip .seg-btn{min-height:28px;padding-block:3px;padding-inline:6px;font-size:11px;}
+ .iso-view-controls :is(.iso-hud-btn,.iso-hud-select){min-height:29px;padding-block:3px;font-size:11px;}
+ .iso-workbench .iso-side-col:not([hidden]) .iso-drawer-tabs{grid-template-columns:repeat(3,minmax(0,1fr));}
+ .iso-workbench .iso-side-col:not([hidden]) .iso-drawer-tabs>.iso-dtab{grid-column:auto!important;padding:5px 3px;min-width:0;font-size:11px;}
+}

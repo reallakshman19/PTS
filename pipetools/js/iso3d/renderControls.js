@@ -20,6 +20,7 @@ function renderIsoCanvasHudHtml(iso,tableOpen=false) {
   const viewPreset = Object.entries(ISO_VIEW_PRESETS).find(([,p])=>p.yawDeg===iso.camera.yawDeg && p.pitchDeg===iso.camera.pitchDeg)?.[0];
   return `<div class="iso-view-controls" role="toolbar" aria-label="Drawing view">
     <div class="iso-zoom-controls" role="group" aria-label="Camera">
+      <button type="button" class="iso-hud-btn iso-explorer-toggle" data-iso-explorer-toggle aria-controls="iso-left-explorer" aria-expanded="false" title="Property Explorer" aria-label="Toggle Property Explorer">◧ <span>Explorer</span></button>
       <button type="button" class="iso-hud-btn" data-iso-zoom="out" aria-label="Zoom out">−</button>
       <button type="button" class="iso-hud-btn" data-iso-zoom="in" aria-label="Zoom in">+</button>
       <button type="button" class="iso-hud-btn" data-iso-action="fit">Fit</button>

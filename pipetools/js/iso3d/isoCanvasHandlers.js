@@ -140,7 +140,7 @@ export function bindIsoCanvasStage(canvasHost, state, onMutate, rerender) {
       dispatch(hit,action);
     },
     onDouble: hit => dispatch(hit,secondaryIsoAction(state.iso3d,hit)),
-    onContext: hit => { if (!currentIsoProcessPick(state.iso3d)) dispatch(hit,'context'); },
+    onContext: (hit,point) => { if (!currentIsoProcessPick(state.iso3d)) {canvasHost._isoContextAnchor=point;dispatch(hit,'context');} },
   });
 
   canvasHost._isoDisposeNavigationKeys=bindIsoNavigationKeys(canvasHost,state,rerender);

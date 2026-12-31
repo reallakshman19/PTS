@@ -1,7 +1,9 @@
+import { isoExplorerShellHtml } from './isoLeftExplorer.js';
 import { isoInspectorShellHtml } from './isoInspectorLayout.js';
 
 export function shellSkeletonHtml() {
   return `<div class="iso-workbench" data-iso3d-workbench>
+    ${isoExplorerShellHtml()}
     <div class="iso-main-col">
       <div class="iso-drawing-stage">
         <div data-iso-hud-slot></div>
@@ -18,6 +20,7 @@ export function shellSkeletonHtml() {
       </div>
     </div>
     ${isoInspectorShellHtml()}
+    <div class="iso-context-popup" data-iso-context-menu role="menu" aria-label="Context actions" hidden></div>
     <aside id="iso-model-table" class="iso-model-table" data-iso-model-table aria-label="Model and inputs table" hidden></aside>
     <aside class="iso-bulk-floating" data-iso-bulk-popup popover="manual" aria-label="Floating bulk editor" hidden></aside>
   </div>`;

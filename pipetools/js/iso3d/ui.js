@@ -24,12 +24,14 @@ import { bindIsoOverlayReadouts, renderIsoOverlayReadouts } from './isoOverlayRe
 import { bindIsoInspectorLayout, renderIsoInspectorTabs } from './isoInspectorLayout.js';
 import {renderIsoModelReview,bindIsoModelReview,disposeIsoModelReview} from './isoModelReviewPanel.js';
 import { shellSkeletonHtml } from './isoWorkbenchShell.js';
+import { renderIsoLeftExplorer } from './isoLeftExplorer.js';
+import { renderIsoContextPopup } from './isoContextPopup.js';
 import { bindIsoBulkFixPanel, renderIsoBulkPopup, syncIsoBulkPopup } from './isoBulkFixPanel.js';
 
 export function disposeIso3d(state) {
   const canvas=document.getElementById('iso3d-canvas-host');
   canvas?._isoCancelPointer?.(); canvas?._isoDisconnectResize?.(); canvas?._isoDisposePointer?.(); canvas?._isoDisposeBreakpoint?.();
-  canvas?._isoDisposeKeyboardViewport?.(); canvas?._isoDisposeNavigationKeys?.();
+  canvas?._isoDisposeKeyboardViewport?.(); canvas?._isoDisposeNavigationKeys?.(); canvas?._isoDisposeExplorer?.(); canvas?._isoDisposeContext?.();
   document.querySelector('[data-iso-bulk-popup]')?._isoBulkResize?.abort();
   disposeIsoModelReview(state);
   disposeIsoPdfExport(state);
@@ -88,7 +90,9 @@ export function renderIso3dMain(state, actions) {
   canvasHost._isoProj = renderIsoCanvasSvg(canvasHost, iso);
 
   const hud=host.querySelector('[data-iso-bottom-hud]'), body=hud.querySelector('[data-iso-hud-body]');
-  const context=isoBottomHudContext(iso), markup=renderIsoBottomHud(iso,context);
+  const popupOpen=renderIsoContextPopup(host,state,rerender);
+  const hudIso=popupOpen?{...iso,gestureContext:null}:iso;
+  const context=isoBottomHudContext(hudIso), markup=renderIsoBottomHud(hudIso,context);
   // Gesture and placement edits already update the live form in their input handlers.
   const typing = focus?.hudKey===context.key && focus.el.matches('[data-iso-gesture-field], [data-iso-placement-length], [data-iso-custom-field], [data-iso-branch-reach], [data-iso-gap-value], [data-iso-gesture-normal], [data-iso-gesture-spring], [data-iso-gesture-friction], [data-iso-gesture-shoe]');
   hud.dataset.isoHudState=context.mode;
@@ -155,5 +159,6 @@ export function renderIso3dMain(state, actions) {
   drawerHost.scrollTop = prevDrawerScroll;
   bindIsoInspectorLayout(workbench,drawer);
   renderIsoModelTable(host,state,onMutate,rerender);
+  renderIsoLeftExplorer(host,state,topo,rerender);
   restoreIsoInput(host, focus);
 }

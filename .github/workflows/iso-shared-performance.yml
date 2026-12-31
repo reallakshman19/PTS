@@ -5,6 +5,7 @@ on:
       - 'pipetools/js/iso3d/**'
       - 'docs/iso-draw/shared-performance-core.json'
       - 'tests/iso-shared-*.mjs'
+      - 'tests/iso-paired-viewport-ready.mjs'
       - 'tests/fixtures/iso-performance/**'
       - '.github/workflows/iso-shared-performance.yml'
   workflow_dispatch:

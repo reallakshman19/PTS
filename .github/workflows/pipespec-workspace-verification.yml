@@ -117,6 +117,14 @@ jobs:
           ISO_ANALYSIS_RUNTIME_ROOT: 'D:/pipespec-workspace/full-analysis-runtime'
           ISO_STAGE_EVIDENCE: 'D:/pipespec-workspace/model-only'
         run: node tests/iso-model-handover-browser.mjs
+      - name: Professional CAD explorer, context gestures and physical-data custody
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          ISO_STAGE_EVIDENCE: 'D:/pipespec-workspace/iso-professional-ux'
+        run: |
+          node --test tests/iso-professional-ux.test.mjs
+          node tests/iso-professional-ux-browser.mjs
       - name: Other tab positive control — 3D Stress and Network actual engineering walkthrough
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
@@ -152,4 +160,5 @@ jobs:
             D:/pipespec-workspace/shoe-bearing/*
             D:/pipespec-workspace/model-only/*
             D:/pipespec-workspace/network-model-only/*
+            D:/pipespec-workspace/iso-professional-ux/*
             D:/pipespec-workspace/full-analysis-rust/*

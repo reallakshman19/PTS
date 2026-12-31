@@ -73,12 +73,10 @@ export function bindIsoDesktopActions(canvasHost, getCtx, handlers) {
 
   canvasHost.addEventListener('contextmenu', (e) => {
     if (e.target?.closest?.('.iso-canvas-hud')) return;
-    if(canvasHost._isoRightDrag){e.preventDefault();canvasHost._isoRightDrag=false;return;}
-    const hit = hitAtCanvasEvent(canvasHost, getCtx, e)?.hit;
-    if (!hit) return;
+    // Native contextmenu is platform-timed (often before right-drag motion).
+    // The pointer owner opens the CAD menu only on a confirmed short release;
+    // touch hold and the context-menu keyboard action use that same owner.
     e.preventDefault();
-    if (e.pointerType === 'touch' || e.sourceCapabilities?.firesTouchEvents) return;
-    handlers.onContext(hit);
   });
 
   canvasHost.addEventListener('wheel', (e) => {

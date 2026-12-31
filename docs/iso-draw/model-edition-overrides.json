@@ -5,8 +5,14 @@
     {
       "path": "pipetools/js/iso3d/ui.js",
       "sharedSha256": "b45675bafcf73e193bd2becd65e9f6175ed0335a2fe3b4c6b630d1cd8bf90135",
-      "modelOnlySha256": "547ecde56d3815fd204c56a172f241f2de952c4c22831a1228d477e5b88a89b1",
-      "reason": "Remove analysis dispatch, result panels and workers from the PipeTools modelling edition; retained shared canvas and catalogue modules remain byte-identical."
+      "modelOnlySha256": "0ac702b592a80c2e6b5362c9b6e3ce104b676b07e58c3bb99b69030177d0aa06",
+      "reason": "Model-only rendering plus professional property explorer and cursor context menu; all solver and result dispatch remains excluded."
+    },
+    {
+      "path": "pipetools/js/iso3d/isoCanvasHandlers.js",
+      "sharedSha256": "fe913acb5b00720a92194b2eabd4c26ef9bc18547dee9c2ffee1f6b6666bdad8",
+      "modelOnlySha256": "361986b18134e426ce7fd8388b05a31071da93104da4eb7014df817d8a57a8d9",
+      "reason": "PTS-only pointer context anchoring; preserve shared selection, culling, camera/gesture data and model commits. Simplified Analysis remains unchanged."
     }
   ]
 }

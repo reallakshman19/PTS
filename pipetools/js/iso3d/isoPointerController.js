@@ -3,7 +3,7 @@ import { screenDeltaToWorldAxis } from '../../../src/iso3d/isoCamera.js';
 import { canDragDrawNode } from '../../../src/iso3d/isoEditGuard.js';
 import { bindIsoDesktopActions } from './isoDesktopActions.js';
 import { hitAtCanvasEvent, viewDims } from './isoCanvasHit.js';
-import { isoCtrlDragNode } from './isoCanvasGestureActions.js';
+import { isoCanvasSelection, isoCtrlDragNode } from './isoCanvasGestureActions.js';
 
 const DOUBLE_TAP_PX = 18;
 const hitKey = hit => `${hit.kind}:${hit.seg?.id ?? hit.node?.id ?? ''}:${hit.role ?? ''}`;
@@ -85,7 +85,7 @@ export function bindIsoPointerController(host, getCtx, handlers) {
       clearTap();
       capture.held = true;
       heldPosition = { x:capture.x, y:capture.y };
-      handlers.onContext(hit);
+      handlers.onContext(hit,{x:capture.x,y:capture.y});
     }, settings.holdMs);
     if (!nav) host.focus({ preventScroll:true });
   });
@@ -139,7 +139,13 @@ export function bindIsoPointerController(host, getCtx, handlers) {
     clearHold();
     const current = pointer;
     pointer = null;
-    if (current.held || current.nav) return;
+    if (current.held) return;
+    if (current.nav) {
+      // Chromium may fire contextmenu on right button DOWN. Make the user
+      // decision only on release, after the drag threshold is known.
+      if(current.button===2&&!current.moved)handlers.onContext(current.hit,{x:event.clientX,y:event.clientY});
+      return;
+    }
     const { iso } = getCtx();
     if (current.moved) {
       if (current.preview && iso.editMode && iso.doc.nodes === current.nodes && iso.doc.segments === current.segments) {
@@ -175,7 +181,10 @@ export function bindIsoPointerController(host, getCtx, handlers) {
 
   host.addEventListener('pointercancel', cancel);
   host.addEventListener('lostpointercapture', event => { if (pointers.has(event.pointerId)) cancel(); });
-  host.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(); });
+  host.addEventListener('keydown', event => {
+    if (event.key === 'Escape') cancel();
+    if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'){event.preventDefault();clearTap();const r=host.getBoundingClientRect();handlers.onContext(isoCanvasSelection(getCtx().iso),{x:r.left+r.width/2,y:r.top+r.height/2});}
+  });
   host.addEventListener('focusout', event => { if (!host.contains(event.relatedTarget)) cancel(); });
-  bindIsoDesktopActions(host, getCtx, { ...handlers, onContext:hit => { clearTap(); handlers.onContext(hit); } });
+  bindIsoDesktopActions(host, getCtx, { ...handlers, onContext:(hit,point) => { clearTap(); handlers.onContext(hit,point); } });
 }
