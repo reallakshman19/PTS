@@ -28,6 +28,8 @@ for(const side of sides){
  await p.locator('[data-iso-action="import-uxml"]').first().click();await (await ch).setFiles(file);
  await p.waitForFunction(n=>document.querySelector('#iso3d-canvas-host')._isoProj?.segProj.length===n,n,{timeout:120000});
  await p.locator('[data-iso-color-mode]').selectOption('pressure');
+ await p.locator('[data-iso-legend="pressure"]').waitFor({timeout:20000});
+ await p.waitForFunction(()=>document.querySelector('#iso3d-svg .iso-base-pipes > [data-seg-id] line')?.getAttribute('stroke')==='#64748b',null,{timeout:20000});
  const read=()=>p.evaluate(()=>{const h=document.querySelector('#iso3d-canvas-host');return{receipt:h._isoCullingReceipt,projected:h._isoProj.segProj.length,nodes:h._isoProj.nodeProj.size,rendered:h.querySelectorAll('.iso-base-pipes > [data-seg-id]').length,view:h._isoProj.view}});
  results[side]={initial:await read(),zoom:[],initialVisibleIds:await p.evaluate(()=>[...document.querySelectorAll('#iso3d-svg .iso-base-pipes > [data-seg-id]')].map(g=>g.dataset.segId))};
  for(let i=0;i<6;i++){

@@ -45,11 +45,16 @@ function renderIsoCanvasHudHtml(iso,tableOpen=false) {
 }
 
 export function renderIsoCanvasHud(slot,iso,tableOpen) {
+  const markup=renderIsoCanvasHudHtml(iso,tableOpen);
+  // An async catalogue/material refresh must not replace an unchanged
+  // select while its user change event is still pending.
+  if(slot._isoHudMarkup===markup&&slot.firstElementChild)return;
+  slot._isoHudMarkup=markup;
   const previous=slot.querySelector('[data-iso-label-menu]');
   const open=Boolean(previous?.open);
   const focus=slot.ownerDocument.activeElement;
   const field=previous?.contains(focus)?focus.dataset.isoLabelField:null;
-  slot.innerHTML=renderIsoCanvasHudHtml(iso,tableOpen);
+  slot.innerHTML=markup;
   if(!open)return;
   const menu=slot.querySelector('[data-iso-label-menu]');
   menu.open=true;
@@ -62,32 +67,35 @@ export function bindIsoStageControls(host, state, rerender, persistView) {
     const ch = host.querySelector('#iso3d-canvas-host');
     if (ch) scheduleIsoCanvasRedraw(ch, () => state.iso3d);
   };
+  // The HUD now survives identical re-renders. Replace, never accumulate,
+  // event handlers on its persistent controls.
+  const bind=(element,event,handler)=>{if(element)element['on'+event]=handler;};
   const viewSize = () => getIsoCanvasViewport(host.querySelector('#iso3d-canvas-host'));
-  host.querySelector('[data-iso-action="fit"]')?.addEventListener('click', () => {
+  bind(host.querySelector('[data-iso-action="fit"]'),'click', () => {
     const pts = (host.querySelector('#iso3d-canvas-host')?._isoRenderNodes ?? state.iso3d.doc.nodes).map((n) => [n.x, n.y, n.z]);
     state.iso3d = { ...state.iso3d, camera: fitCameraToPoints(pts, state.iso3d.camera, viewSize()) };
     redrawCanvas();
   });
-  host.querySelectorAll('[data-iso-zoom]').forEach((b) => b.addEventListener('click', () => {
+  host.querySelectorAll('[data-iso-zoom]').forEach((b) => bind(b,'click', () => {
     const f = b.dataset.isoZoom === 'in' ? 1.2 : 0.82;
     state.iso3d = { ...state.iso3d, camera: { ...state.iso3d.camera, zoom: Math.max(0.01, Math.min(2.5, state.iso3d.camera.zoom * f)) } };
     redrawCanvas();
   }));
-  host.querySelectorAll('[data-iso-overlay-btn]').forEach((b) => b.addEventListener('click', () => {
+  host.querySelectorAll('[data-iso-overlay-btn]').forEach((b) => bind(b,'click', () => {
     const k = b.dataset.isoOverlayBtn;
     state.iso3d = { ...state.iso3d, overlay: { ...state.iso3d.overlay, [k]: !state.iso3d.overlay[k] } };
     rerender();
   }));
-  host.querySelector('[data-iso-color-mode]')?.addEventListener('change', (e) => {
+  bind(host.querySelector('[data-iso-color-mode]'),'change', (e) => {
     state.iso3d = { ...state.iso3d, overlay: { ...state.iso3d.overlay, colorMode: normalizeIsoModelColor(e.target.value), heatmap: true } };
     rerender();
   });
   const labelMenu=host.querySelector('[data-iso-label-menu]');
-  labelMenu?.querySelector('summary').addEventListener('click',event=>{
+  bind(labelMenu?.querySelector('summary'),'click',event=>{
     event.preventDefault();
     labelMenu.open=!labelMenu.open;
   });
-  labelMenu?.addEventListener('change',event=>{
+  bind(labelMenu,'change',event=>{
     if(!event.target.dataset.isoLabelField)return;
     const labelFields=[...labelMenu.querySelectorAll('[data-iso-label-field]:checked')].map(input=>input.dataset.isoLabelField);
     state.iso3d={...state.iso3d,overlay:{...state.iso3d.overlay,labelFields}};
@@ -99,17 +107,17 @@ export function bindIsoStageControls(host, state, rerender, persistView) {
   if(workbench)workbench.onpointerdown=event=>{
     if(labelMenu?.open&&!labelMenu.contains(event.target))labelMenu.open=false;
   };
-  labelMenu?.addEventListener('keydown',event=>{
+  bind(labelMenu,'keydown',event=>{
     if(event.key!=='Escape'||!labelMenu.open)return;
     event.stopPropagation();
     labelMenu.open=false;
     labelMenu.querySelector('summary').focus({preventScroll:true});
   });
-  host.querySelector('[data-iso-sel-color]')?.addEventListener('input', (e) => {
+  bind(host.querySelector('[data-iso-sel-color]'),'input', (e) => {
     state.iso3d = { ...state.iso3d, selectionColor: e.target.value };
     redrawCanvas();
   });
-  host.querySelector('[data-iso-view]')?.addEventListener('change', event => {
+  bind(host.querySelector('[data-iso-view]'),'change', event => {
     const preset = ISO_VIEW_PRESETS[event.currentTarget.value];
     if (!preset) return;
     const pts = (host.querySelector('#iso3d-canvas-host')?._isoRenderNodes ?? state.iso3d.doc.nodes).map((n) => [n.x, n.y, n.z]);
@@ -129,12 +137,12 @@ export function bindIsoStageControls(host, state, rerender, persistView) {
     state.iso3d = toggleIsoEditing(state.iso3d);
     rerender();
   }; });
-  host.querySelector('[data-iso-close-drawer]')?.addEventListener('click', () => {
+  bind(host.querySelector('[data-iso-close-drawer]'),'click', () => {
     const iso=state.iso3d;
     state.iso3d = {...closeIsoDrawer(iso),...(iso.processPick ? {processPick:null,infoBanner:null} : {})};
     rerender();
   });
-  host.querySelector('[data-iso-side-toggle]')?.addEventListener('click', () => {
+  bind(host.querySelector('[data-iso-side-toggle]'),'click', () => {
     const iso=state.iso3d;
     state.iso3d = { ...iso, sidePanelHidden: host.querySelector('[data-iso3d-workbench]').dataset.isoDetails==='true' || !iso.sidePanelHidden, hudMoreKey:null,
       ...(iso.processPick ? {processPick:null,infoBanner:null} : {}) };

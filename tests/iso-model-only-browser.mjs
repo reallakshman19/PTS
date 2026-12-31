@@ -40,6 +40,8 @@ async function author(viewport){
   assert.ok(workers.some(w=>w.includes('isoModelClashWorker.js')));
   assert.equal(await p.locator('[data-iso-open="solver"],[data-iso-open="results"],[data-iso-run-solve],[data-iso-solver-select],[data-iso-export-results]').count(),0);
   const colors=await l('[data-iso-color-mode]').locator('option').evaluateAll(os=>os.map(o=>o.value));assert.deepEqual(colors,['geometry','temp','temp2','pressure','material']);
+  await l('[data-iso-color-mode]').selectOption('pressure');await l('[data-iso-legend="pressure"]').waitFor();
+  assert.equal(await l('#iso3d-svg .iso-base-pipes > [data-seg-id] line').getAttribute('stroke'),'#38bdf8');
   const raw=await save('[data-iso-action="save-project"]',tag+'-project.json'),project=JSON.parse(raw);
   assert.equal(project.doc.segments.length,1);assert.deepEqual(project.doc.nodes.map(n=>[n.x,n.y,n.z]),[[0,0,0],[2000,0,0]]);
   assert.equal(project.doc.nodes[0].restraint,'ANCHOR');assert.equal(project.doc.segments[0].material,'Carbon Steel');
