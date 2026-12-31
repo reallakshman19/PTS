@@ -11,7 +11,7 @@ export async function exerciseCorrectiveFit(page,workspace){
  const $=s=>page.locator(s),wait=()=>page.waitForTimeout(130);
  const select=async(s,v)=>{await $(s).selectOption(v);await wait();};
  const edit=async(s,v)=>{await $(s).fill(String(v));await $(s).press('Tab');await wait();};
- const mode=async id=>{await $('[data-span-mode="'+id+'"]').click();await wait();};
+ const mode=async id=>{if(await $('#span-mode-select').isVisible())await $('#span-mode-select').selectOption(id);else await $('[data-span-mode="'+id+'"]').click();await wait();};
  const field=k=>'[data-fit-field="'+k+'"]';
  const fixture={...handSamples[4].input,service:'CUSTOM',customFluidDensityKgM3:1000,continuousSpansCsv:'2,4',supportLayoutMode:'EXPLICIT',supportPositionsCsv:'0,2,6',overhangM:0,fitCases:{},frequencyElementsPerSpan:12};
  const file=path.join(workspace,'corrective-fit-input.project.json');

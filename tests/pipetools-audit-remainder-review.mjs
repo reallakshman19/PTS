@@ -63,7 +63,7 @@ export async function runAuditRemainderReview(browser,origin,out){
    if(width===390)await check('UI-18 mobile Span containment',async()=>{
     await page.locator('#mobile-module-trigger').click();
     await page.locator('[data-module="Pipe Span"]').click();await page.locator('[data-span-workstation]').waitFor();
-    await page.locator('[data-span-mode="analysis"]').click();
+    await page.locator('#span-mode-select').selectOption('analysis');
     await page.locator('.pipe-span-physical-drawing svg').waitFor();
     const before=await page.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,workstation:document.querySelector('[data-span-workstation]').getBoundingClientRect().width}));
     await page.locator('#span-zoom-in').click();await page.locator('#span-fit').click();

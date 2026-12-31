@@ -11,7 +11,7 @@ export function spanViewState(state){
   if(!views.has(state))views.set(state,{mode:'analysis',editor:'pipe',result:'reactions',inputCollapsed:false,mobileInputs:false,mobileResults:false,diagram:null,diagramExplicit:false,zoom:'1',fit:false,pan:false,support:'',station:0,details:new Set(),scroll:{}});
   return views.get(state);
 }
-const tabs=(name,items)=>'<div class="span-tabs span-'+name+'-tabs" role="tablist" aria-label="'+name+'">'+items.map(([id,label])=>'<button type="button" role="tab" data-span-'+name+'="'+id+'" '+(id==='compare'&&name==='mode'?'id="span-case-compare" ':'')+'aria-selected="false" aria-controls="span-'+name+'-'+id+'">'+label+'</button>').join('')+'</div>';
+const tabs=(name,items)=>'<div class="span-tabs span-'+name+'-tabs" role="tablist" aria-label="'+name+'">'+items.map(([id,label])=>'<button type="button" role="tab" data-span-'+name+'="'+id+'" '+(id==='compare'&&name==='mode'?'id="span-case-compare" ':'')+'aria-selected="false" aria-controls="span-'+name+'-'+id+'">'+label+'</button>').join('')+'</div>'+(name==='mode'?'<label class="span-mobile-mode">Study <select id="span-mode-select" aria-label="Study mode">'+items.map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('')+'</select></label>':'');
 const panel=(name,id,body)=>'<section id="span-'+name+'-'+id+'" data-span-'+name+'-panel="'+id+'" role="tabpanel" hidden>'+body+'</section>';
 const metric=(label,value,unit,sub='')=>'<div class="span-metric" title="'+esc([label,value+' '+unit,sub].filter(Boolean).join(' · '))+'"><span>'+esc(label)+'</span><div class="span-metric-value"><strong>'+esc(value)+' <small>'+esc(unit)+'</small></strong>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div></div>';
 const kv=(label,value)=>'<div class="span-result-line"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';
@@ -40,7 +40,7 @@ export function renderSpanLayout(o){
   const diagnostics=renderDiagnostics(analysis,s,r);
   const sizingDiagnostics='<div class="span-result-grid">'+kv('Sizing status',result.status)+kv('Geometry basis',result.engineering?.geometryBasis??'—')+kv('Modulus basis',result.engineering?.modulusSource??'—')+'</div>'+((result.warnings??[]).filter(w=>!legacy.test(w)).map(w=>'<p class="span-warning">'+esc(w)+'</p>').join(''));
   const sizingKpis='<div class="span-kpis" data-span-scope="sizing" hidden>'+metric('Screening spacing',fmt(result.governingSpanM),'m',result.sizingQualification==='EMPIRICAL_SCREENING_ONLY'?'Average · empirical only':input.beamMethod)+metric('Minimum across methods',fmt(result.leastAllowableSpanM),'m')+metric('QMS reference only',fmt(result.qmsReferenceM),'m',result.qmsReferenceStatus??'UNAVAILABLE')+metric('Active weight',fmt(result.totalWeightNPerM),'N/m')+'<button type="button" class="span-status" data-span-open-diagnostics><span>Sizing status</span><strong>'+esc(result.status==='HOLD'?'HOLD — incomplete density':result.status==='CALCULATED'?(result.sizingQualification==='EMPIRICAL_SCREENING_ONLY'?'Empirical screening':'Calculated screening'):'Review input')+'</strong></button></div>';
-  return '<div class="pipe-span-shell span-workstation no-calculator-rail" data-span-workstation><section class="pipe-span-main">'+toolbar+'<div class="span-overview-row" data-span-overview-row>'+tabs('mode',modes)+'<div class="span-kpis" data-span-scope="physical">'+metric('Base span screen',fmt(result.governingSpanM),'m',result.sizingQualification==='EMPIRICAL_SCREENING_ONLY'?'Average · empirical only':input.beamMethod)+metric('Longest support bay',fmt(s.longest),'m')+metric('Peak bending stress',fmt(s.stress,2),'MPa',Number.isFinite(s.util)?fmt(s.util*100,1)+'% utilization':'')+metric('Peak deflection',fmt(s.deflection),'mm', 'Limit '+fmt(result.constants.allowableDeflectionMm,1)+' mm')+
+  return '<div class="pipe-span-shell span-workstation no-calculator-rail" data-span-workstation><section class="pipe-span-main">'+toolbar+'<div class="span-overview-row" data-span-overview-row>'+tabs('mode',modes)+'<div class="span-kpis" data-span-scope="physical">'+metric('Sizing screen (not actual bay)',fmt(result.governingSpanM),'m',result.sizingQualification==='EMPIRICAL_SCREENING_ONLY'?'Average · empirical only':input.beamMethod)+metric('Longest support bay',fmt(s.longest),'m')+metric('Peak bending stress',fmt(s.stress,2),'MPa',Number.isFinite(s.util)?fmt(s.util*100,1)+'% utilization':'')+metric('Peak deflection',fmt(s.deflection),'mm', 'Limit '+fmt(result.constants.allowableDeflectionMm,1)+' mm')+
     '<button type="button" id="span-diagnostic-shortcut" class="span-status '+(!s.calculated||s.exceed||s.bearing||s.lifted||s.alerts.length?'span-attention':'')+'" data-span-solution="'+esc(s.status)+'" data-limits-exceeded="'+s.exceed+'"><span>Beam status</span><strong>'+esc(status)+'</strong><small>'+diagCount+' diagnostics</small></button></div>'+sizingKpis+'</div><div class="pipe-span-scroll span-scroll">'+
     (result.status==='HOLD'?'<div class="span-limit-strip" role="status">⚠ '+esc(result.warnings.find(w=>w.startsWith('HOLD:'))??'Density input incomplete.')+'</div>':'')+
     (s.exceed?'<div class="span-limit-strip" data-span-scope="physical" role="status">⚠ Selected bending / deflection / combined stress limit exceeded <button type="button" data-span-open-diagnostics>Details</button></div>':'')+
@@ -77,6 +77,7 @@ export function bindSpanLayout(host,view,analysis,renderCases,renderVibration=()
     for(const p of all('[data-span-'+kind+'-panel]'))p.hidden=p.getAttribute('data-span-'+kind+'-panel')!==id;
     if(kind==='mode'){
       root.dataset.activeMode=id;
+      const modeSelect=$('#span-mode-select');if(modeSelect)modeSelect.value=id;
       for(const el of all('[data-span-scope]'))el.hidden=el.dataset.spanScope==='sizing'?id!=='sizing':id==='sizing';
       for(const [group,entries] of [['editor',editors],['result',results]]){
         for(const b of all('[data-span-'+group+']'))b.hidden=!allowed(group,b.getAttribute('data-span-'+group));
@@ -96,6 +97,7 @@ export function bindSpanLayout(host,view,analysis,renderCases,renderVibration=()
     }
     toggle(kind,view[kind],items);
   }
+  on('#span-mode-select','change',e=>toggle('mode',e.currentTarget.value,modes));
   const syncDrawers=()=>{
     root.dataset.inputCollapsed=String(view.inputCollapsed);
     const collapsed=view.resultsCollapsed??compact();

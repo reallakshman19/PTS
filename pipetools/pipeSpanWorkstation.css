@@ -341,3 +341,14 @@ html[data-theme=dark] .span-status.span-attention strong,html[data-theme=dark] .
  .span-workstation .span-drawing-tools .span-tool-row,.span-workstation .span-drawing-tools .span-diagram-tabs {flex-wrap:wrap;max-width:100%;padding-right:3px}
  .span-workstation #span-mode-analysis [data-span-live-drawing] {min-height:325px}
 }
+
+/* Every study is discoverable without a horizontally clipped mode ribbon. */
+.span-workstation .span-mobile-mode {display:none}
+@media(min-width:1200px) and (max-width:1450px){
+ .span-workstation .span-mode-tabs {flex-wrap:wrap;overflow:visible;align-content:center}
+}
+@media(max-width:760px){
+ .span-workstation .span-mode-tabs {display:none}
+ .span-workstation .span-mobile-mode {display:flex;align-items:center;gap:6px;padding:2px 4px;font-weight:600;min-width:0}
+ .span-workstation .span-mobile-mode select {flex:1;min-width:0;max-width:100%;padding:5px 8px}
+}
