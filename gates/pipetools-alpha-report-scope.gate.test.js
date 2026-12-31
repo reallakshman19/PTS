@@ -28,3 +28,13 @@ test('RP-02: summary and full receipt preserve scope, distinguish reference not 
  assert.ok(!('values' in compact.activeProjectValidation.workspaces[0].rows[0]));
  assert.equal(full.currentInputsSeparateFromValidationSnapshot,true);
 });
+
+test('RP-03: historical receipt is identified at its own heading with timestamp',async()=>{
+ const {renderProjectValidation}=await import('../pipetools/js/reports/projectValidationView.js');
+ const r={...report,workspaces:[{...report.workspaces[0],reactions:{},sourceWarnings:[]}]};
+ const old=renderProjectValidation(r,true),fresh=renderProjectValidation(r,false);
+ assert.match(old,/Historical project receipt — STALE/);
+ assert.match(old,/Run 3 · 2026-12-31T00:00:00Z/);
+ assert.match(old,/data-project-validation-stale="true"/);
+ assert.match(fresh,/Current engineering project — advisory findings/);
+});
