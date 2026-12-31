@@ -122,7 +122,7 @@
  .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone .pipespec-filter-bar{display:flex;align-items:center;gap:8px;padding:0 2px;min-width:0}
  .pipespec-filter-bar button{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:7px;padding:4px 9px;font-size:12px;font-weight:600;cursor:pointer}
  .pipespec-active-filters{min-width:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
- .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone[data-pipespec-expanded="false"] :is(.filter-strip,.type-group,.search-facet-groups){display:none}
+ .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone[data-pipespec-expanded="false"] :is(.filter-strip,.type-group,.search-strip:not([data-search-choice="true"]) .search-facet-groups){display:none}
  .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone[data-pipespec-expanded="false"] .component-strip{grid-template-columns:minmax(0,1fr);padding:3px 6px}
  .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone[data-pipespec-expanded="false"] .component-strip>.strip-title{display:none}
  .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone[data-pipespec-expanded="false"] .component-strip .component-group{gap:3px}
@@ -145,4 +145,34 @@
 }
 @media(min-width:769px) and (max-width:1400px){
  #pipespec-workspace:not([hidden]):not(:has(#source-svg-panel :is(.source-data-overlay,.spec-dock)[open])){grid-template-columns:minmax(0,var(--pipe-table-fr,1.02fr)) 8px minmax(0,var(--pipe-drawing-fr,1.42fr)) minmax(0,clamp(240px,24vw,315px));grid-template-rows:minmax(0,1fr)}
+}
+
+/* T1-09/10: compact catalogue controls only; no analysis workspace overrides. */
+.catalog-quick-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(460px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box}
+.catalog-quick-dialog::backdrop{background:#0009}
+.catalog-quick-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.catalog-quick-dialog h2{font-size:16px;margin:0}
+.catalog-quick-dialog p{font-size:12px;overflow-wrap:anywhere}
+.catalog-quick-options{display:grid;gap:8px}
+.catalog-quick-dialog button,.catalog-quick-trigger{font:inherit;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:7px 10px;cursor:pointer}
+.catalog-quick-dialog button:disabled{opacity:.45;cursor:not-allowed}
+.catalog-quick-dialog button:focus-visible,.catalog-quick-trigger:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.catalog-quick-options button{text-align:start}
+.pipespec-active-filters{flex:1 1 auto}
+@media(min-width:769px){
+ .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone .component-type-layout.many-types{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+ .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone .component-type-layout.many-types .type-group{border-left:0;border-top:1px solid var(--line);padding:3px 0 0}
+ .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone .filter-strip .segment-row{display:flex;flex-wrap:wrap;overflow:visible;gap:4px 8px}
+ .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone .filter-strip .catalog-filter-group{display:flex;flex:0 1 auto;flex-wrap:wrap;align-items:center;gap:4px;min-width:0;max-width:100%}
+ .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone .filter-strip .catalog-filter-group select{max-width:min(230px,100%);min-width:0}
+ .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone .filter-strip .catalog-filter-group .segment-label{margin-left:0}
+}
+@media(max-width:768px){
+ .app-shell[data-active-module="PipeSpec DB"] #mobile-component-ribbon:has([data-mobile-component-select]){display:flex;gap:6px;align-items:center;overflow:visible;padding:1px 2px;mask-image:none;-webkit-mask-image:none;min-width:0}
+ .mobile-family-select{display:flex;align-items:center;gap:5px;flex:1 1 0;min-width:0;font-size:11px;color:var(--muted)}
+ .mobile-family-select select{flex:1 1 0;min-width:0;max-width:100%;font:inherit;font-size:14px;min-height:38px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);padding:4px}
+ #mobile-component-ribbon .catalog-quick-trigger{flex:0 0 auto;min-height:38px;font-size:12px;padding:4px 8px}
+ .catalog-quick-dialog button{min-height:44px}
+ .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone .search-facet-groups{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;max-height:100px;scrollbar-width:thin}
+ .app-shell[data-active-module="PipeSpec DB"] #dashboard-zone .facet-group{flex:0 1 auto;flex-wrap:wrap;min-width:0;max-width:100%}
 }

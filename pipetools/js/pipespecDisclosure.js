@@ -7,8 +7,10 @@ const labels={subtype:'Type',endType:'End',facing:'Face',classRating:'Class',pre
 function expanded(){return preference??!window.matchMedia('(max-width:1400px)').matches;}
 export function pipeSpecFilterBar(state){
  const filters=Object.entries(state.filters??{}).filter(([key,value])=>labels[key]&&value!=null&&value!=='');
- const summary=filters.length?filters.map(([key,value])=>labels[key]+': '+String(value).replaceAll('_',' ')).join(' · '):'No additional manual filters';
- return '<div class="pipespec-filter-bar"><button type="button" data-pipespec-filter-toggle aria-expanded="'+expanded()+'" aria-controls="pipespec-type-options pipespec-config-options pipespec-search-options">'+(expanded()?'Hide filters':'Show filters')+'</button><span class="pipespec-active-filters" title="'+esc(summary)+'">'+esc(summary)+'</span></div>';
+ const family=state.filters?.component??'Catalogue';
+ const count=state.rows?.length??0;
+ const summary=family+' · '+count+(count===1?' row · ':' rows · ')+(filters.length?filters.map(([key,value])=>labels[key]+': '+String(value).replaceAll('_',' ')).join(' · '):'No additional manual filters');
+ return '<div class="pipespec-filter-bar"><button type="button" data-pipespec-filter-toggle aria-expanded="'+expanded()+'" aria-controls="pipespec-type-options pipespec-config-options pipespec-search-options">'+(expanded()?'Hide filters':'Show filters')+'</button><span class="pipespec-active-filters" title="'+esc(summary)+'">'+esc(summary)+'</span><button type="button" class="catalog-quick-trigger" data-catalog-quick-open aria-haspopup="dialog" title="Export selected or filtered source records and compare components">Data &amp; export</button></div>';
 }
 export function bindPipeSpecFilterBar(host){
  const button=host.querySelector('[data-pipespec-filter-toggle]');

@@ -438,7 +438,7 @@ try{
   await page.screenshot({path:path.join(out,'mobile-uniform-'+width+'.png'),fullPage:true});
  }
  await page.locator('[data-drawing-more] summary').click();await mobileSize.selectOption('auto');await page.locator('[data-drawing-more] summary').click();
- await page.locator('#mobile-component-ribbon [data-card="FLANGE"]').click();
+ await page.locator('[data-mobile-component-select]').selectOption('FLANGE');
  await page.locator('[data-mobile-stage-btn="specs"]').click();
  const refs=page.locator('[data-catalog-source-references]');
  await refs.locator(':scope > summary').click();
@@ -449,7 +449,7 @@ try{
  assert.ok(await refs.locator('tbody tr').count()===32);
  assert.match(await refs.locator('tbody').textContent(),/56\.54/);
  await page.screenshot({path:path.join(out,'flom-source-reference-mobile.png'),fullPage:true});
- await page.locator('#mobile-component-ribbon [data-card="OLET"]').click();
+ await page.locator('[data-mobile-component-select]').selectOption('OLET');
  await page.locator('[data-mobile-stage-btn="specs"]').click();
  const branchRefs=page.locator('[data-catalog-source-references][data-reference-family="OLET"]');
  await branchRefs.locator(':scope > summary').click();

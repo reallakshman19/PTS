@@ -43,7 +43,7 @@ export async function runOwnerUiReview(browser,origin,out){
     try{
      if(width<=768)await page.locator('[data-mobile-stage-btn="rows"]').click();
      // Choose the family from the top ribbon (mobile) or dashboard card (desktop).
-     const card=page.locator((width<=768?'#mobile-component-ribbon':'#dashboard-zone .component-type-strip')+' [data-card="'+family+'"]');await card.click();
+     if(width<=768)await page.locator('[data-mobile-component-select]').selectOption(family);else await page.locator('#dashboard-zone .component-type-strip [data-card="'+family+'"]').click();
      await page.waitForFunction((f)=>document.querySelector('#dashboard-zone [data-card="'+f+'"]')?.classList.contains('active')&&document.querySelector('#table-frame tr[data-row-id]')?.dataset.rowId.startsWith(f+'|'),family);
      const row=page.locator('#table-frame tr[data-row-id]').first();const selected=await row.getAttribute('data-row-id');
      if(width<=768)await page.locator('[data-mobile-stage-btn="rows"]').click();
@@ -101,7 +101,7 @@ export async function runOwnerUiReview(browser,origin,out){
       await refs.locator(':scope > summary').click();
       if(width<=768)await page.locator('[data-mobile-stage-btn="drawing"]').click();
      }
-     assert.ok(await page.locator((width<=768?'#mobile-component-ribbon':'#dashboard-zone')+' [data-card="SUPPORT"]').isEnabled());
+     assert.ok(await page.locator(width<=768?'[data-mobile-component-select] option[value="SUPPORT"]':'#dashboard-zone [data-card="SUPPORT"]').isEnabled());
      await page.locator('#theme-toggle-btn').click();await page.waitForFunction(()=>document.querySelector('#source-svg-body [data-selected-drawing-identity]'));
      const themed=await measure(page);assert.deepEqual(themed.overlap,[]);assert.deepEqual(themed.textOverflow,[]);
      await page.locator('#theme-toggle-btn').click();

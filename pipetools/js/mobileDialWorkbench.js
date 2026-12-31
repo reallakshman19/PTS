@@ -1,4 +1,3 @@
-import { iconSvg } from './svg/icons.js';
 import { mountCurvedDial } from './mobileDialControl.js';
 import { refreshNativeDimensionLayout } from './svg/nativeDimensionLayout.js';
 import {
@@ -25,12 +24,13 @@ export function syncMobileComponentRibbon(state, familyList = [], actions, root 
   const host = root.getElementById?.('mobile-component-ribbon');
   if (!host) return;
   const active = String(state?.filters?.component ?? 'VALVE').toUpperCase();
-  host.innerHTML = familyList.map((item) => {
-    const key = String(item.family ?? '').toUpperCase();
-    const isCurrent = key === active;
-    return `<button type="button" class="mobile-ribbon-btn ${isCurrent ? 'active' : ''}" data-group="component" data-card="${esc(key)}">${iconSvg(key)}<span>${esc(item.label)}</span><small>${esc(item.rowCount ?? 0)}</small></button>`;
+  const options=familyList.map(item=>{
+    const key=String(item.family??'').toUpperCase();
+    return '<option value="'+esc(key)+'" '+(key===active?'selected':'')+'>'+esc(item.label)+' ('+esc(item.rowCount??0)+')</option>';
   }).join('');
-  host.querySelectorAll('[data-card]').forEach((b) => { b.onclick = () => actions?.setFilter?.(b.dataset.group, b.dataset.card); });
+  host.innerHTML='<label class="mobile-family-select"><span>Component</span><select data-mobile-component-select aria-label="Component family">'+options+'</select></label><button type="button" class="catalog-quick-trigger" data-catalog-quick-open aria-haspopup="dialog" title="Export source records or compare components">Data &amp; export</button>';
+  host.querySelector('[data-mobile-component-select]')?.addEventListener('change',event=>actions?.setFilter?.('component',event.target.value));
+
 }
 
 export function syncMobileDialWorkbench(state, actions, root = document) {

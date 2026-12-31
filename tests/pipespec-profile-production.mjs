@@ -24,8 +24,8 @@ async function selected(page,rowId,profile){
 async function chooseRow(page,type,rowId){
  const mobileRows=page.locator('[data-mobile-stage-btn="rows"]');
  const mobile=await mobileRows.isVisible();
- const family=page.locator((mobile?'#mobile-component-ribbon':'#dashboard-zone .component-type-strip')+' [data-card="FLANGE"]');
- if(!await family.evaluate(n=>n.classList.contains('active')))await family.click();
+ if(mobile){const family=page.locator('[data-mobile-component-select]');if(await family.inputValue()!=='FLANGE')await family.selectOption('FLANGE');}
+ else {const family=page.locator('#dashboard-zone .component-type-strip [data-card="FLANGE"]');if(!await family.evaluate(n=>n.classList.contains('active')))await family.click();}
  await page.waitForFunction(()=>document.querySelector('#table-frame tr[data-row-id]')?.dataset.rowId.startsWith('FLANGE|'));
  if(mobile){
   const tick=page.locator('#mobile-left-dial [data-dial-value="'+type+'"]');

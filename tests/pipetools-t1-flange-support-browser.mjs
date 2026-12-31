@@ -48,8 +48,8 @@ try{
  await page.locator('#dashboard-zone [data-group="subtype"][data-card=""]').click();await page.waitForFunction(()=>document.querySelectorAll('#table-frame tr[data-row-id]').length===2);
  await page.locator('#db-health-chip summary').click();const health=page.locator('#db-health-chip [data-card="SUPPORT"]');assert.equal(await health.isEnabled(),true);await health.click();receipts.push({support:'desktop shelf, exact search, clear and health entry',count:2});
  await page.setViewportSize({width:390,height:850});
- await page.locator('#mobile-component-ribbon [data-card="PIPE"]').click();
- await page.locator('#mobile-component-ribbon [data-card="SUPPORT"]').click();await page.waitForFunction(()=>document.querySelector('#mobile-component-ribbon [data-card="SUPPORT"]')?.classList.contains('active'));
+ await page.locator('[data-mobile-component-select]').selectOption('PIPE');
+ await page.locator('[data-mobile-component-select]').selectOption('SUPPORT');await page.waitForFunction(()=>document.querySelector('[data-mobile-component-select]')?.value==='SUPPORT');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));await page.screenshot({path:path.join(out,'support-mobile.png')});
  receipts.push({support:'mobile shelf',width:390});
  assert.deepEqual(errors,[]);console.log('T1_FLANGE_BROWSER',JSON.stringify({receipts:receipts.length,errors}));

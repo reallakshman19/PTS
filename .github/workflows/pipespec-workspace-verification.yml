@@ -82,6 +82,12 @@ jobs:
           PIPESPEC_SITE_ROOT: '_site'
           T1_TEE_EVIDENCE: 'D:/pipespec-workspace/t1-tee'
         run: node tests/pipetools-t1-tee-size-browser.mjs
+      - name: Tab 1 visible data export and compact catalogue layout
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          T1_EXPORT_EVIDENCE: 'D:/pipespec-workspace/t1-export'
+        run: node tests/pipetools-t1-export-layout-browser.mjs
       - name: Standalone Rust V1.3 cold reference actual packaged browser
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
@@ -104,3 +110,4 @@ jobs:
             D:/pipespec-workspace/t1-section/*
             D:/pipespec-workspace/t1-flange/*
             D:/pipespec-workspace/t1-tee/*
+            D:/pipespec-workspace/t1-export/*

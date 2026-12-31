@@ -35,7 +35,7 @@ export function renderSearchStrip(state) {
   const fix=conflict?'<button type="button" class="seg-btn" data-resolve-size-conflict="dn" title="Keep DN and remove the incompatible NPS">Use DN '+esc(conflict.dn)+' only</button><button type="button" class="seg-btn" data-resolve-size-conflict="nps" title="Keep NPS and remove the incompatible DN">Use NPS '+esc(String(conflict.nps).replace(/^0\+/,'').replaceAll('+',' '))+' only</button>':'';
   const clearBtn = '<button type="button" class="seg-btn search-clear-btn" data-clear-search="true">Clear search</button>';
 
-  return `<section class="strip search-strip" data-search-strip="true"><div class="strip-title">Search</div><div class="search-strip-body">
+  return `<section class="strip search-strip" data-search-strip="true" data-search-choice="${choosing}"><div class="strip-title">Search</div><div class="search-strip-body">
     <div class="segment-row search-active-row"><span class="chip search-query-pill">"${esc(state.search.query)}" · ${total}${countLabel}${total === 1 ? '' : (unresolved||choosing)?'s':'es'}</span>${unresolved?'':chips}${review}${choose}${emptyNote}${warnings}${fix}${unsupported?'<button type="button" class="seg-btn" data-browse-flange-bolting>Browse flange bolting fields</button>':''}${clearBtn}</div>
     ${facetGroups && !unresolved ? `<div class="search-facet-groups" data-dynamic-facets="true">${facetGroups}</div>` : ''}
   </div></section>`;

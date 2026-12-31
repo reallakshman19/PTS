@@ -39,7 +39,7 @@ function handoffBar(row,search) {
     <span>${esc(note)}${issue?'<br><strong>'+esc(issue)+'</strong>':''}</span>
     <div class="handoff-actions">
       <button class="detail-icon-btn primary-tool" type="button" data-handoff-target="pipe-span" ${attrs}>→ Pipe Support Span</button>
-      <button class="detail-icon-btn" type="button" data-handoff-target="bundle" ${attrs}>→ 2D Bundle</button>
+      <button class="detail-icon-btn" type="button" data-handoff-target="bundle" ${attrs}>→ Analysis (2D / 3D)</button>
     </div>
   </div>`;
 }

@@ -145,6 +145,12 @@
     </main>
   </div>
 
+  <dialog class="catalog-quick-dialog" data-catalog-quick-dialog aria-labelledby="catalog-quick-title">
+    <header><h2 id="catalog-quick-title">Catalogue data &amp; export</h2><button type="button" data-quick-close aria-label="Close data and export">Close</button></header>
+    <p data-quick-heading></p><p class="muted">CSV exports contain exact stored source facts, units, availability and provenance. Filtered export includes all matching rows, not just those visible.</p>
+    <div class="catalog-quick-options"><button type="button" data-quick-selected>Export selected CSV (1 record)</button><button type="button" data-quick-filtered>Export filtered CSV</button><button type="button" data-quick-pin>Add selected to comparison</button><button type="button" data-quick-compare>Compare (0/4)</button></div>
+    <p data-quick-message role="status" aria-live="polite"></p><p class="muted">For selected JSON use Inspector; for drawing SVG use the drawing tools menu.</p>
+  </dialog>
   <dialog class="catalog-comparison" data-catalog-comparison aria-labelledby="comparison-title"><header><h2 id="comparison-title">Component comparison</h2><button type="button" data-comparison-close aria-label="Close comparison">Close</button></header><div class="comparison-controls"><label>Property group<select data-comparison-group></select></label><label>Find property<input type="search" data-comparison-query></label><label><input type="checkbox" data-comparison-differences> Differences only</label><button type="button" data-catalog-export="compared">Export compared</button><button type="button" data-comparison-clear>Clear</button><span data-comparison-count></span><span data-comparison-message role="status"></span></div><div data-comparison-body></div></dialog>
   <script type="module" src="./js/app.js?v=unified-workbench-v1"></script>
   <script type="module" src="./js/uiScopePatch.js?v=unified-workbench-v1"></script>
