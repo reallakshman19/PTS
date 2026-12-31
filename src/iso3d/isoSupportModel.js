@@ -124,7 +124,8 @@ export function applyNodeSupport(doc, nodeId, supportInput = {}) {
       id: `${nodeId}:shoe`,
       nodeId,
       axis: 'z',
-      sign: -1,
+      // The shoe is below the pipe; compression lies in −Z, reaction is +Z.
+      sign: 1,
       gapMm,
       frictionCoefficient: mu,
       normalStiffnessNPerMm: kn,
