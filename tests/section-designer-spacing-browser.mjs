@@ -192,7 +192,13 @@ try {
 
   const l2Hardware = '[data-line-hardware="L2"]';
   if (!(await at(l2Hardware).isVisible())) await click('[data-sd-edit-toggle="L2"]');
-  if (!(await at(`${l2Hardware} [data-hardware-row="F1"]`).isVisible())) await click(`${l2Hardware} [data-hardware-toggle]`);
+  // JSON restore closes the pipe editor but preserves the hardware disclosure preference.
+  // Wait for the new editor before deciding whether to expand it; row visibility on the
+  // preceding render can otherwise cause a click that closes an already-open disclosure.
+  await at(l2Hardware).waitFor({state:'visible'});
+  const hardwareToggle=at(`${l2Hardware} [data-hardware-toggle]`);
+  if (await hardwareToggle.getAttribute('aria-expanded') !== 'true') await hardwareToggle.click();
+  await at(`${l2Hardware} [data-hardware-row="F1"]`).waitFor({state:'visible'});
   await field(`${l2Hardware} [data-hardware-row="F1"] [data-hardware-field="stationMm"]`,'5000');
   await field(`${l2Hardware} [data-hardware-row="G2"] [data-hardware-field="stationMm"]`,'7500');
   await click('[data-sd-whole-rack]');
