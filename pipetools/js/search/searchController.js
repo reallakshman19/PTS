@@ -15,7 +15,7 @@ export function mergeSearchQuery(currentQuery, facetKey, facetToken) {
   return `${base} ${cleanTok}`.replace(/\s+/g, ' ').trim();
 }
 
-export function removeFacetFromQuery(currentQuery, facetKey) {
+export function removeFacetFromQuery(currentQuery, facetKey, {preserveOtherSize=false}={}) {
   const parsed = parseEngineeringSearch(currentQuery);
   const nextFilters = { ...parsed.filters };
   if (facetKey === 'subtype' || SUBTYPE_KEYS.includes(facetKey)) {
@@ -24,8 +24,8 @@ export function removeFacetFromQuery(currentQuery, facetKey) {
     delete nextFilters.component;
     for (const k of SUBTYPE_KEYS) delete nextFilters[k];
   } else if (facetKey === 'nps' || facetKey === 'dn') {
-    delete nextFilters.nps;
-    delete nextFilters.dn;
+    if(!preserveOtherSize||facetKey==='nps')delete nextFilters.nps;
+    if(!preserveOtherSize||facetKey==='dn')delete nextFilters.dn;
   } else {
     delete nextFilters[facetKey];
   }
@@ -113,7 +113,9 @@ export function createSearchController(ctx) {
       mergedRes.facets = familyRes.facets;
     }
     let nextSpec = applySearchResultToState(getPipeSpecState(), mergedRes);
-    if (!nextSpec.selectedRowId && familyRes.rows[0]) {
+    if(mergedRes.parsed.selectionRequired||familyRes.parsed.selectionRequired){
+      nextSpec=reducePipeSpecState(nextSpec,{type:'SELECT_ROW',value:null});
+    }else if (!nextSpec.selectedRowId && familyRes.rows[0]) {
       nextSpec = reducePipeSpecState(nextSpec, { type: 'SELECT_ROW', value: familyRes.rows[0].id });
     }
     setPipeSpecState(nextSpec);
@@ -145,7 +147,13 @@ export function createSearchController(ctx) {
     void executeSearch(next, false);
   }
 
-  return { executeSearch, bindInput, applyFacet, removeFacet, cancelPending: () => clearTimeout(timer) };
+  function resolveNominalSize(keep){
+    if(!['dn','nps'].includes(keep)||!getPipeSpecState().parsedSearch?.nominalConflict)return;
+    const input=document.getElementById('global-search');
+    const next=removeFacetFromQuery(input?.value??getPipeSpecState().searchQuery,keep==='dn'?'nps':'dn',{preserveOtherSize:true});
+    void executeSearch(next,true);
+  }
+  return { executeSearch, bindInput, applyFacet, removeFacet, resolveNominalSize, cancelPending: () => clearTimeout(timer) };
 }
 
 function pickTargetComponent(globalRes, loadedComponent) {

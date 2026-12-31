@@ -1,3 +1,4 @@
+import {teeSizeRoles} from './search/teeQuery.js';
 import { completeTableFields, exactColumnFact, exactColumnLabel, exactFieldPrefix } from './pipeSpecExactColumns.js';
 import { catalogRating, catalogSchedule } from './catalogIdentity.js';
 import { activeFaceToFaceFact, primaryWeightFact, factFromPaths, formatFact } from './dimensionDisplay.js';
@@ -194,6 +195,7 @@ function cellValue(row, field) {
   if (field === 'classRating') return row.classRating ? `CL ${String(row.classRating).replace(/^CL\s*/i, '')}` : '—';
   if (field === 'componentType') return row.componentType ?? row.component ?? '—';
   if (field === 'npsDn') {
+    const tee=teeSizeRoles(row);if(tee)return 'Run NPS '+tee.run+' × Branch NPS '+tee.branch+' / Run DN '+(row.dn??'—');
     if (row.componentType === 'GASKET' && row.ringNo && row.dn == null) return row.ringNo;
     if(row.sourceSeries)return `${row.sourceSeries==='API6B'?'API nominal':'Source NB'} ${displayNps(row.nps)}`;
     return `NPS ${displayNps(row.nps ?? row.largeNps ?? '—')} / DN ${row.dn ?? '—'}`;

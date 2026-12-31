@@ -2,6 +2,7 @@ import { findCanonicalMatch } from './aliases.js';
 import { applyInferenceRules } from './inference.js';
 import { normalizeQuery, tokenizeQuery } from './normalize.js';
 import { consumeMaterialQuery } from './materialQuery.js';
+import { TEE_TYPES, resolveTeeQuery } from './teeQuery.js';
 
 const SIZE = String.raw`(?:\d+\+\d+\/\d+|\d+(?:\.\d+)?)`;
 const TYPE_FAMILIES = { valveType:'VALVE', flangeType:'FLANGE', fittingType:'FITTING', reducerType:'REDUCER', oletType:'OLET', gasketType:'GASKET', supportKind:'SUPPORT', lineBlankType:'LINE_BLANK' };
@@ -36,9 +37,21 @@ export function parseEngineeringSearch(query) {
   // Material identifiers contain digits that are not pipe size/rating tokens.
   consumeMaterialQuery(consume,set);
   const familyHint=findCanonicalMatch('component',remaining);
-  const pairContext=(familyHint?.canonical==='REDUCER'||((!familyHint||familyHint.canonical==='FITTING')&&Boolean(findCanonicalMatch('reducerType',remaining))));
+  const fittingHint=findCanonicalMatch('fittingType',remaining);
+  const teeContext=TEE_TYPES.has(fittingHint?.canonical)&&(!familyHint||familyHint.canonical==='FITTING'||(familyHint.canonical==='REDUCER'&&fittingHint.alias==='RED TEE'));
+  const pairContext=teeContext||(familyHint?.canonical==='REDUCER'||((!familyHint||familyHint.canonical==='FITTING')&&Boolean(findCanonicalMatch('reducerType',remaining))));
   // In a reducer context two adjacent, explicitly qualified NPS values have
   // large/small roles rather than two conflicting single-size requests.
+  if(teeContext){
+    const named='(?:NPS\\s*)?('+SIZE+')\\s*(?:"|INCH\\b|IN\\b)?';
+    let run,branch;
+    consume(new RegExp('\\bRUN\\s+'+named,'g'),(_,v)=>{if(run&&run!==v){parsed.conflicting=true;parsed.warnings.push('Conflicting tee run sizes.');}run=v;});
+    consume(new RegExp('\\bBRANCH\\s+'+named,'g'),(_,v)=>{if(branch&&branch!==v){parsed.conflicting=true;parsed.warnings.push('Conflicting tee branch sizes.');}branch=v;});
+    if(run&&branch)set('nps',run+'x'+branch);
+    else if(run)set('nps',run);
+    else if(branch){parsed.conflicting=true;parsed.warnings.push('A tee branch size requires an explicit run size.');}
+    if(new RegExp('\\b'+SIZE+'"?x'+SIZE+'"?x'+SIZE).test(remaining)){parsed.conflicting=true;parsed.warnings.push('Use exactly two tee sizes: run × branch.');}
+  }
   if(pairContext){
     const qualified='(?:NPS\\s*('+SIZE+')"?|('+SIZE+')\\s*(?:"|INCH\\b|IN\\b))';
     consume(new RegExp('\\b'+qualified+'\\s+(?:TO\\s+)?'+qualified,'g'),(_,a,b,c,d)=>set('nps',(a||b)+'x'+(c||d)));
@@ -100,7 +113,8 @@ export function parseEngineeringSearch(query) {
     const bare=remaining.split(' ').find(t=>new RegExp('^'+SIZE+'$').test(t));
     if(bare){set('nps',bare);remove(bare);}
   }
-  parsed=applyInferenceRules(parsed);
+  parsed=resolveTeeQuery(applyInferenceRules(parsed));
+  if(teeContext&&parsed.conflicting&&parsed.warnings.some(w=>/tee (?:run|branch|sizes)|two tee sizes|branch size requires/i.test(w)))parsed.reviewConflict=false;
   if(parsed.filters.component==='REDUCER'&&String(parsed.filters.nps??'').includes('x')){
     const [large,small]=parsed.filters.nps.split('x').map(nominalNumber);
     if(Number.isFinite(large)&&Number.isFinite(small)&&large<=small){

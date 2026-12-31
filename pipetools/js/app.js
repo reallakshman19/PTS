@@ -192,6 +192,7 @@ const actions = {
   },
   applySearchFacet(key, value, token) { searchController.applyFacet(key, value, token); },
   removeSearchFacet(key) { searchController.removeFacet(key); },
+  resolveNominalSize(keep) { searchController.resolveNominalSize(keep); },
   clearSearchOnly() { void searchController.executeSearch('', false); },
 };
 
@@ -285,7 +286,7 @@ function applyFilters() {
 }
 function syncStateFromPipeSpec() {
   state.filters = { ...pipeSpecState.filters, valveType: pipeSpecState.filters.subtype };
-  state.search = pipeSpecState.searchQuery ? { query: pipeSpecState.searchQuery, chips: pipeSpecState.searchChips, facets: pipeSpecState.searchFacets, globalCount: pipeSpecState.globalCount, matchType: pipeSpecState.matchType ?? 'none', warnings: pipeSpecState.parsedSearch?.warnings ?? [], unsupportedFamily:pipeSpecState.parsedSearch?.unsupportedFamily??null } : null;
+  state.search = pipeSpecState.searchQuery ? { query: pipeSpecState.searchQuery, chips: pipeSpecState.searchChips, facets: pipeSpecState.searchFacets, globalCount: pipeSpecState.globalCount, matchType: pipeSpecState.matchType ?? 'none', warnings: pipeSpecState.parsedSearch?.warnings ?? [], unsupportedFamily:pipeSpecState.parsedSearch?.unsupportedFamily??null, selectionHint:pipeSpecState.parsedSearch?.selectionHint??null, nominalConflict:pipeSpecState.parsedSearch?.nominalConflict??null } : null;
   state.selectedId = pipeSpecState.selectedRowId;
   state.selectedRow = selectedRowForId(state.rows, pipeSpecState.selectedRowId);
 }

@@ -1,5 +1,6 @@
 import { catalogRating, catalogSchedule } from '../catalogIdentity.js';
 import { rowSizeValue } from '../pipespecFilters.js';
+import { TEE_TYPES } from './teeQuery.js';
 
 const FAMILY_LABELS = {
   PIPE: 'Pipe', VALVE: 'Valve', FLANGE: 'Flange', FITTING: 'Fitting',
@@ -13,7 +14,7 @@ export function buildDynamicSearchFacets(rows = [], parsedFilters = {}, options 
     groups.push({ key: 'component', label: 'Components', items: components.map((it) => ({ ...it, display: FAMILY_LABELS[it.value] || it.value })) });
   }
   const subtypes = countFacet(rows, (r) => r.subtype ?? r.valveType ?? r.flangeType ?? r.fittingType ?? r.reducerType ?? r.oletType ?? r.supportKind);
-  if (subtypes.length && !hasSubtypeFilter(parsedFilters)) {
+  if (subtypes.length && (!hasSubtypeFilter(parsedFilters)||parsedFilters.fittingType==='TEE')) {
     groups.push({ key: 'subtype', label: 'Types', items: subtypes.map((it) => ({ ...it, display: prettyToken(it.value) })) });
   }
   const classes = countFacet(rows, (r) => r.classRating).sort(sortNumericFacet);
@@ -43,10 +44,12 @@ export function buildDynamicSearchFacets(rows = [], parsedFilters = {}, options 
   if(families.length>1&&!parsedFilters.materialFamily) groups.push({key:'materialFamily',label:'Material family',items:families.map(it=>({...it,display:it.value}))});
   const grades=countFacet(rows,r=>r.materialGrade??r.material);
   if(grades.length>1&&!parsedFilters.materialGrade&&(parsedFilters.materialFamily||parsedFilters.nps||parsedFilters.dn)) groups.push({key:'materialGrade',label:'Material grade',items:grades.map(it=>({...it,display:it.value}))});
-  const sizes = countFacet(rows, (r) => rowSizeValue(r)).sort(sortSizeFacet);
-  const showSizes = Boolean(!parsedFilters.nps && sizes.length > 0 && (sizes.length <= 42 || parsedFilters.subtype || parsedFilters.valveType || parsedFilters.flangeType || parsedFilters.fittingType || parsedFilters.reducerType || parsedFilters.oletType || parsedFilters.classRating || parsedFilters.schedule || options.alwaysShowSizes));
-  if (showSizes) {
-    groups.push({ key: 'nps', label: 'Sizes', items: sizes.map((it) => ({ ...it, display: formatNpsDisplay(it.value) })) });
+  const tee=TEE_TYPES.has(parsedFilters.fittingType);
+  const singleRun=tee&&parsedFilters.nps&&!String(parsedFilters.nps).includes('x')&&parsedFilters.fittingType!=='TEE_STRAIGHT';
+  const sizes = countFacet(rows, (r) => {const value=rowSizeValue(r);return tee&&r.subtype==='TEE_STRAIGHT'&&value&&!String(value).includes('x')?value+'x'+value:value;}).sort(sortSizeFacet);
+  const showSizes = Boolean((!parsedFilters.nps||singleRun) && sizes.length > 0 && (sizes.length <= 42 || parsedFilters.subtype || parsedFilters.valveType || parsedFilters.flangeType || parsedFilters.fittingType || parsedFilters.reducerType || parsedFilters.oletType || parsedFilters.classRating || parsedFilters.schedule || options.alwaysShowSizes));
+  if (showSizes && (!tee||sizes.length<=42||singleRun)) {
+    groups.push({ key: 'nps', label: tee?'Run × branch':'Sizes', items: sizes.map((it) => ({ ...it, display: formatNpsDisplay(it.value) })) });
   }
   return { totalRows: rows.length, groups, components, subtypes, classes, schedules, ratings, ends, facings, sizes };
 }

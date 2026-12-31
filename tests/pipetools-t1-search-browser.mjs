@@ -19,7 +19,7 @@ const cases=[
  ['A01','FLANGE 6" CL150 RF RTJ',2,true],['A02','GATE BALL 8"',6,true],
  ['A03','PIPE DN150 ASTM A106',50,true],['A04','PIPE DN150 CS SS',16,true],
  ['A05','PIPE DN150 SCH40 SCH80',0,true],['A06','FLANGE 6" CL150 CL300 RF',0,true],
- ['A07','PIPE DN150 8" SCH40',0,false],['A08','FLANGE 6" WN SO',14,true],
+ ['A07','PIPE DN150 8" SCH40',0,true],['A08','FLANGE 6" WN SO',14,true],
  ['A09','REDUCER CONCENTRIC ECCENTRIC 6" 4"',17,true],['A10','GATE 6" BW RF',0,true],
  ['N01','QZXUNKNOWN',0,false],['N02','PIPE DN99999 SCH40',0,false],
  ['N03','FLANGE 6" CL99999 RF',0,false],['N04','PIPE 6" SCH9999',0,false],['N05','GATE 999" CL150 RF',0,false],

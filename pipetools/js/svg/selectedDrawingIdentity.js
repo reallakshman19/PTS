@@ -1,3 +1,4 @@
+import {teeSizeRoles} from '../search/teeQuery.js';
 // Exact catalog identity, not inferred physical geometry. Shared by the loading title and the mounted SVG.
 import { componentIdentityFacts } from '../componentSpecFacts.js';
 import { primaryWeightFact, primaryDimensionFact, formatFact } from '../dimensionDisplay.js';
@@ -11,8 +12,9 @@ export function selectedDrawingIdentity(row={}) {
  const fmt=v=>String(v??'').replace(/_/g,' ').trim();
  const add=(a,label,value)=>{if(value!=null&&String(value).trim()!=='')a.push(label+' '+fmt(value));};
  const name=[catalogFamily(row),catalogSubtype(row)].filter(Boolean).filter((v,i,a)=>i===0||v!==a[0]).map(fmt).join(' / ');
- const size=[], options=[];
- if(get('inletNps')&&get('outletNps')){
+ const size=[], options=[],tee=teeSizeRoles(row);
+ if(tee){add(size,'Run NPS',tee.run);add(size,'Branch NPS',tee.branch);add(size,'Run DN',get('dn'));add(options,'Class',get('classRating'));}
+ else if(get('inletNps')&&get('outletNps')){
   add(size,'Inlet NPS',get('inletNps'));add(size,'Class',get('inletClassRating'));
   add(size,'Outlet NPS',get('outletNps'));add(size,'Class',get('outletClassRating'));
  }else{

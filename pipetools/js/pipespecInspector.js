@@ -1,3 +1,4 @@
+import {teeSizeRoles} from './search/teeQuery.js';
 import {catalogNominalSection,nominalSectionValues,nominalSectionFormula,sectionNumber} from './pipeSectionReceipt.js';
 import { primaryDimensionFact, primaryWeightFact, formatFact } from './dimensionDisplay.js';
 import { componentPropertyFacts } from './componentSpecFacts.js';
@@ -44,6 +45,7 @@ function handoffBar(row,search) {
 }
 
 function detailMetadata(row, svgRow, svgKey, settings) {
+  const tee=teeSizeRoles(row);
   const facts=componentPropertyFacts(row), primary=primaryDimensionFact(row), mass=primaryWeightFact(row);
   const showPartial=row.dataStatus==='PARTIAL'||reviewEngineeringData(row).findings.some(f=>f.code==='UNRESOLVED_CONSTRUCTION');
   const active=facts.filter(f=>f.applicability!=='ALTERNATIVE'), alternative=facts.filter(f=>f.applicability==='ALTERNATIVE');
@@ -51,7 +53,7 @@ function detailMetadata(row, svgRow, svgKey, settings) {
     ${kv('Item', itemLabel(row))}
     ${kv('SVG Route', svgKey)}
     ${kv('End / Facing', `${row.endType ?? row.endConnection ?? svgRow.endType ?? '—'} ${row.facing ?? svgRow.facing ?? ''}`.trim())}
-    ${kv('Size', row.sourceSeries?`${row.sourceSeries==='API6B'?'API nominal':'Source NB'} ${sizeText(row)}`:`NPS ${sizeText(row)} / DN ${row.dn ?? '—'}`)}
+    ${tee?kv('Run / branch', 'Run NPS '+tee.run+' × Branch NPS '+tee.branch+' / Run DN '+(row.dn??'—')):kv('Size', row.sourceSeries?`${row.sourceSeries==='API6B'?'API nominal':'Source NB'} ${sizeText(row)}`:`NPS ${sizeText(row)} / DN ${row.dn ?? '—'}`)}
     ${row.sourceDesignation?kv('Source designation',row.sourceDesignation):''}
     ${row.pressureRating&&row.sourceSeries?kv('Source pressure',row.pressureRating):''}
     ${kv('Class', classText(row, svgRow))}

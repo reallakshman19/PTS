@@ -1,3 +1,4 @@
+import {TEE_TYPES} from './search/teeQuery.js';
 import {pipeSpecFilterBar,bindPipeSpecFilterBar} from './pipespecDisclosure.js';
 import {invalidateDrawingRequest} from './svg/drawingRequestState.js';
 import {clearMountedDrawingControls} from './svg/mountedDrawingProvenance.js';
@@ -148,7 +149,9 @@ export function renderSelectionPanels(state, actions) {
 function componentTypeStrip(state, family) {
   const types = catalogFacet(state.allRows, state.filters, 'subtype');
   const componentCards = families(state).map((item) => card(item.family, item.label, item.rowCount ?? 0, state.filters.component === item.family, 'component', item.svgSupported)).join('');
-  const typeValues = types.length ? types : (family?.subtypes ?? []).map(value=>({value,count:0}));
+  const allTypes = types.length ? types : (family?.subtypes ?? []).map(value=>({value,count:0}));
+  const teeSearch=state.search&&family?.family==='FITTING'&&TEE_TYPES.has(state.filters.subtype);
+  const typeValues=teeSearch?allTypes.filter(({value})=>TEE_TYPES.has(value)):allTypes;
   const typeChips = typeValues.length ? subtypeChip('', 'All', !state.filters.subtype)+typeValues.map(({value,count}) => subtypeChip(value, `${prettyType(value)} (${count})`, state.filters.subtype === value)).join('') : '<span class="type-empty">Select a component</span>';
   return `<section class="strip component-strip component-type-strip"><div class="strip-title">Components</div><div class="component-type-layout">
     <div class="component-group" aria-label="Components">${componentCards}</div>
