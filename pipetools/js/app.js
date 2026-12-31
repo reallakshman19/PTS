@@ -5,7 +5,7 @@ import {createPipeSpanActions} from './pipeSpan/componentCatalog.js';
 import {createNetworkStressJobActions} from './network3d/stressJobActions.js';
 import {createRenderScheduler} from './renderScheduler.js';
 import {disposeNetwork3d,cancelNetworkPending} from './network3d/ui.js';
-import { createInitialIso3dState } from './iso3d/state.js'; import { disposeIso3d } from './iso3d/ui.js';
+import { createInitialIso3dState } from './iso3d/state.js'; import { disposeLoadedIsoWorkspace } from './iso3d/isoWorkspaceLoader.js';
 import {reconcilePortablePatch} from './network3d/portableProject.js';
 import { updateTopbarChips } from './topbarState.js';
 import { DEFAULT_SPAN_INPUT, DISABLED_MODULES, MODULES } from './data.js';
@@ -67,7 +67,7 @@ const actions = {
   setModule(name) {
     if (!name || disabledModules.has(name) || !state.modules.includes(name) || !visibleModule(name,state.settings) || state.activeModule === name) return;
     releaseModuleWorkspaces(state,name); if (state.activeModule === '2D Bundle Calc') disposeBundleMain();
-    if (state.activeModule === '3D Iso Draw') disposeIso3d(state);
+    if (state.activeModule === '3D Iso Draw') disposeLoadedIsoWorkspace(state);
     if (state.activeModule === '3D Stress & Network') disposeNetwork3d(state);else cancelNetworkPending(state);
     state.activeModule = name;
     syncStateFromPipeSpec();

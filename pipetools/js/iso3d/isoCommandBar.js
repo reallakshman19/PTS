@@ -2,12 +2,13 @@ import { allowIsoExitEdit, downloadIsoProject, hasUnsavedIsoWork } from './isoWo
 import { fitCameraToPoints } from '../../../src/iso3d/isoCamera.js';
 import { undoIsoDoc, redoIsoDoc, createEmptyIsoDoc } from '../../../src/iso3d/isoRouteModel.js';
 import { assertIsoEditMode } from '../../../src/iso3d/isoEditGuard.js';
-import { downloadIsoExchange } from './isoExchangeDownload.js';
+import { downloadIsoCaseProject, downloadIsoExchange } from './isoExchangeDownload.js';
 import { toggleIsoPdfExport } from './isoPdfExport.js';
 import { openIsoPdfSettings } from './isoPdfSettingsDialog.js';
 import { getIsoCanvasViewport } from './isoCanvasRenderer.js';
 import { importIsoUxmlFile, importRackLineIntoIso, loadWt01MockUxml, renderRackImportControl } from './isoMockLoader.js';
-import { downloadText } from './isoSolverPanel.js';
+import { downloadText } from './isoDownloadText.js';
+import {serializeIsoCanvasSvg} from './isoSvgDownload.js';
 import { chooseIsoDrawTool } from './isoBottomActions.js';
 import { buildSampleZLoopDoc } from './state.js';
 import { ISO_COMPONENT_TYPES } from './isoPresentation.js';
@@ -42,6 +43,8 @@ export function renderIso3dStripHtml(iso, sectionDesigner = null) {
   const files = command('sample','Sample Loop',true,'Sample')
     + command('wt01','WT01 UXML',true,'WT01') + renderRackImportControl(sectionDesigner)
     + command('import-uxml','Open project or import UXML',true,'Open') + command('export-uxml','Export UXML',hasSketch,'UXML')
+    + command('export-project-uxml','Export native project UXML',hasSketch,'Native UXML')
+    + command('export-svg','Export complete ISO SVG',hasSketch,'SVG')
     + command('export-pdf',pdfRunning?'Cancel PDF export':'Export Isometric PDF',hasSketch,
       toolLabel(pdfRunning?'Cancel PDF':'Export PDF…',pdfRunning?'Cancel':'PDF…'),!pdfRunning)
     + command('save-project','Save project',hasSketch||unsaved,
@@ -117,6 +120,8 @@ export function bindIso3dStrip(host, state, onMutateDoc, rerender, onLoadDoc = o
       {solverMode:'AUTO',inputMode:'AXIS',stepperMode:'seg'});
     if (act === 'save-project') return downloadIsoProject(state,downloadText,rerender);
     if (act === 'export-uxml') return downloadIsoExchange(state,downloadText,rerender);
+    if (act === 'export-project-uxml') return downloadIsoCaseProject(state,downloadText);
+    if (act === 'export-svg') return downloadText('pipetools-3d-iso.svg',serializeIsoCanvasSvg(document.getElementById('iso3d-svg')),'image/svg+xml');
     if (act === 'export-pdf') {
       if (iso.pdfExport?.status==='RUNNING') return toggleIsoPdfExport(state,rerender);
       return openIsoPdfSettings(btn,state,settings=>toggleIsoPdfExport(state,rerender,{settings}));

@@ -7,16 +7,10 @@ import {renderIsoGestureSettings,bindIsoGestureSettings} from './isoGestureSetti
 import { validateIsoTopology } from '../../../src/iso3d/isoTopology.js';
 import { assertIsoEditMode } from '../../../src/iso3d/isoEditGuard.js';
 import { bindIsoCanvasStage, scheduleIsoCanvasRedraw } from './isoCanvasHandlers.js';
-import { disposeIso3dWorker } from './isoSolveJob.js';
 import { renderIsoCanvasSvg, getIsoCanvasViewport } from './isoCanvasRenderer.js';
 import { mountAndBindIsoSpecDrawer, renderIsoSpecDrawerHtml } from './isoSpecPickerDrawer.js';
 import { bindIsoEditDrawer, renderIsoEditDrawerHtml } from './isoEditDrawer.js';
 import { bindIsoSheets, renderProcessSheetHtml, renderSupportSheetHtml } from './isoSheets.js';
-import { bindIsoSolverPanel, renderIsoSolverPanelHtml } from './isoSolverPanel.js';
-import { bindContactRecovery } from './isoContactRecovery.js';
-import { bindIsoReviewPanel, renderIsoReviewPanel } from './isoReviewPanel.js';
-import { disposeIsoReviewChecks, refreshIsoReviewChecks } from './isoReviewChecks.js';
-import { showIsoReviewLayout } from './isoReviewCanvas.js';
 import { disposeIsoPdfExport } from './isoPdfExport.js';
 import { bindIsoStageControls, renderIsoCanvasHud } from './renderControls.js';
 import { bindDesktopHudBreakpoint, restoreIsoHudDetails, syncIsoHudDetails } from './isoDesktopHud.js';
@@ -28,8 +22,7 @@ import { isIsoModelTableOpen, renderIsoModelTable } from './isoModelTable.js';
 import { openEngineering } from './isoEngineeringWorkspace.js';
 import { bindIsoOverlayReadouts, renderIsoOverlayReadouts } from './isoOverlayReadouts.js';
 import { bindIsoInspectorLayout, renderIsoInspectorTabs } from './isoInspectorLayout.js';
-import { bindIsoFittingReport } from './isoFittingReportView.js';
-import { focusIsoElbowSettings } from './isoContactSettingsView.js';
+import {renderIsoModelReview,bindIsoModelReview,disposeIsoModelReview} from './isoModelReviewPanel.js';
 import { shellSkeletonHtml } from './isoWorkbenchShell.js';
 import { bindIsoBulkFixPanel, renderIsoBulkPopup, syncIsoBulkPopup } from './isoBulkFixPanel.js';
 
@@ -38,8 +31,7 @@ export function disposeIso3d(state) {
   canvas?._isoCancelPointer?.(); canvas?._isoDisconnectResize?.(); canvas?._isoDisposePointer?.(); canvas?._isoDisposeBreakpoint?.();
   canvas?._isoDisposeKeyboardViewport?.(); canvas?._isoDisposeNavigationKeys?.();
   document.querySelector('[data-iso-bulk-popup]')?._isoBulkResize?.abort();
-  disposeIso3dWorker(state);
-  disposeIsoReviewChecks(state);
+  disposeIsoModelReview(state);
   disposeIsoPdfExport(state);
 }
 
@@ -52,8 +44,7 @@ function drawerHtml(iso) {
   if (iso.activeDrawer === 'process') return renderProcessSheetHtml(iso);
   if (iso.activeDrawer === 'support') return renderSupportSheetHtml(iso);
   if (iso.activeDrawer === 'settings') return renderIsoGestureSettings(iso);
-  if (iso.activeDrawer === 'solver') return renderIsoSolverPanelHtml(iso);
-  if (iso.activeDrawer === 'results') return renderIsoReviewPanel(iso);
+  if (iso.activeDrawer === 'review') return renderIsoModelReview(iso);
   return '';
 }
 
@@ -64,7 +55,6 @@ export function renderIso3dMain(state, actions) {
   syncIsoBulkPopup(state);
   const iso = state.iso3d;
   const rerender = () => { actions.updateIso3dSession?.(); actions.rerender?.(true); };
-  refreshIsoReviewChecks(state,rerender);
   const onMutate = (doc, msg, options) => {
     const g = assertIsoEditMode(state.iso3d, 'modify model');
     if (!g.ok) { state.iso3d = { ...state.iso3d, errorBanner: g.error }; return rerender(); }
@@ -86,7 +76,7 @@ export function renderIso3dMain(state, actions) {
   const workbench=host.querySelector('[data-iso3d-workbench]');
   workbench.dataset.isoSideHidden=String(iso.sidePanelHidden === true);
   workbench.dataset.isoDrawerOpen=String(Boolean(drawer));
-  workbench.dataset.isoReviewOpen=String(drawer==='results');
+  workbench.dataset.isoReviewOpen='false';
   const seg = selectedIsoSegment(iso.doc);
   const canvasHost = host.querySelector('#iso3d-canvas-host');
   host.querySelector('[data-iso-view-note]').hidden=iso.editMode===true;
@@ -125,13 +115,6 @@ export function renderIso3dMain(state, actions) {
   host.querySelector('[data-iso-panel-controls]').innerHTML = `<button type="button" class="iso-mini-btn" data-iso-side-toggle aria-label="${panelLabel}" aria-controls="iso-inspector-panel" aria-expanded="${panelShown}" title="${panelLabel}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14${iso.sidePanelHidden?'M8 9l3 3-3 3':'M11 9l-3 3 3 3'}"/></svg></button>`;
   const tabs = host.querySelector('[data-iso-drawer-tabs]');
   tabs.innerHTML = renderIsoInspectorTabs(drawer, seg?.id, topo.issues.length);
-  bindIsoFittingReport(tabs, () => state.iso3d.job, () => {
-    if (workbench.dataset.isoDetails === 'true' || !host.querySelector('[data-iso-contact-settings]')) {
-      state.iso3d = openIsoDrawer({...state.iso3d, contactSettingsOpen:true}, 'solver');
-      rerender();
-    }
-    focusIsoElbowSettings(host);
-  });
 
   const drawerHost = host.querySelector('[data-iso-drawer-host]');
   const prevDrawerScroll = drawerHost.scrollTop;
@@ -164,14 +147,9 @@ export function renderIso3dMain(state, actions) {
   if (drawer === 'edit') bindIsoEditDrawer(host, state, onMutate, rerender);
   if (drawer === 'process' || drawer === 'support') bindIsoSheets(drawerHost, state, onMutate, rerender);
   if (drawer === 'settings') bindIsoGestureSettings(host,state,rerender);
-  if (drawer === 'solver') bindIsoSolverPanel(host, state, rerender, onMutate);
+  if (drawer === 'review') bindIsoModelReview(drawerHost,state,rerender,canvasHost);
   const repair=host.querySelector('[data-engineering-repair]');
   if(repair)repair.onclick=()=>openEngineering(state,onMutate,rerender);
-  if(drawer==='solver')bindContactRecovery(host,state,rerender,()=>openEngineering(state,onMutate,rerender));
-  if (drawer === 'results') {
-    bindIsoReviewPanel(drawerHost,state,rerender,canvasHost);
-    showIsoReviewLayout(drawerHost,canvasHost._isoProj?.reviewLayout);
-  }
   renderIsoBulkPopup(host,state.iso3d);
   bindIsoBulkFixPanel(host,state,rerender,onMutate);
   drawerHost.scrollTop = prevDrawerScroll;

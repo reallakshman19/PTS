@@ -1,6 +1,5 @@
 import { clearIsoCanvasAction, deleteIsoAction, isoCanvasSelection, selectIsoCanvasTarget } from './isoCanvasGestureActions.js';
 import { closeIsoDrawer, hasIsoDesktopPanel } from './isoPresentation.js';
-import { cancelIsoSolveJob } from './isoSolveJob.js';
 
 const NODE_KEYS = new Set(['Home','End','PageUp','PageDown']);
 export function nextIsoKeyboardNode(doc,key) {
@@ -17,7 +16,7 @@ const drafts=['processDraft','designationDraft','supportInputDraft','supportGapD
 export function cancelIsoKeyboardAction(iso) {
   const hasOperation=drafts.some(key=>iso[key]) || iso.editMode && (iso.toolMode!=='PICK' ||
     iso.drawToolArmed || iso.dragPreview || iso.gestureContext || iso.endpointPicker) ||
-    iso.processPick || iso.job?.status==='RUNNING';
+    iso.processPick;
   let next={...clearIsoCanvasAction(iso),toolMode:'PICK',infoBanner:null,errorBanner:null};
   for (const key of drafts) next[key]=null;
   if (!hasOperation) {
@@ -46,12 +45,8 @@ export function bindIsoNavigationKeys(canvas,state,rerender) {
       if (visible(tableCancel)) { tableCancel.click(); return; }
       if (labelMenu) { labelMenu.open=false; labelMenu.querySelector('summary')?.focus(); return; }
       canvas._isoCancelPointer?.(); canvas._isoBubbleMenu=null;
-      const cancelFlex=workbench.querySelector('[data-iso-animate-flex]');
-      if (cancelFlex?.textContent.includes('Stop')) cancelFlex.click();
       canvas.focus({preventScroll:true});
-      const next=cancelIsoKeyboardAction(state.iso3d);
-      cancelIsoSolveJob(state);
-      state.iso3d={...next,job:state.iso3d.job};
+      state.iso3d=cancelIsoKeyboardAction(state.iso3d);
       rerender();
       return;
     }

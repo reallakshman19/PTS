@@ -4,7 +4,7 @@ import { activeIsoReview, isoReviewDefaults, isoReviewFormValues, isoReviewView,
 import { runIsoReviewChecks } from './isoReviewChecks.js';
 import { isoReviewElbowPlot, isoReviewFields, isoReviewTables } from './isoReviewViews.js';
 import { isoSupportLinkEsc as esc } from './isoSupportFocus.js';
-import { downloadText } from './isoSolverPanel.js';
+import { downloadText } from './isoDownloadText.js';
 
 function coverage(label,scope) {
   if (!scope) return '';

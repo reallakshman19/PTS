@@ -5,6 +5,7 @@ import { isoOverlayCategories } from './isoOverlayCategories.js';
 import { describeIsoPressureInputs } from './isoPressureInputLabels.js';
 
 export const ISO_COLOR_MODES = Object.freeze([
+  ['geometry', 'Geometry / specification'],
   ['stress', 'Stress ratio'],
   ['disp', 'Displacement'],
   ['temp', 'Operating Temp 1'],
@@ -78,6 +79,7 @@ export function resolveSegmentOverlayInfo(seg, doc, solveRes, mode = 'stress', c
     const col = assigned ? bucketColor(Number(p), [0.001, 1.5, 5], ['#38bdf8', '#10b981', '#f59e0b', '#f43f5e']) : MISSING_COL;
     return { color: col, readout: assigned ? `${rounded(pressureAs(Number(p), units))} ${pressureUnit(units)}` : 'Unset P', assigned };
   }
+  if (mode === 'geometry') return {color:hasSpecs?'var(--iso-pipe, #38bdf8)':'var(--iso-warn, #f59e0b)',readout:hasSpecs?'Specification assigned':'Missing specification',assigned:hasSpecs};
   if (mode === 'wall') return wallAssessment(seg);
   if (mode === 'disp') {
     const disp = solveRes?.nodeDisplacements;
@@ -104,6 +106,7 @@ export function buildIsoOverlayLegend(doc, solveRes, mode = 'stress', scaleTag =
   if(categories)return {title,items:categories.entries,missing:categories.missing,scaleTag};
   const missing = segs.filter((s) => !resolveSegmentOverlayInfo(s, doc, solveRes, mode).assigned).length;
   const spec = {
+    geometry: { title, items: [['#38bdf8','Specification assigned'],['#f59e0b','Missing specification']] },
     stress: { title, items: [['#0ea5e9', '≤40%'], ['#10b981', '≤75%'], ['#f59e0b', '≤100%'], ['#f43f5e', '>100%']] },
     disp: { title: 'Disp / δmax', items: [['#0ea5e9', '25%'], ['#10b981', '55%'], ['#f59e0b', '85%'], ['#f43f5e', 'Peak']] },
     pressure: { title: `Press (${pressureUnit(units)})`, items: [['#38bdf8', '≈0'], ['#10b981', rounded(pressureAs(1.5, units))], ['#f59e0b', rounded(pressureAs(5, units))], ['#f43f5e', `>${rounded(pressureAs(5, units))}`]] },

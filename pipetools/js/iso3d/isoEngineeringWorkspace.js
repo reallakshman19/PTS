@@ -4,7 +4,6 @@ import {engineeringRows} from './isoEngineeringRows.js';
 import {pushIsoHistory} from '../../../src/iso3d/isoRouteModel.js';
 import {engineeringFields} from './isoEngineeringFields.js';
 import {isoStagedInputs} from './isoProjectState.js';
-import {ISO3D_UI_SOLVER_MODES} from './isoUiModes.js';
 import {toggleIsoEditing} from './isoCommandBar.js';
 import {engineeringStyle} from './isoEngineeringStyle.js';
 import {openShoePopup} from './isoShoePopup.js';
@@ -48,7 +47,14 @@ export function openEngineering(state,commit,refresh){
   const close=()=>{if((!past.length&&!dirty&&(!state.iso3d.editMode||mode===start.solverMode))||confirm('Discard staged and unstaged edits?'))dlg.close();};
   dlg.oncancel=e=>{e.preventDefault();close();};dlg.onclose=()=>dlg.remove();
   dlg.addEventListener('keydown',e=>e.stopPropagation());
-  const check=()=>engineeringRows(state.iso3d,draft,mode);
+  const check=()=>{
+    const model=engineeringRows(state.iso3d,draft,mode);
+    // Retain editable physical data and source diagnostics; solver-specific
+    // configuration remains in the saved project for the recipient.
+    for(const name of ['Settings','Effective','Last solve','Component checks'])delete model.groups[name];
+    for(const row of model.groups.Issues.rows)if(row.jump==='Settings')delete row.jump;
+    return model;
+  };
   function navigate(k,id,path){
     if(!leave())return;
     grid.scrollTop=0;tab=k;page=0;search.value='';active=model.groups[k].rows.find(r=>r.id===id);dirty=false;render();
@@ -101,7 +107,7 @@ export function openEngineering(state,commit,refresh){
     if(!r){editor.append(element('p','Choose a row or add a record.'));return;}
     editor.append(element('strong',tab+' / '+String(r.id??'New').split(': ')[0]));
     if(r.note)editor.append(element('small',r.note));
-    if(r.jump){
+    if(r.jump&&model.groups[r.jump]){
       const options=r.targets?.length>1?select(r.targets.map(k=>[k,k]),r.target,()=>{}):null;
       if(options)editor.append(options);
       editor.append(button('Open '+r.jump,()=>navigate(r.jump,options?.value??r.target,r.field)));
@@ -130,13 +136,11 @@ export function openEngineering(state,commit,refresh){
   function render(){
     const {groups,ready}=model;
     active=groups[tab].rows.find(r=>r.id===active?.id)??groups[tab].rows[0];
-    bar.replaceChildren(element('strong','Engineering Table'),select(ISO3D_UI_SOLVER_MODES.map(m=>[m.id,m.label]),mode,v=>{
-      if(leave()){mode=v;model=check();render();}else bar.querySelector('select').value=mode;
-    }),button(ready.blockers.length+' blockers',()=>navigate('Issues'),ready.ready?'':'warn'),
-    element('small',ready.resolvedSolverId),button('Back to model',close));
+    bar.replaceChildren(element('strong','Model inputs'),button(ready.blockers.length+' handover issues',()=>navigate('Issues'),ready.ready?'':'warn'),
+    element('small','Analysis in Simplified Analysis'),button('Back to model',close));
     tabs.replaceChildren(...Object.entries(groups).map(([name,g])=>button(name+' · '+g.rows.length,()=>navigate(name),tab===name?'primary':'')));
     tabs.append(button('All inputs',()=>navigate('Inputs'),tab==='Inputs'?'primary':''));
-    tools.replaceChildren(search,element('small','mm · °F · MPa · N · N·mm · rad   |   Effective shows the compiled model. Expand a group to add or remove fields.'));
+    tools.replaceChildren(search,element('small','mm · °F · MPa · N · N·mm · rad   |   Edit physical inputs and source records. Analysis options remain in the native project.'));
     if(tab==='Issues'&&state.iso3d.editMode&&shoeProposals(draft.doc).length)
       tools.append(button('Review SHOE restraints',()=>{
         if(leave())openShoePopup(draft.doc,(doc,rows)=>update({...draft,doc},rows.length+' mappings staged'),'Stage mappings');
@@ -171,12 +175,12 @@ export function openEngineering(state,commit,refresh){
         doc.history.past.at(-1).engineeringOptions={solverConfig:start.solverConfig,solverMode:start.solverMode};
       }
       state.iso3d={...live,solverConfig:draft.config,solverMode:mode};
-      dlg.close();commit(doc,'Engineering inputs updated. Run Check to refresh results.');
+      dlg.close();commit(doc,'Model inputs updated for handover.');
     },'primary'));
     drawGrid();drawEditor();
   }
   try{model=check();if(model.ready.blockers.length||model.runtime.length)tab='Issues';
-    else if(model.groups['Last solve'])tab='Last solve';
+
     render();dlg.showModal();}
   catch(e){dlg.remove();state.iso3d={...start,errorBanner:e.message};refresh();}
 }

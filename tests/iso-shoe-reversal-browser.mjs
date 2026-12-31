@@ -9,10 +9,11 @@ const baseline=process.env.PTS_SHOE_BASELINE==='1';
 const lift=process.env.ISO_CONTACT_CASE==='lift',budget=process.env.ISO_CONTACT_CASE==='budget',out=process.env.ISO_STAGE_EVIDENCE||path.join(tmpdir(),'iso-shoe-reversal');const local=process.env.ISO_STAGE_URL?null:await startStaticServer(path.resolve(process.env.PIPESPEC_SITE_ROOT||'_site'));const url=process.env.ISO_STAGE_URL||'http://127.0.0.1:'+local.port+'/pipetools/index.html';await mkdir(out,{recursive:true});
 const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});const p=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true}),errors=[],failed=[];
 p.on('pageerror',e=>{errors.push(e.message);console.log('PAGE_ERROR',e.message);});p.on('response',r=>{if(r.status()>=400&&r.url().includes('/iso-draw-runtime/'))failed.push([r.status(),r.url()]);});
+async function openFullIso(page){await page.goto(url);if(process.env.ISO_FULL_EDITION==='1')assert.match(await page.title(),/Simplified Analysis/);else await page.locator('[data-module="3D Iso Draw"]').click();await page.locator('#iso3d-svg').waitFor();}
 const l=s=>p.locator(s).first(),fill=async(k,v)=>l('[data-proc="'+k+'"]').fill(String(v));
 async function save(selector,name){const d=p.waitForEvent('download');await l(selector).click();await (await d).saveAs(out+'/'+name);return JSON.parse(await readFile(out+'/'+name,'utf8'));}
 try{
- await p.goto(url);await l('[data-module="3D Iso Draw"]').click();await l('#iso3d-svg').waitFor();await l('[data-iso-strip] [data-iso-toggle-edit-mode]').click();await l('[data-iso-mode="DRAW"]').click();await l('[data-iso-route-direction]').selectOption(lift?'+Z':'+X');await l('[data-iso-range-len]').fill('2000');await l('[data-iso-add-leg]').click();
+ await openFullIso(p);await l('[data-iso-strip] [data-iso-toggle-edit-mode]').click();await l('[data-iso-mode="DRAW"]').click();await l('[data-iso-route-direction]').selectOption(lift?'+Z':'+X');await l('[data-iso-range-len]').fill('2000');await l('[data-iso-add-leg]').click();
  await l('[data-iso-open="spec"]').click();await l('[data-iso-spec-od]').fill('114.3');await l('[data-iso-spec-wt]').fill('6');await l('[data-iso-apply-manual-spec]').click();
  await l('[data-iso-open="process"]').click();await l('[data-iso-proc-sec="pt"]').click();
  for(const [k,v] of Object.entries({tOperate:170,tInstall:70,internalMPa:0,coldAllowableMPa:137.9,hotAllowableMPa:137.9,caseAllowableSource:'Conditional contact arithmetic control'}))await fill(k,v);
@@ -39,7 +40,7 @@ try{
   conflict.components.find(c=>c.id===shoe.componentId).rawAttributes['PIPETOOLS-SUPPORT-PRESET']='FRICTION_SHOE';
   shoe.restraint.direction='Z-';const file=out+'/no-axes-conflict.uxml';await writeFile(file,serializeIsoUxmlGraph(conflict));
   const review=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true});review.on('pageerror',err=>errors.push(err.message));
-  await review.goto(url);await review.locator('[data-module="3D Iso Draw"]').click();await review.locator('#iso3d-svg').waitFor();
+  await openFullIso(review);
   const choice=review.waitForEvent('filechooser');await review.locator('[data-iso-action="import-uxml"]').first().click();await (await choice).setFiles(file);
   await review.locator('.iso-banner').filter({hasText:'Imported UXML'}).waitFor();
   await review.locator('[data-iso-open="solver"]').click();const hold=review.locator('.iso-warn-box').filter({hasText:'issues block solving'}).first();await hold.locator('summary').click();
@@ -84,7 +85,7 @@ try{
  if(!baseline&&!lift&&!budget){
    const old=process.env.PTS_SHOE_LEGACY_MODEL?JSON.parse(await readFile(process.env.PTS_SHOE_LEGACY_MODEL,'utf8')):structuredClone(model);old.doc.nodes.find(n=>n.id==='N2').meta.contacts[0].sign=-1;
    const oldFile=out+'/legacy-shoe.json';await writeFile(oldFile,JSON.stringify(old));
-   const fresh=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true});fresh.on('pageerror',err=>errors.push(err.message));await fresh.goto(url);await fresh.locator('[data-module="3D Iso Draw"]').click();await fresh.locator('#iso3d-svg').waitFor();
+   const fresh=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true});fresh.on('pageerror',err=>errors.push(err.message));await openFullIso(fresh);
    const chooser=fresh.waitForEvent('filechooser');await fresh.locator('[data-iso-action="import-uxml"]').first().click();await (await chooser).setFiles(oldFile);
    await fresh.locator('.iso-banner').filter({hasText:'Opened legacy-shoe.json'}).waitFor();await fresh.locator('[data-iso-open="solver"]').click();
    const blocker=fresh.locator('.iso-warn-box').filter({hasText:'issues block solving'}).first();await blocker.locator('summary').click();await blocker.getByText(/Friction shoe at N2 faces above the pipe/).waitFor();
@@ -100,7 +101,7 @@ try{
     assert.equal(g.adapter.kind,'ISO3D_ROUNDTRIP_ADAPTER');
     assert.match(await page.locator('.iso-banner').filter({hasText:'Signed bearing and contact stiffness'}).first().innerText(),/native Iso Draw review project/);
     const reopened=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true});reopened.on('pageerror',err=>errors.push(err.message));
-    await reopened.goto(url);await reopened.locator('[data-module="3D Iso Draw"]').click();await reopened.locator('#iso3d-svg').waitFor();
+    await openFullIso(reopened);
     const chooser=reopened.waitForEvent('filechooser');await reopened.locator('[data-iso-action="import-uxml"]').first().click();await (await chooser).setFiles(file);
     await reopened.locator('.iso-banner').filter({hasText:'Imported UXML (2 nodes, 1 seg)'}).waitFor();
     const downloaded=reopened.waitForEvent('download');await reopened.locator('[data-iso-action="save-project"]').first().click();await (await downloaded).saveAs(out+'/'+label+'-reopened.json');
@@ -113,7 +114,7 @@ try{
    const custom=structuredClone(old);delete custom.doc.nodes.find(n=>n.id==='N2').meta.isoSupport;
    const customFile=out+'/custom-top.json';await writeFile(customFile,JSON.stringify(custom));
    const customPage=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true});customPage.on('pageerror',err=>errors.push(err.message));
-   await customPage.goto(url);await customPage.locator('[data-module="3D Iso Draw"]').click();await customPage.locator('#iso3d-svg').waitFor();
+   await openFullIso(customPage);
    const customChooser=customPage.waitForEvent('filechooser');await customPage.locator('[data-iso-action="import-uxml"]').first().click();await (await customChooser).setFiles(customFile);
    await customPage.locator('.iso-banner').filter({hasText:'Opened custom-top.json'}).waitFor();
    const customReceipt=await exportAndReopen(customPage,'custom-native',false);await customPage.close();

@@ -1,0 +1,12 @@
+{
+  "schema": "iso-draw/model-edition-overrides-v1",
+  "baseSharedVersion": "2026.12.31-1",
+  "files": [
+    {
+      "path": "pipetools/js/iso3d/ui.js",
+      "sharedSha256": "b45675bafcf73e193bd2becd65e9f6175ed0335a2fe3b4c6b630d1cd8bf90135",
+      "modelOnlySha256": "547ecde56d3815fd204c56a172f241f2de952c4c22831a1228d477e5b88a89b1",
+      "reason": "Remove analysis dispatch, result panels and workers from the PipeTools modelling edition; retained shared canvas and catalogue modules remain byte-identical."
+    }
+  ]
+}

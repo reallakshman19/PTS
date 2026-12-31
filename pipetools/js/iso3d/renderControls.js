@@ -1,7 +1,7 @@
 /** Compact canvas controls and inspector actions for 3D Iso Draw. */
 import { ISO_VIEW_PRESETS, fitCameraToPoints } from '../../../src/iso3d/isoCamera.js';
 import { resolveSelectionColor } from '../../../src/iso3d/isoEditGuard.js';
-import { ISO_COLOR_MODES, normalizeIsoOverlayMode } from '../../../src/iso3d/isoOverlayModes.js';
+import { ISO_MODEL_COLOR_MODES, normalizeIsoModelColor } from './isoModelDisplay.js';
 import { getIsoCanvasViewport } from './isoCanvasRenderer.js';
 import { ensureIsoCatalogForSegment } from './isoCatalogLoader.js';
 import { scheduleIsoCanvasRedraw } from './isoCanvasHandlers.js';
@@ -14,7 +14,7 @@ export { bindIso3dStrip, renderIso3dStripHtml } from './isoCommandBar.js';
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function renderIsoCanvasHudHtml(iso,tableOpen=false) {
-  const mode = normalizeIsoOverlayMode(iso.overlay.colorMode);
+  const mode = normalizeIsoModelColor(iso.overlay.colorMode);
   const labels = isoLabelFields(iso.overlay);
   const selCol = resolveSelectionColor(iso);
   const viewPreset = Object.entries(ISO_VIEW_PRESETS).find(([,p])=>p.yawDeg===iso.camera.yawDeg && p.pitchDeg===iso.camera.pitchDeg)?.[0];
@@ -29,7 +29,7 @@ function renderIsoCanvasHudHtml(iso,tableOpen=false) {
       </select>
     </div>
     <div class="iso-display-controls" role="group" aria-label="Display">
-      <select class="iso-hud-select" data-iso-color-mode aria-label="Color heatmap overlay">${ISO_COLOR_MODES.map(([k, lbl]) =>
+      <select class="iso-hud-select" data-iso-color-mode aria-label="Color heatmap overlay">${ISO_MODEL_COLOR_MODES.map(([k, lbl]) =>
         `<option value="${k}" ${mode === k ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}</select>
       <button type="button" class="iso-hud-btn ${iso.overlay.nts ? 'is-on' : ''}" data-iso-overlay-btn="nts" title="Not to scale" aria-label="Not to scale" aria-pressed="${Boolean(iso.overlay.nts)}">NTS</button>
       <details class="iso-label-menu" data-iso-label-menu>
@@ -79,7 +79,7 @@ export function bindIsoStageControls(host, state, rerender, persistView) {
     rerender();
   }));
   host.querySelector('[data-iso-color-mode]')?.addEventListener('change', (e) => {
-    state.iso3d = { ...state.iso3d, overlay: { ...state.iso3d.overlay, colorMode: normalizeIsoOverlayMode(e.target.value), heatmap: true } };
+    state.iso3d = { ...state.iso3d, overlay: { ...state.iso3d.overlay, colorMode: normalizeIsoModelColor(e.target.value), heatmap: true } };
     rerender();
   });
   const labelMenu=host.querySelector('[data-iso-label-menu]');

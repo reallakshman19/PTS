@@ -132,15 +132,8 @@ export function renderIsoSolverPanelHtml(iso) {
   </div>`;
 }
 
-export function downloadText(filename, content, mime) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 500);
-}
+import {downloadText} from './isoDownloadText.js';
+export {downloadText};
 
 export function bindIsoSolverPanel(host, state, rerender, onMutate) {
   bindIsoCaseControls(host,state,onMutate,rerender); bindIsoSupportIssueLinks(host,state,rerender);

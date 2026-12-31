@@ -49,8 +49,11 @@ async function review(){
 }
 try{
  await page.goto(origin+'/candidate/pipetools/index.html?fresh=1',{waitUntil:'domcontentloaded',timeout:120000});
- await page.waitForFunction(()=>document.querySelectorAll('#table-frame tr[data-row-id]').length>0,undefined,{timeout:120000});
- await click('[data-module="3D Iso Draw"]');await page.locator('#iso3d-svg').waitFor();
+ if(process.env.ISO_FULL_EDITION!=='1'){
+  await page.waitForFunction(()=>document.querySelectorAll('#table-frame tr[data-row-id]').length>0,undefined,{timeout:120000});
+  await click('[data-module="3D Iso Draw"]');
+ }else assert.match(await page.title(),/Simplified Analysis/);
+ await page.locator('#iso3d-svg').waitFor();
  await importProject(false);
  assert.equal(await page.locator('[data-rust-engine]').inputValue(),'EXISTING');assert.equal(wasmRequests.length,0);
  await page.locator('[data-rust-engine]').selectOption('COMPARE');

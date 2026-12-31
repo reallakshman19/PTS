@@ -129,9 +129,10 @@ test('the report traces the fitting factors actually applied by the selected cas
   assert.doesNotMatch(isoFittingReportHtml(ope1,true),/Why elbow k = 1|data-iso-report-elbow-settings/);
 });
 
-test('Report sits beside Check and gives a way to resolve nominal elbow flexibility', () => {
+test('Model edition omits solver tabs; archived report explains nominal elbow flexibility', () => {
   const tabs=renderIsoInspectorTabs('spec','S1',0);
-  assert.match(tabs,/data-iso-open="solver">Check<\/button>\s*<button[^>]+data-iso-fitting-report[^>]*>Report<\/button>/);
+  assert.match(tabs,/data-iso-open="review">Review<\/button>/);
+  assert.doesNotMatch(tabs,/data-iso-open="(?:solver|results)"|data-iso-fitting-report/);
   assert.doesNotMatch(renderIsoSolverPanelHtml(createInitialIso3dState()),/data-iso-fitting-report/);
 
   // Reproduce a retained solve from before the sketch compiler assigned a default.

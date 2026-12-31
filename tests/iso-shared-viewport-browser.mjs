@@ -27,6 +27,7 @@ for(const side of sides){
  await p.locator('#iso3d-svg').waitFor();const ch=p.waitForEvent('filechooser');
  await p.locator('[data-iso-action="import-uxml"]').first().click();await (await ch).setFiles(file);
  await p.waitForFunction(n=>document.querySelector('#iso3d-canvas-host')._isoProj?.segProj.length===n,n,{timeout:120000});
+ await p.locator('[data-iso-color-mode]').selectOption('pressure');
  const read=()=>p.evaluate(()=>{const h=document.querySelector('#iso3d-canvas-host');return{receipt:h._isoCullingReceipt,projected:h._isoProj.segProj.length,nodes:h._isoProj.nodeProj.size,rendered:h.querySelectorAll('.iso-base-pipes > [data-seg-id]').length,view:h._isoProj.view}});
  results[side]={initial:await read(),zoom:[],initialVisibleIds:await p.evaluate(()=>[...document.querySelectorAll('#iso3d-svg .iso-base-pipes > [data-seg-id]')].map(g=>g.dataset.segId))};
  for(let i=0;i<6;i++){
@@ -76,9 +77,9 @@ if(svg.baseline)assert.equal(svg.baseline,svg.candidate,'complete selected SVG e
 assert.equal((svg.candidate.match(/data-seg-id="/g)||[]).length,n);
 const p=pages.candidate;
 // Actual user-facing SVG download, not only the API-level serialization.
-await p.locator('[data-iso-open="solver"]').click();
+if(!await p.locator('[data-iso-action="export-svg"]').count())await p.locator('[data-iso-open="solver"]').click();
 const graphicDownload=p.waitForEvent('download',{timeout:60000});
-await p.locator('[data-iso-export-svg]').click();
+await p.locator('[data-iso-action="export-svg"],[data-iso-export-svg]').first().click();
 const graphicFile=out+'/download.svg';await (await graphicDownload).saveAs(graphicFile);
 const graphic=await readFile(graphicFile,'utf8');
 assert.equal((graphic.match(/data-seg-id="/g)||[]).length,n);

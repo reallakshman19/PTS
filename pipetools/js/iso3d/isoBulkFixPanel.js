@@ -86,7 +86,7 @@ export function openIsoBulkFix(state,tab,row=null,operation=null) {
       const remaining=evaluateIsoReadiness(plan.doc??iso.doc,iso.solverMode,iso.solverConfig).blockers.length;
       draft.preview={doc:iso.doc,mode:iso.solverMode,config:iso.solverConfig,plan,remaining};
     }
-    state.iso3d={...(draft.floating?iso:openIsoDrawer(iso,'solver')),bulkFixDraft:draft};
+    state.iso3d={...(draft.floating?iso:openIsoDrawer(iso,'review')),bulkFixDraft:draft};
 }
 
 export function bindIsoBulkFixPanel(host,state,rerender,commit) {
@@ -104,7 +104,7 @@ export function bindIsoBulkFixPanel(host,state,rerender,commit) {
       const doc=state.iso3d.doc;
       openShoePopup(doc,(next,rows)=>{
         if(doc!==state.iso3d.doc||!available(state.iso3d))throw Error('Model changed. Reopen restraint review.');
-        commit(next,'Mapped '+rows.length+' source restraints. Run Check.');
+        commit(next,'Mapped '+rows.length+' source restraints. Review model.');
       });
     };
   }
@@ -120,7 +120,7 @@ export function bindIsoBulkFixPanel(host,state,rerender,commit) {
   host.querySelector('[data-iso-bulk-pin]').onclick=()=>{
     const iso=state.iso3d;
     draft.floating=!draft.floating;
-    state.iso3d=draft.floating?iso:openIsoDrawer(iso,'solver');
+    state.iso3d=draft.floating?iso:openIsoDrawer(iso,'review');
     rerender();
     host.querySelector('[data-iso-bulk-pin]')?.focus({preventScroll:true});
   };
