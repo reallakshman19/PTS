@@ -1,3 +1,4 @@
+import { parseRackPosition, rackLineInputDiagnostics } from './lineIdentity.js';
 import { readFinite } from '../../validation/preSolveChecks.js';
 import { resolveCatalogFlange } from '../props/catalogBridge.js';
 import { solveRackLoopOrderKernel } from './loopOrder.js';
@@ -22,12 +23,17 @@ export function solveRackLayoutKernel(lines = [], globalSettings = {}, structSet
   const runLengthFt = num(globalSettings.anchorDistanceFt, 200);
   const numTiers = Math.max(1, Math.min(8, parseInt(structSettings.numTiers || 3, 10)));
   const futureSpacePct = Math.max(0, num(structSettings.futureSpacePct, 20));
-  const diagnostics = [];
+  const inputDiagnostics = rackLineInputDiagnostics(lines);
+  const diagnostics = [...inputDiagnostics];
   const warnings = [];
   const logs = ['[SOLVER] Initializing pipe rack layout solver.'];
-  const sourceLines = Array.isArray(lines) ? lines : [];
+  const sourceLines = inputDiagnostics.length ? [] : lines.map(line => ({...line,spacing_override:parseRackPosition(line.spacing_override).value}));
   const spacingRules = prepareSpacingRules(structSettings, sourceLines, diagnostics);
   const { clearanceMm, movementFactor: bowingMultiplier } = resolveSpacingRules(spacingRules).values;
+  if(inputDiagnostics.length)return { schemaVersion:spacingRules.preset==='envelope'?'piperack-envelope-v1':'piperack-layout-v1',
+    status:'NOT_QUALIFIED',layout:[],tiers:{},width_mm:null,cantilever_mm:null,requiredColumnWidthMm:null,columnWidthSource:null,
+    clearanceMm,bowingMultiplier,runLengthFt,spacingMethod:spacingRules.preset,spacingRules,spacingBreakdowns:[],warnings,diagnostics,logs,
+    summary:{lineCount:0,tierCount:numTiers,futureSlotCount:0,warningCount:0} };
   const processed = sourceLines.map((line, inputIndex) => {
     if (outboardLine(line) && readFinite(line.spacing_override) === null) {
       if (line.physicalRoute) return null; // Actual Y is owned by the imported route.
@@ -121,12 +127,7 @@ export function solveRackLayoutKernel(lines = [], globalSettings = {}, structSet
         return;
       }
       if (line.spacing_override != null) {
-        const x_mm = readFinite(line.spacing_override);
-        if (x_mm === null) {
-          diagnostics.push({ severity: 'ERROR', code: 'RACK_FIXED_POSITION_INVALID', message: `Tier ${tier} line ${line.id} requires finite fixed position.` });
-          return;
-        }
-        layout.push({ ...line, x_mm, y_mm, manualPosition: true });
+        layout.push({ ...line, x_mm:line.spacing_override, y_mm, manualPosition: true });
         return;
       }
       const insMm = rackInsulationMm(line.insulationThk);

@@ -1,3 +1,4 @@
+import {parseNumericDefault,validNumericPatch} from './numericDefaults.js';
 import { DEFAULT_SPAN_INPUT } from '../data.js';
 
 export const SETTINGS_STORAGE_KEY = 'pipetools.ui.settings.v1';
@@ -65,8 +66,8 @@ export function sanitizeSettings(raw) {
     showAdvanced3d: typeof raw.showAdvanced3d==='boolean'?raw.showAdvanced3d:base.showAdvanced3d,
     showSourceEngineeringStatus: typeof raw.showSourceEngineeringStatus==='boolean'?raw.showSourceEngineeringStatus:base.showSourceEngineeringStatus,
     defaultStaticMethod: ['auto','physical-flexibility-cases','piping-load-cases'].includes(raw.defaultStaticMethod)?raw.defaultStaticMethod:base.defaultStaticMethod,
-    pipeSpanDefaults: sanitizeNumberGroup(raw.pipeSpanDefaults, DEFAULT_PIPE_SPAN_DEFAULTS, true),
-    bundleDefaults: sanitizeNumberGroup(raw.bundleDefaults, DEFAULT_BUNDLE_DEFAULTS, false),
+    pipeSpanDefaults: sanitizeNumberGroup(raw.pipeSpanDefaults, DEFAULT_PIPE_SPAN_DEFAULTS, 'pipeSpanDefaults'),
+    bundleDefaults: sanitizeNumberGroup(raw.bundleDefaults, DEFAULT_BUNDLE_DEFAULTS, 'bundleDefaults'),
   };
 }
 
@@ -98,8 +99,8 @@ export function saveSettings(patch = {}, storage = safeStorage()) {
   const next = sanitizeSettings({
     ...current,
     ...patch,
-    pipeSpanDefaults: { ...current.pipeSpanDefaults, ...(patch.pipeSpanDefaults ?? {}) },
-    bundleDefaults: { ...current.bundleDefaults, ...(patch.bundleDefaults ?? {}) },
+    pipeSpanDefaults: { ...current.pipeSpanDefaults, ...validNumericPatch('pipeSpanDefaults',patch.pipeSpanDefaults) },
+    bundleDefaults: { ...current.bundleDefaults, ...validNumericPatch('bundleDefaults',patch.bundleDefaults) },
   });
   memorySettings = next;
   try {
@@ -161,15 +162,12 @@ export function getThemeCanvasPalette(theme = 'dark') {
   };
 }
 
-function sanitizeNumberGroup(candidate, defaults, strictPositive) {
+function sanitizeNumberGroup(candidate, defaults, group) {
   const out = { ...defaults };
   if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return out;
-  for (const [key, fallback] of Object.entries(defaults)) {
-    const val = Number(candidate[key]);
-    if (!Number.isFinite(val)) continue;
-    if (strictPositive && (val < 0 || (val === 0 && key !== 'vapourDensityKgM3'))) continue;
-    if (!strictPositive && key !== 'ambientTemp' && val < 0) continue;
-    out[key] = val;
+  for (const key of Object.keys(defaults)) {
+    const parsed=parseNumericDefault(group,key,candidate[key]);
+    if(parsed.ok)out[key]=parsed.value;
   }
   return out;
 }

@@ -1,3 +1,4 @@
+import { spanHandoffMaterialIssue } from '../handoff/pipeHandoffMaterial.js';
 import {materialAuditFor} from './materialSnapshot.js';
 import {catalogSpanRows,resolveSpanCatalogRow,resolveSpanEngineeringBasis} from './engineeringBasis.js';
 import {
@@ -66,6 +67,8 @@ export function resolveSpanRow(input,assets={}) {
 }
 function checkSpanBasis(input,constants) {
   const errors=[];
+  const materialIssue=spanHandoffMaterialIssue(input);
+  if(materialIssue)errors.push(materialIssue);
   const nonnegative=new Set(['insulationDensityKgM3','waterDensityKgM3','vapourDensityKgM3']);
   for(const {key,label} of PIPE_SPAN_CONSTANT_FIELDS){
     const v=constants[key];
@@ -102,7 +105,7 @@ export function calculatePipeSpan(userInput = {}, baseConstants = PIPE_SPAN_CONS
   constants.allowableStressNmm2=basis.allowableStressNmm2;
   errors.push(...basis.errors);
   errors.push(...checkSpanBasis(input,constants));
-  if(errors.length)return {status:'UNDEFINED',input,row,constants,warnings:errors,formulaTrace:[],engineering:null};
+  if(errors.length)return {status:basis.densityHold?'HOLD':'UNDEFINED',...(basis.densityHold?{holdReason:'HOMOGENEOUS_DENSITY_INCOMPLETE'}:{}),input,row,constants,warnings:errors,formulaTrace:[],engineering:null};
   // Bare service needs no insulation geometry for the active load.
   if(row.insulationMm===null)row.insulationMm=0;
   const weights = activeWeightBreakdown(row, input, constants,basis.fluidDensityKgM3);

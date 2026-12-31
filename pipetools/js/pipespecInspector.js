@@ -30,7 +30,7 @@ function handoffBar(row) {
   if (component !== 'PIPE') return '';
   const check = normalizePipeHandoff(row);
   const attrs = check.ok ? '' : `disabled title="${esc(check.reason)}"`;
-  const note = check.ok ? `Send NPS ${check.npsRaw} (${check.odMm}×${check.wallMm} mm)` : check.reason;
+  const note = check.ok ? `Send NPS ${check.npsRaw} (${check.odMm}×${check.wallMm} mm) · Material: ${check.materialRaw||'Unspecified'} · ${check.materialIdentity.issue??('QMS reference: '+check.material)}` : check.reason;
   return `<div class="handoff-bar" data-handoff-bar="true">
     <span>${esc(note)}</span>
     <div class="handoff-actions">

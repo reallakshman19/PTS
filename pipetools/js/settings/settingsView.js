@@ -1,3 +1,4 @@
+import {parseNumericDefault} from './numericDefaults.js';
 import { summarizeDbIndex } from '../db/dbCoverage.js';
 import { PIPE_SPAN_CONSTANT_FIELDS } from '../pipeSpan/catalog.js';
 import { exportSourceSvgOffsetsPayload } from '../svg/sourceSvgOffsetStore.js';
@@ -17,6 +18,7 @@ export function renderSettingsMain(state, actions = {}, host = document.getEleme
       <div class="pipe-span-header-actions">
         <button class="detail-icon-btn" type="button" id="settings-reset-btn">Reset to Defaults</button>
         <button class="primary" type="button" id="settings-save-btn">Save Defaults</button>
+        <span role="status" aria-live="polite" id="settings-defaults-status">${esc(host.dataset.defaultsStatus??"Numeric defaults apply only after Save.")}</span>
       </div>
     </header>
     <div class="settings-grid">
@@ -27,7 +29,7 @@ export function renderSettingsMain(state, actions = {}, host = document.getEleme
     </div>
   </div>`;
 
-  bindSettingsEvents(host, actions, offsetsPayload);
+  bindSettingsEvents(host, actions, offsetsPayload, settings);
 }
 
 function appearanceCard(settings) {
@@ -70,7 +72,8 @@ function bundleDefaultsCard(settings) {
       </select></label>
       <label>Bundle clearance (mm)<input type="number" step="any" data-bundle-default="rackClearanceMm" value="${esc(b.rackClearanceMm)}"></label>
       <label>Bundle fallback metal density (kg/m³)<input type="number" step="any" data-bundle-default="rackPipeDensityKgM3" value="${esc(b.rackPipeDensityKgM3)}"></label>
-      <label>Friction Factor (μ)<input type="number" step="0.05" data-bundle-default="frictionFactor" value="${esc(b.frictionFactor)}"></label>
+      <label>Friction Factor (μ)<input type="number" step="any" min="0" data-bundle-default="frictionFactor" value="${esc(b.frictionFactor)}"></label>
+      <label data-zero-friction-confirm hidden><input type="checkbox" data-zero-friction-accept> Confirm deliberately frictionless default (μ = 0)</label>
       <label>Natural Freq Factor C<input type="number" step="0.05" data-bundle-default="freqFactorC" value="${esc(b.freqFactorC)}"></label>
       <label>Insulation Density (kg/m³)<input type="number" step="any" data-bundle-default="insulationDensity" value="${esc(b.insulationDensity)}"></label>
       <label>Ambient Temp (°C)<input type="number" step="any" data-bundle-default="ambientTemp" value="${esc(b.ambientTemp)}"></label>
@@ -108,32 +111,42 @@ function svgAndDbCard(offsetEntries, dbSummary) {
   </section>`;
 }
 
-function bindSettingsEvents(host, actions, offsetsPayload) {
-  const readPatch = () => {
-    const patch = { pipeSpanDefaults: {}, bundleDefaults: {} };
-    host.querySelectorAll('[data-setting-field]').forEach((el) => {
-      const k = el.dataset.settingField;
-      patch[k] = el.value === 'true' ? true : el.value === 'false' ? false : el.value;
-    });
-    host.querySelectorAll('[data-span-default]').forEach((el) => {
-      if(el.value.trim()!=='')patch.pipeSpanDefaults[el.dataset.spanDefault] = Number(el.value);
-    });
-    host.querySelectorAll('[data-bundle-default]').forEach((el) => {
-      patch.bundleDefaults[el.dataset.bundleDefault] = Number(el.value);
-    });
-    return patch;
-  };
-
+function bindSettingsEvents(host, actions, offsetsPayload, settings) {
+  const numbers=[...host.querySelectorAll('[data-span-default],[data-bundle-default]')];
+  const groupOf=el=>el.dataset.spanDefault?'pipeSpanDefaults':'bundleDefaults';
+  const keyOf=el=>el.dataset.spanDefault??el.dataset.bundleDefault;
+  const dirty=()=>numbers.some(el=>el.value!==String(settings[groupOf(el)]?.[keyOf(el)]??''));
+  const zeroConfirm=host.querySelector('[data-zero-friction-confirm]');
+  const zeroAccept=host.querySelector('[data-zero-friction-accept]');
+  const friction=host.querySelector('[data-bundle-default="frictionFactor"]');
+  const needsZero=()=>friction?.value.trim()!==''&&Number(friction?.value)===0&&settings.bundleDefaults?.frictionFactor!==0;
+  const showZero=()=>{zeroConfirm.hidden=!needsZero();if(!needsZero())zeroAccept.checked=false;};
+  const notice=text=>{host.dataset.defaultsStatus=text;const el=host.querySelector('#settings-defaults-status');if(el)el.textContent=text;};
+  numbers.forEach(el=>el.addEventListener('input',()=>{el.removeAttribute('aria-invalid');el.setCustomValidity('');showZero();notice('Unsaved numeric defaults. Save to apply.');}));
+  showZero();
   host.querySelector('#settings-save-btn')?.addEventListener('click', () => {
-    actions.updateSettings?.(readPatch());
-    setMsg(host, 'Settings saved and applied.');
+    const patch={pipeSpanDefaults:{},bundleDefaults:{}};
+    for(const el of numbers){
+      const group=groupOf(el),key=keyOf(el),parsed=parseNumericDefault(group,key,el.value);
+      el.setCustomValidity(parsed.ok?'':parsed.reason);
+      el.setAttribute('aria-invalid',String(!parsed.ok));
+      if(!parsed.ok){notice(key+': '+parsed.reason+' No defaults changed.');el.reportValidity();return;}
+      if(parsed.value!==settings[group]?.[key])patch[group][key]=parsed.value;
+    }
+    if(needsZero()&&!zeroAccept.checked){notice('Confirm explicit zero friction before saving. No defaults changed.');zeroAccept.focus();return;}
+    notice('Numeric defaults saved and applied.');
+    actions.updateSettings?.(patch);
   });
   host.querySelector('#settings-reset-btn')?.addEventListener('click', () => {
+    notice('Factory defaults restored.');
     actions.resetSettings?.();
-    setMsg(host, 'Factory defaults restored.');
   });
   host.querySelectorAll('[data-setting-field]').forEach((el) => el.addEventListener('change', () => {
-    actions.updateSettings?.(readPatch());
+    const key=el.dataset.settingField;
+    if(dirty()){el.value=String(settings[key]??'');notice('Save numeric defaults before changing other options. No defaults changed.');return;}
+    const value=el.value==='true'?true:el.value==='false'?false:el.value;
+    notice('Preference saved and applied.');
+    actions.updateSettings?.({[key]:value});
   }));
   host.querySelector('#settings-copy-offsets')?.addEventListener('click', async () => {
     const text = JSON.stringify(offsetsPayload, null, 2);

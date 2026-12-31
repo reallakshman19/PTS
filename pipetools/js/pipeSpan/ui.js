@@ -80,7 +80,7 @@ function handoffBanner(input) {
   const src = input.handoffSource;
   if (!src) return '';
   const modeNote = `PipeSpec geometry (OD ${src.odMm} mm · Wall ${src.wallMm} mm)`;
-  return `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> ${esc(src.id)} · ${esc(modeNote)}</span>
+  return `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> ${esc(src.id)} · ${esc(modeNote)}<br>Material: ${esc(src.materialGrade||src.material||'Unspecified')} · source family ${esc(src.materialFamily||'not stated')} · QMS reference ${esc(src.referenceFamily||'unresolved')}. ${esc(src.materialIssue||'Density, modulus and allowable remain separately declared assumptions.')}</span>
     <button class="detail-icon-btn" type="button" id="span-clear-handoff">Reset to Catalog</button></div>`;
 }
 
@@ -108,7 +108,7 @@ function inputPanel(input,row,pipeRows) {
       <label ${input.service==='WATER'?'':'hidden'}>Operating water density (kg/m³)<input id="span-waterDensityKgM3" type="number" min="0" step="any" value="${esc(input.waterDensityKgM3)}"></label>
       <label ${input.service==='VAPOUR'?'':'hidden'}>Operating gas density (kg/m³)<input id="span-vapourDensityKgM3" type="number" min="0" step="any" value="${esc(input.vapourDensityKgM3)}"></label>
       <label>Insulation<select id="span-insulation">${options(['BARE', 'INSULATED'], input.insulation)}</select></label>
-      <label>QMS reference family<select id="span-material">${options(['CS', 'SS'], input.material)}</select></label>
+      <label>QMS reference family<select id="span-material">${options(['UNSPECIFIED','CS','SS'], input.material)}</select></label>
       <label>Material grade / specification<input id="span-materialGrade" value="${esc(input.materialGrade??'')}" placeholder="Enter grade"></label>
       <label>Material curve<select id="span-materialCurveKey">${options(['FAMILY',...new Set([...(input.materialCurveKey&&input.materialCurveKey!=='FAMILY'?[input.materialCurveKey]:[]),...Object.keys(MATERIAL_MODULUS.values).filter(k=>MATERIAL_MODULUS.values[k].some(Number.isFinite))])],input.materialCurveKey??'FAMILY')}</select></label>
       <label>Property source / reference<input id="span-materialPropertySource" value="${esc(input.materialPropertySource??'')}" placeholder="Density / allowable source"></label>

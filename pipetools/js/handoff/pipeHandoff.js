@@ -1,3 +1,4 @@
+import { pipeHandoffMaterial } from './pipeHandoffMaterial.js';
 import { resolveComponentMass } from '../../../src/engine/props/componentMass.js';
 import { SPL2_DB } from '../../../spl2-bundle/js/spl2/spl2_database.js';
 import { getPipeSpanSchedules, listPipeSpanRows } from '../pipeSpan/calculate.js';
@@ -39,7 +40,8 @@ export function normalizePipeHandoff(row) {
 
   const scheduleRaw = String(row.schedule ?? row.scheduleOrRating ?? '').trim();
   const materialRaw = String(row.material ?? row.materialFamily ?? '').trim();
-  const material = /^(CS|CARBON STEEL)/i.test(materialRaw) ? 'CS' : /^(SS|STAINLESS|AUSTENITIC|TP304|TP316)/i.test(materialRaw) ? 'SS' : null;
+  const identity=pipeHandoffMaterial(row);
+  const material=identity.referenceFamily;
 
   const dry=resolveComponentMass({id:'handoff',type:'PIPE',diameter:odMm,thickness:wallMm,meta:{catalogRowId:row.id}},[row]);
   return {
@@ -52,7 +54,7 @@ export function normalizePipeHandoff(row) {
     scheduleRaw: scheduleRaw || 'STD',
     odMm,
     wallMm,
-    material, materialRaw, standard:row.standard??null, source:row.source??null, sourceRow:row.sourceRow??null,
+    material, materialRaw, materialIdentity:identity, standard:row.standard??null, source:row.source??null, sourceRow:row.sourceRow??null,
   };
 }
 
@@ -75,6 +77,10 @@ export function toPipeSpanHandoff(row) {
       nps: base.npsNum,
       schedule: spanSched,
       material: base.material ?? 'UNSPECIFIED',
+      geometrySource:'DB',
+      materialGrade:base.materialIdentity.grade,
+      materialCurveKey:'FAMILY', materialFamilyApproximate:!base.material, materialPropertySource:'',
+      materialSnapshotAudit:null,
       customRow: {
         nps: base.npsNum,
         schedule: spanSched,
@@ -89,7 +95,7 @@ export function toPipeSpanHandoff(row) {
         schedule: base.scheduleRaw,
         odMm: base.odMm,
         wallMm: base.wallMm,
-        dryWeightKgPerM:base.dryWeightKgPerM,exactMatch: Boolean(exactRow), material:base.materialRaw, standard:base.standard,source:base.source,sourceRow:base.sourceRow,
+        dryWeightKgPerM:base.dryWeightKgPerM,exactMatch: Boolean(exactRow), material:base.materialRaw, materialGrade:base.materialIdentity.grade,materialFamily:base.materialIdentity.sourceFamily,referenceFamily:base.material,materialIssue:base.materialIdentity.issue, standard:base.standard,source:base.source,sourceRow:base.sourceRow,
       },
     },
   };

@@ -22,7 +22,7 @@ import { bindStructural3dInteractions, renderStructural3dStage, renderStructural
 import { bindCantileverControls, bindSmartTierControls, bindSpacingRules, bindStationHardware, renderLeftDock } from './dockHtml.js';
 import { renderBottomSplit, renderPlanViewDock } from './bottomHtml.js';
 import { bindLoopSummary } from './loopSummary.js';
-import { buildRackJsonSnapshot, buildRackMarkdownReport, triggerFileDownload } from './exports.js';
+import { bindSectionFileActions } from './sectionFileActions.js';
 import { bindSectionCanvasInteractions, createSectionViewportState } from './sectionInteractions.js';
 import { reduceSectionDesignerState } from './state.js';
 import { displayNumber, esc, getUnitLabel, numeric, toEngineUnit } from './units.js';
@@ -59,6 +59,7 @@ export function renderSectionDesignerStrip(host, state, actions) {
         </div>
       </details>
     </div>
+    ${sd.importReview?.status==='REJECTED'?'<div class="sd-alert-banner" role="alert" data-sd-import-review><strong>Import rejected — current rack retained.</strong> '+sd.importReview.diagnostics.map(d=>esc(d.code+': '+d.message)).join(' ')+' <button type="button" data-sd-import-diagnostics>Download import diagnostics</button></div>':''}
     <div class="bundle-form-grid section-quick-controls">
       <label>Pipe arrangement preset<select class="seg-select" data-sd-preset>
         ${Object.entries(RACK_PRESETS).map(([key, preset]) => `<option value="${esc(key)}" ${sd.presetKey === key ? 'selected' : ''}>${esc(preset.label)}</option>`).join('')}
@@ -214,12 +215,10 @@ function selectedLineFactBar(selectedId, layoutResult) {
 }
 
 function bindStripEvents(host, state, actions) {
-  const files=host.querySelector('[data-sd-files]');
-  if(files){files.addEventListener('keydown',e=>{if(e.key==='Escape'){files.open=false;files.querySelector('summary')?.focus();}});files.addEventListener('click',e=>{if(e.target.closest('button'))files.open=false;});}
   const sd = state.sectionDesigner;
-  const exportReadouts = () => {const shown=displayedSections.get(state);return shown?.owner===state.sectionDesigner?shown:sectionReadouts(state,actions.rerender);};
-  const notify=message=>{let output=host.querySelector('[data-sd-file-feedback]');if(!output){output=document.createElement('output');output.dataset.sdFileFeedback='true';output.setAttribute('role','status');host.querySelector('.section-workspace-actions')?.append(output);}if(output)output.textContent=message;};
   const dispatch = (action) => actions.updateSectionDesigner(action);
+  const exportReadouts=()=>{const shown=displayedSections.get(state);return shown?.owner===state.sectionDesigner?shown:sectionReadouts(state,actions.rerender);};
+  bindSectionFileActions(host,state,dispatch,exportReadouts,()=>viewportOwners.delete(state));
   // Commit the selection at the first native selection event, before an asynchronous
   // catalog refresh can replace the control. Ignore its paired change event.
   const presetSelect=host.querySelector('[data-sd-preset]');
@@ -239,34 +238,7 @@ function bindStripEvents(host, state, actions) {
     dispatch({ type: 'RUN_LOOP_NESTING' });
     requestAnimationFrame(() => focusSolverTarget(document.getElementById('module-stage'), 'sd-preview'));
   });
-  host.querySelector('[data-sd-open-import]')?.addEventListener('click', () => host.querySelector('[data-sd-import]').click());
-  host.querySelector('[data-sd-action="export-json"]')?.addEventListener('click', () => {
-    const { viewState, layoutResult, preview } = exportReadouts();
-    triggerFileDownload('pipe-rack-section.json', JSON.stringify(buildRackJsonSnapshot(viewState, layoutResult, preview?.stationHardware, preview?.cantileverSupports), null, 2), 'application/json');
-  });
-  host.querySelector('[data-sd-action="export-md"]')?.addEventListener('click', () => {
-    const { viewState, layoutResult, preview } = exportReadouts();
-    triggerFileDownload('pipe-rack-report.md', buildRackMarkdownReport(viewState, layoutResult, preview?.stationHardware, preview?.cantileverSupports), 'text/markdown');
-  });
-  host.querySelector('[data-sd-action="export-svg"]')?.addEventListener('click', () => {
-    const root=document.getElementById('module-stage')?.querySelector('.sd-workbench');
-    const active=root?.querySelector('[data-sd-center-tab][aria-selected="true"]')?.dataset.sdCenterTab;
-    const ids={section:'sd-section-svg',loopPlan:'sd-loop-plan-svg',structural3d:'sd-structural-svg'};
-    const el=ids[active]&&root.querySelector('#sd-canvas-stage #'+ids[active]);
-    if(!el||!el.isConnected){notify('No current SVG drawing available for this view.');return;}
-    const copy=el.cloneNode(true);copy.setAttribute('xmlns','http://www.w3.org/2000/svg');copy.querySelector('#sd-drag-overlay')?.replaceChildren();
-    if(triggerFileDownload(el.id+'.svg',new XMLSerializer().serializeToString(copy),'image/svg+xml'))notify('Exported '+(active==='loopPlan'?'plan':active==='section'?'section':'structural')+' drawing.');
-  });
-  host.querySelector('[data-sd-import]')?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const snapshot=JSON.parse(await file.text());
-      if(host.isConnected&&state.activeModule==='Section Designer'){viewportOwners.delete(state);dispatch({ type: 'IMPORT_SNAPSHOT', snapshot });}
-    } catch {
-      dispatch({ type: 'PUSH_LOG', message: '[IMPORT] Failed to parse JSON file.' });
-    }
-  });
+
 }
 
 function bindDockEvents(root, sd, dbOptions, actions) {

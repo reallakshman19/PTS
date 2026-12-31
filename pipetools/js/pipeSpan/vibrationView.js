@@ -21,9 +21,11 @@ export function renderVibrationResults(v){
 export function bindVibrationInputs(host,input,actions){
  host.querySelector('#span-frequency-tolerance')?.addEventListener('change',e=>actions.updateSpanInput({frequencyMeshTolerancePct:e.target.value===''?null:Number(e.target.value)}));
  host.querySelector('#span-frequency-mesh')?.addEventListener('change',e=>actions.updateSpanInput({frequencyElementsPerSpan:e.target.value===''?null:Number(e.target.value)}));
+ // Keep same-render sequential changes atomic until the scheduled repaint.
+ const name=input.gravityCase??'OPERATING';let cases=input.fitCases??{};
  host.querySelectorAll('[data-fit-field]').forEach(el=>el.addEventListener('change',()=>{
-   const key=el.dataset.fitField,name=input.gravityCase??'OPERATING',cases=input.fitCases??{};
+   const key=el.dataset.fitField;
    const value=el.type==='number'?(el.value===''?null:Number(el.value)):key==='flowBasis'?(el.value||'VELOCITY'):el.value;
-   actions.updateSpanInput({fitCases:{...cases,[name]:{...cases[name],[key]:value}}});
+   cases={...cases,[name]:{...cases[name],[key]:value}};actions.updateSpanInput({fitCases:cases});
  }));
 }
