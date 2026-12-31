@@ -9,7 +9,7 @@ export const DEFAULT_PIPESPEC_FILTERS = {
   nps: null,
   dn: null,
   schedule: null,
-  pressureRating: null, standard: null, materialFamily: null, dataStatus: null, attachmentRule: null, ringNo: null,
+  pressureRating: null, standard: null, materialFamily: null, materialGrade: null, dataStatus: null, attachmentRule: null, ringNo: null,
 };
 
 export function createInitialPipeSpecState(overrides = {}) {

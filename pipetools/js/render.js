@@ -1,3 +1,5 @@
+import {TEE_TYPES} from './search/teeQuery.js';
+import {pipeSpecFilterBar,bindPipeSpecFilterBar} from './pipespecDisclosure.js';
 import {invalidateDrawingRequest} from './svg/drawingRequestState.js';
 import {clearMountedDrawingControls} from './svg/mountedDrawingProvenance.js';
 import {bindCatalogComparison} from './catalogComparisonView.js';
@@ -36,6 +38,8 @@ export function renderTabs(state, onSelect) {
   const shell = host.closest('.app-shell');
   const previewLabel=document.getElementById('preview-only-label');
   if(previewLabel)previewLabel.hidden=!state.activeModule||state.activeModule==='PipeSpec DB';
+  const mobilePreview=document.getElementById('mobile-alpha-preview');
+  if(mobilePreview)mobilePreview.hidden=!state.activeModule||['PipeSpec DB','3D Iso Draw'].includes(state.activeModule);
   const solverWorkspace = ['2D Bundle Calc', 'Section Designer'].includes(state.activeModule);
   if (shell) {
     if (solverWorkspace && shell.dataset.solverWorkspace !== state.activeModule) shell.querySelector('.workspace').scrollTop = 0;
@@ -77,9 +81,10 @@ export function renderDashboards(state, actions) {
   renderDbCoverageStrip(state.dbIndex);
   const issues=state.catalogIssuesByFamily?.[family?.family]??[];
   const notice=issues.length?`<div class="sd-alert-banner" role="status">Catalog incomplete: available records remain usable; source precedence may be incomplete. ${issues.map(i=>esc(i.context?.url??i.message)).join('; ')}</div>`:'';
-  host.innerHTML = `${notice}${state.handoffWarning?`<p class="warn" role="status">${esc(state.handoffWarning)}</p>`:''}${renderSearchStrip(state)}${state.filters.component==='SUPPORT'?'<p class="muted" role="status">Support records are available through search; original drawing coverage varies.</p>':''}${componentTypeStrip(state, family)}${configStrip(state, family)}`;
+  host.innerHTML = `${notice}${state.handoffWarning?`<p class="warn" role="status">${esc(state.handoffWarning)}</p>`:''}${pipeSpecFilterBar(state)}${renderSearchStrip(state)}${state.filters.component==='SUPPORT'?'<p class="muted" role="status">Two project-default support records only; no original catalogue dimensions or certified support capacity. Original support drawings are unavailable.</p>':''}${componentTypeStrip(state, family)}${configStrip(state, family)}`;
   if(refs){const key=family?.family??'';if(refs.dataset.family!==key){refs.dataset.family=key;refs.innerHTML=sourceReferenceMarkup(key);bindSourceReferenceView(refs);}refs.hidden=!refs.firstElementChild;}
   bindSearchStripActions(host, actions);
+  bindPipeSpecFilterBar(host);
   syncMobileComponentRibbon(state, families(state), actions, document);
   syncMobileDialWorkbench(state, actions, document);
   document.querySelectorAll('#dashboard-zone [data-card], #db-health-chip [data-card]').forEach((button) => {
@@ -129,7 +134,7 @@ export function renderSelectionPanels(state, actions) {
   highlightSelectedTableRow(state.selectedId);
   const inspectorBody = document.getElementById('inspector-body');
   if (inspectorBody) {
-    inspectorBody.innerHTML = renderPipeSpecInspector(state.selectedRow,state.settings);
+    inspectorBody.innerHTML = renderPipeSpecInspector(state.selectedRow,state.settings,state.search);
     inspectorBody.querySelector('[data-handoff-target="pipe-span"]')?.addEventListener('click', () => actions.handoffToPipeSpan?.(state.selectedRow));
     inspectorBody.querySelector('[data-handoff-target="bundle"]')?.addEventListener('click', () => actions.handoffToBundle?.(state.selectedRow));
   }
@@ -144,9 +149,11 @@ export function renderSelectionPanels(state, actions) {
 function componentTypeStrip(state, family) {
   const types = catalogFacet(state.allRows, state.filters, 'subtype');
   const componentCards = families(state).map((item) => card(item.family, item.label, item.rowCount ?? 0, state.filters.component === item.family, 'component', item.svgSupported)).join('');
-  const typeValues = types.length ? types : (family?.subtypes ?? []).map(value=>({value,count:0}));
+  const allTypes = types.length ? types : (family?.subtypes ?? []).map(value=>({value,count:0}));
+  const teeSearch=state.search&&family?.family==='FITTING'&&TEE_TYPES.has(state.filters.subtype);
+  const typeValues=teeSearch?allTypes.filter(({value})=>TEE_TYPES.has(value)):allTypes;
   const typeChips = typeValues.length ? subtypeChip('', 'All', !state.filters.subtype)+typeValues.map(({value,count}) => subtypeChip(value, `${prettyType(value)} (${count})`, state.filters.subtype === value)).join('') : '<span class="type-empty">Select a component</span>';
-  return `<section class="strip component-strip component-type-strip"><div class="strip-title">Components</div><div class="component-type-layout">
+  return `<section class="strip component-strip component-type-strip"><div class="strip-title">Components</div><div class="component-type-layout ${typeValues.length>8?'many-types':''}">
     <div class="component-group" aria-label="Components">${componentCards}</div>
     <div class="type-group" aria-label="${esc(subtypeTitle(family?.family))}"><span class="type-label">Type</span>${typeChips}</div>
   </div></section>`;
@@ -156,7 +163,7 @@ function configStrip(state, family) {
   const fields = [['End', 'endType'], ['Facing', 'facing'], ['Class', 'classRating'], ['Rating', 'pressureRating'], ['Schedule', 'schedule'], ['Size', 'nps'], ['DN','dn'], ['Standard','standard'], ['Material','materialFamily'], ['Ring','ringNo'], ['Attachment','attachmentRule'], ['Status','dataStatus']]
     .map(([label,key])=>[label,key,catalogFacet(state.allRows,state.filters,key)])
     .filter(([,key,items]) => items.length || state.filters[key]);
-  const html = fields.map(([label, key, items]) => filterGroup(state, label, key, items)).join('');
+  const html = fields.map(([label, key, items]) => '<div class="catalog-filter-group" data-filter-field="'+esc(key)+'">'+filterGroup(state, label, key, items)+'</div>').join('');
   const hasFilter = Object.entries(state.filters).some(([key,value])=> !['component','valveType'].includes(key)&&Boolean(value));
   const clearBtn = hasFilter ? '<button class="seg-btn" type="button" data-clear-filters="true">Clear filters</button>' : '';
   return html ? `<section class="strip filter-strip"><div class="strip-title">Filters</div><div class="mobile-filter-sheet-head"><strong>Component filters</strong><button type="button" data-mobile-filter-close>Done</button></div><div class="segment-row">${html}${clearBtn}</div></section>` : '';
@@ -168,10 +175,10 @@ function filterGroup(state, label, key, items) {
   const values = items.map(item=>item.value);
   if (key === 'nps') {
     const options = items.map(({value,count}) => `<option value="${esc(value)}" ${sameNpsValue(selected,value) ? 'selected' : ''}>NPS ${esc(displayValue(key, value))} (${count})</option>`).join('');
-    return `<span class="segment-label">${label}</span><select class="seg-select" data-group="${key}" aria-label="Filter by ${label}"><option value="" ${!selected ? 'selected' : ''}>All (${values.length})</option>${options}</select>${buildQuickSizePillsHtml(values, selected, (v) => displayValue(key, v))}`;
+    return `<span class="segment-label">${label}</span><select class="seg-select" data-group="${key}" aria-label="Filter by ${label}"><option value="" ${!selected ? 'selected' : ''}>All (${values.length})</option>${options}</select>${values.length<=5?buildQuickSizePillsHtml(values, selected, (v) => displayValue(key, v)):''}`;
   }
   const all = `<button class="seg-btn ${!selected ? 'active' : ''}" data-group="${key}" data-card="">All</button>`;
-  if (['dn','standard','ringNo'].includes(key)) {
+  if (['dn','standard','ringNo','schedule','materialFamily'].includes(key)||items.length>8&&key!=='classRating') {
     const options=items.map(({value,count})=>`<option value="${esc(value)}" ${String(selected)===value?'selected':''}>${esc(displayValue(key,value))} (${count})</option>`).join('');
     return `<span class="segment-label">${label}</span><select class="seg-select" data-group="${key}" aria-label="Filter by ${label}"><option value="">All</option>${options}</select>`;
   }
@@ -181,7 +188,7 @@ function filterGroup(state, label, key, items) {
 
 function card(key, label, count, active, group, svgSupported = true) {
   const badge = svgSupported ? '' : '<em class="partial-dot" title="SVG pending"></em>';
-  return `<button class="card-btn ${active ? 'active' : ''}" data-group="${group}" data-card="${esc(key)}" ${group==='component'&&key==='SUPPORT'?'disabled aria-disabled="true" title="Support tab disabled"':''}>${iconSvg(key)}<strong>${esc(label)}${badge}</strong><small>${esc(count)}</small></button>`;
+  return `<button class="card-btn ${active ? 'active' : ''}" data-group="${group}" data-card="${esc(key)}" >${iconSvg(key)}<strong>${esc(label)}${badge}</strong><small>${esc(count)}</small></button>`;
 }
 
 function subtypeChip(key, label, active) {

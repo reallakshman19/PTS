@@ -175,16 +175,10 @@ test('GATE: Pipe Rack importer -> WT01 piping-adapter UXML export/round-trip + n
   assert.throws(() => toIsoUxmlXml({ nodes: [], segments: [] }, { format: 'piping-adapter/v1' }), /Valid 3D Iso document/i);
 });
 
-test('GATE: all Formula Trace frames carry Preview-only 70% grey watermark and user-select:none lock', () => {
-  for (const file of ['pipetools/js/pipeSpan/workstationLayout.js', 'pipetools/js/bundle/bundleEngineBridge.js', 'pipetools/js/pipeSpan/report.js']) {
+test('GATE: formula trace does not retain the retired Preview-only watermark or selection lock', () => {
+  for (const file of ['pipetools/js/pipeSpan/workstationLayout.js', 'pipetools/js/bundle/bundleEngineBridge.js', 'pipetools/js/pipeSpan/report.js', 'pipetools/pipeSpanWorkstation.css', 'pipetools/bundleWorkbench.css']) {
     const src = fs.readFileSync(file, 'utf8');
-    assert.match(src, /data-formula-trace-frame/, `${file} must wrap formula trace`);
-    assert.match(src, /Preview only/, `${file} must render Preview only watermark`);
-  }
-  for (const css of ['pipetools/pipeSpanWorkstation.css', 'pipetools/bundleWorkbench.css', 'pipetools/js/pipeSpan/report.js']) {
-    const src = fs.readFileSync(css, 'utf8');
-    assert.match(src, /user-select:\s*none/, `${css} must disable text selection in formula trace`);
-    assert.match(src, /opacity:\s*0\.7/, `${css} watermark must be 70% opaque`);
-    assert.match(src, /#9ca3af/i, `${css} watermark must be grey`);
+    assert.doesNotMatch(src, /formula-trace-watermark|PREVIEW%20ONLY|PREVIEW ONLY/i, file + ' must not embed a decorative trace watermark');
+    assert.doesNotMatch(src, /onselectstart="return false"|oncopy="return false"/i, file + ' must not block review-mode selection');
   }
 });

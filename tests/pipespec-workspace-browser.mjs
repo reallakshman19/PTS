@@ -1,3 +1,4 @@
+import {assertSourceReviewDefault} from './pipespec-source-review-contract.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
@@ -77,7 +78,7 @@ try{
   }
  }
  await page.locator('[data-pipespec-source-svg-host]').waitFor();
- assert.equal(await page.locator('#inspector-body .detail-provenance').count(),0,'default hidden');
+ await assertSourceReviewDefault(page);
  await page.locator('[data-module="Settings"]').click();
  await page.locator('[data-setting-field="showSourceEngineeringStatus"]').selectOption('true');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pipetools.ui.settings.v1'))?.showSourceEngineeringStatus===true);
@@ -143,9 +144,9 @@ try{
  }
  await verifyIdentity(['RETURN 180 LR','NPS 1/2','SCH 10','BUTTWELD']);
  assert.ok((await page.locator('#inspector-body').textContent()).includes('RETURN_180_LR'));
- assert.match(await page.locator('#db-health-chip').textContent(),/DXF 14633\/14967/);
+ assert.match(await page.locator('#db-health-chip').textContent(),/DXF 14734\/15068/);
  assert.ok((await page.locator('[data-db-coverage-scope]').textContent()).includes('not all original source combinations or engineering completeness'));
- await page.locator('#inspector-body .detail-provenance summary').click();
+ if(await page.locator('#inspector-body .detail-provenance').getAttribute('open')===null)await page.locator('#inspector-body .detail-provenance summary').click();
  const overlaps=await page.locator('#inspector-body .detail-row').evaluateAll(nodes=>{const visible=nodes.filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height>0);return visible.slice(1).filter((n,i)=>n.getBoundingClientRect().top<visible[i].getBoundingClientRect().bottom-1).length;});
  assert.equal(overlaps,0,'inspector warning rows must not overlap');
  await page.locator('#inspector-body .detail-provenance summary').click();
@@ -269,8 +270,8 @@ try{
  await page.screenshot({path:path.join(out,'WN-RF-callout-stable.png')});
  await page.locator('[data-clear-filters]').click();
 
- assert.ok(await page.locator('#dashboard-zone .card-btn[data-card="SUPPORT"]').isDisabled());
- assert.ok(await page.locator('#db-health-chip [data-card="SUPPORT"]').isDisabled());
+ assert.ok(await page.locator('#dashboard-zone .card-btn[data-card="SUPPORT"]').isEnabled());
+ assert.ok(await page.locator('#db-health-chip [data-card="SUPPORT"]').isEnabled());
  const families=['PIPE','VALVE','FLANGE','FITTING','GASKET','LINE_BLANK','REDUCER','OLET'];
  for(const family of families){
   await page.locator('.card-btn[data-group="component"][data-card="'+family+'"]').click();
@@ -437,7 +438,7 @@ try{
   await page.screenshot({path:path.join(out,'mobile-uniform-'+width+'.png'),fullPage:true});
  }
  await page.locator('[data-drawing-more] summary').click();await mobileSize.selectOption('auto');await page.locator('[data-drawing-more] summary').click();
- await page.locator('#mobile-component-ribbon [data-card="FLANGE"]').click();
+ await page.locator('[data-mobile-component-select]').selectOption('FLANGE');
  await page.locator('[data-mobile-stage-btn="specs"]').click();
  const refs=page.locator('[data-catalog-source-references]');
  await refs.locator(':scope > summary').click();
@@ -448,7 +449,7 @@ try{
  assert.ok(await refs.locator('tbody tr').count()===32);
  assert.match(await refs.locator('tbody').textContent(),/56\.54/);
  await page.screenshot({path:path.join(out,'flom-source-reference-mobile.png'),fullPage:true});
- await page.locator('#mobile-component-ribbon [data-card="OLET"]').click();
+ await page.locator('[data-mobile-component-select]').selectOption('OLET');
  await page.locator('[data-mobile-stage-btn="specs"]').click();
  const branchRefs=page.locator('[data-catalog-source-references][data-reference-family="OLET"]');
  await branchRefs.locator(':scope > summary').click();

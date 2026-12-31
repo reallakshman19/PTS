@@ -46,3 +46,13 @@ for(const id of industrialSampleIds)test('E7 independent reference FEA '+id+' si
   near(f.results.totalMassKg,expected,1e-5);near(reaction,expected*9.80665,1e-5);
  }
 });
+
+test('blank editable route is not dispatched as an empty single-frame or named-case calculation',()=>{
+ for(const solverId of ['spatial-frame-3d','piping-load-cases','modal-frame-3d','physical-flexibility-cases']){
+  const state={network3d:{sourceMode:'editableRoute',editableGeometry:{unit:'mm',nodes:[],segments:[]},solverId,frameSettings:{}}};
+  const input=prepareNetworkStaticInput(state);
+  assert.match(input.error,/at least two nodes and one member/);
+  const result=runNetworkForeground(state,input);
+  assert.equal(result.result,null);assert.equal(result.execution,'none');
+ }
+});

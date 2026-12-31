@@ -1,3 +1,4 @@
+import {reportReceipt} from '../common/formulaTracePolicy.js';
 import {benchmarkUnlocked,requestBenchmarkAccess} from './benchmarkAccess.js';
 import {openProfessionalBenchmarks} from './professionalBenchmarkLibrary.js';
 import { createDefaultEngine } from '../../../src/engine/index.js';
@@ -9,6 +10,7 @@ import {benchmarkSummary,renderBenchmarkDetails} from './benchmarkDetails.js';
 import {activeProjectKey,runActiveProjectValidation} from './activeProjectValidation.js';
 import {renderProjectValidation} from './projectValidationView.js';
 import {engineeringViewScope,preserveEngineeringPanels} from '../engineeringPanelState.js';
+import {buildReportReceipt,reportCoverage} from './reportScope.js';
 import {bindIsoFittingReport} from '../iso3d/isoFittingReportView.js';
 
 const engine = createDefaultEngine();
@@ -34,13 +36,15 @@ export function renderReportsMain(state, target = document.getElementById('modul
 }
 
 function drawReports(state,target,rerun,actions) {
-  const unlocked=benchmarkUnlocked();let bench=unlocked&&(!rerun&&latestReports.get(state));
+  const unlocked=benchmarkUnlocked();const runReference=rerun===true||rerun==='reference',runProject=rerun===true||rerun==='project';let bench=unlocked&&(!runReference&&latestReports.get(state));
   if(unlocked&&!bench){bench={...runBuiltInEngineBenchmarks(),runId:++validationSequence,runAt:new Date().toISOString()};latestReports.set(state,bench);}
   const summary=bench?benchmarkSummary(bench):null;
-  if(rerun){const report=runActiveProjectValidation(state,bench?.runId??++validationSequence,bench?.runAt??new Date().toISOString(),()=>{if(state.activeModule==='Reports'&&target.isConnected)renderReportsMain(state,target,false,actions);});latestProjects.set(state,{report,key:activeProjectKey(state)});}
+  if(runProject){const report=runActiveProjectValidation(state,++validationSequence,new Date().toISOString(),()=>{if(state.activeModule==='Reports'&&target.isConnected)renderReportsMain(state,target,false,actions);});latestProjects.set(state,{report,key:activeProjectKey(state)});}
   const active=latestProjects.get(state),stale=Boolean(active&&active.key!==activeProjectKey(state));
   const solvers = engine.registry.listSolvers();
   const sd = state.sectionDesigner;
+  const coverage=reportCoverage(active?.report,stale,bench);
+  const coverageRows=coverage.map(c=>'<tr><td>'+esc(c.label)+'</td><td>'+esc(c.status)+'</td><td>'+esc(c.scope)+(c.referenceStatus?' Reference: '+esc(c.referenceStatus)+'.':'')+'</td><td>'+esc([c.sourceId,c.caseId,c.methodId,c.revision==null?null:'rev '+c.revision].filter(Boolean).join(' / ')||'—')+'</td></tr>').join('');
 
   const benchRows = (bench?.cases??[]).map((c) => `<tr>
     <td class="mono sky">${esc(c.id)}</td><td>${esc(c.title)}</td>
@@ -56,16 +60,17 @@ function drawReports(state,target,rerun,actions) {
     <header class="pipe-span-header">
       <div><h3>Engineering Suite Reports &amp; Validation Benchmarks</h3><p>Independent reference comparisons and current project diagnostics.</p></div>
       <div class="pipe-span-header-actions">
-        <button type="button" class="primary" id="rep-run-validation">Run validation</button> <button type="button" id="rep-professional-library" title="Open engineering benchmark library">Professional benchmarks</button> <button type="button" id="rep-dl-json">Export Full Benchmark + Project JSON</button>
+        ${unlocked?'<button type="button" class="primary" id="rep-run-project">Validate current project</button>':''} <button type="button" class="${unlocked?'':'primary'}" id="rep-run-validation" title="Run current project and unlocked reference suite">${unlocked?'Run both':'Validate current project'}</button> <button type="button" id="rep-professional-library" title="Open engineering benchmark library">Professional benchmarks</button> <button type="button" id="rep-dl-summary">Export summary JSON</button> <button type="button" id="rep-dl-json">${bench?"Export benchmark &amp; project details":"Export details (benchmarks not run)"}</button>
       </div>
     </header>
     <div class="pipe-span-scroll">
+      ${renderProjectValidation(active?.report,stale)}
+      <section class="bundle-card" data-report-coverage><div class="bundle-card-head"><h4>Validation coverage — selected scope only</h4></div><p>The following statuses describe this receipt, not overall app certification. Unchecked workspaces remain NOT_RUN.</p><div class="bundle-table-scroll"><table class="bundle-table"><thead><tr><th>Workspace</th><th>Status</th><th>Coverage</th><th>Validated source / case</th></tr></thead><tbody>${coverageRows}</tbody></table></div></section>
       ${bench?`<section class="bundle-card">
-        <div class="bundle-card-head"><h4>Live Solver Benchmark Suite</h4><span class="bundle-status-pill ${bench.status === 'PASSED' ? 'pass' : 'fail'}">${bench.passed}/${bench.total} ${esc(bench.status)}</span></div>
+        <div class="bundle-card-head"><h4>Live Solver Benchmark Suite</h4><button type="button" id="rep-run-reference">Re-run references only</button><span class="bundle-status-pill ${bench.status === 'PASSED' ? 'pass' : 'fail'}">${bench.passed}/${bench.total} ${esc(bench.status)}</span></div>
         <p data-validation-summary data-validation-run="${bench.runId}" data-validation-status="${esc(bench.status)}">${summary.physical} physical configurations · ${summary.signed.passed}/${summary.signed.total} signed reaction checks · ${summary.passed}/${summary.total} total assertions. Built-in references, not approval of the currently edited project.</p><p class="muted">Last run: ${esc(bench.runAt)}</p>
         <div class="bundle-table-scroll"><table class="bundle-table"><thead><tr><th>Benchmark ID</th><th>Verification Scope</th><th>Result</th><th>Assertions</th></tr></thead><tbody>${benchRows}</tbody></table></div>
-      </section><section data-validation-details>${renderBenchmarkDetails(bench)}</section>`:'<section class="bundle-card"><h4>Live Solver Benchmark Suite</h4><button type="button" id="rep-unlock-benchmarks">Open benchmarks</button></section>'}
-      ${renderProjectValidation(active?.report,stale)}
+      </section><section data-validation-details>${renderBenchmarkDetails(bench)}</section>`:'<section class="bundle-card"><h4>Live Solver Benchmark Suite</h4><p data-reference-status="NOT_RUN">NOT RUN — open the reference suite to include benchmark evidence. Selected-project validation remains available separately.</p><button type="button" id="rep-unlock-benchmarks">Open benchmarks</button></section>'}
       <section class="bundle-card"><div class="bundle-card-head"><h4>3D Iso Draw</h4>
         <button type="button" data-iso-fitting-report aria-haspopup="dialog">SIF and flexibility report</button>
       </div></section>
@@ -80,7 +85,10 @@ function drawReports(state,target,rerun,actions) {
   target.querySelector('#rep-unlock-benchmarks')?.addEventListener('click',()=>requestBenchmarkAccess(target,()=>renderReportsMain(state,target,false,actions)));
   target.querySelector('#rep-professional-library')?.addEventListener('click',()=>openProfessionalBenchmarks(target,{openProject:actions?patch=>{actions.updateNetwork3d(patch);actions.setModule('3D Stress & Network');}:undefined}));
   target.querySelector('#rep-run-validation')?.addEventListener('click',()=>renderReportsMain(state,target,true,actions));
-  target.querySelector('#rep-dl-json')?.addEventListener('click', () => {
-    triggerFileDownload('pipetools-unified-report.json', JSON.stringify({ benchmarkReport: bench||null, scope:'REFERENCE_AND_SELECTED_PROJECT',summary,activeProjectValidation:active?.report??null,activeProjectStale:Boolean(active&&active.key!==activeProjectKey(state)), rackLines: sd?.lines || [], globalSettings: sd?.globalSettings || {} }, null, 2), 'application/json');
-  });
+  target.querySelector('#rep-run-project')?.addEventListener('click',()=>renderReportsMain(state,target,'project',actions));
+  target.querySelector('#rep-run-reference')?.addEventListener('click',()=>renderReportsMain(state,target,'reference',actions));
+  const download=(full)=>triggerFileDownload(full?'pipetools-unified-report.json':'pipetools-validation-summary.json',
+    JSON.stringify(reportReceipt(buildReportReceipt({bench:bench||null,summary,report:active?.report??null,stale:Boolean(active&&active.key!==activeProjectKey(state)),rackLines:sd?.lines||[],globalSettings:sd?.globalSettings||{},full})),null,2),'application/json');
+  target.querySelector('#rep-dl-summary')?.addEventListener('click',()=>download(false));
+  target.querySelector('#rep-dl-json')?.addEventListener('click',()=>download(true));
 }

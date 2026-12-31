@@ -1,3 +1,5 @@
+import { collectCrossTierClearance } from './crossTierClearance.js';
+import { placeEnvelopeReserve } from './envelopeReserve.js';
 import { tierElevationMm } from './tierElevation.js';
 import { planSmartTierFix } from './smartTier.js';
 import { rackInsulationMm } from './pipeBearing.js';
@@ -117,21 +119,21 @@ export function solveEnvelopeLayout(processed, ctx) {
     let pos = [rad(ls[0])];
     for (let i = 1; i < ls.length; i += 1) pos.push(Math.max(...pos.map((x, j) => x + rackPairSpacing(ls[j], ls[i], spacingRules).spacing)));
     const span = pos[pos.length - 1] + rad(ls[ls.length - 1]);
-    const future = span * reserve;
-    pos = pos.map((v, i) => v + (i >= Math.ceil(ls.length / 2) ? future : 0) - (span + (ls.length > 1 ? future : 0)) / 2);
+    pos = pos.map(v => v - span / 2);
     const row = ls.map((l, i) => ({ ...l, x_mm: l.spacing_override == null ? pos[i] : Number(l.spacing_override), y_mm, envelopeRadiusMm: rad(l), manualPosition: l.spacing_override != null }));
-    out.push(...row);
+    out.push(...placeEnvelopeReserve(row, structSettings, reserve, group.tier, y_mm));
   }
   const pairs = collectPairSpacing(out, spacingRules, diagnostics);
+  const crossTierClearances = collectCrossTierClearance(out,spacingRules,diagnostics);
   const columns = rackColumnWidth(out, structSettings, diagnostics);
   logs.push(`[MATH] Physical envelope mode laid out ${processed.length} line(s), column C/C width ${columns.width_mm.toFixed(0)} mm.`);
-  diagnostics.forEach(({ message }) => logs.push(`[FAIL] ${message}`));
+  diagnostics.forEach(({ severity,message }) => logs.push(`[${severity==='ERROR'?'FAIL':'WARN'}] ${message}`));
   return {
     schemaVersion: 'piperack-envelope-v1',
-    status: diagnostics.some((d) => d.severity === 'ERROR') ? 'NOT_QUALIFIED' : 'CALCULATED',
+    status: diagnostics.some((d) => d.severity === 'ERROR' || ['RACK_CROSS_TIER_ENVELOPE_REVIEW','RACK_CROSS_TIER_INPUT_REVIEW'].includes(d.code)) ? 'NOT_QUALIFIED' : 'CALCULATED',
     layout: out,
     tiers: Object.fromEntries(groups.map((g) => [g.tier, out.filter((l) => l.tier === g.tier)])),
-    ...columns, clearanceMm, bowingMultiplier, runLengthFt, spacingMethod: 'envelope', spacingRules, spacingBreakdowns: pairs, warnings, diagnostics, logs,
-    summary: { lineCount: processed.length, tierCount: numTiers, futureSlotCount: reserved.length, warningCount: warnings.length },
+    ...columns, clearanceMm, bowingMultiplier, runLengthFt, spacingMethod: 'envelope', spacingRules, spacingBreakdowns: pairs, crossTierClearances, warnings, diagnostics, logs,
+    summary: { lineCount: processed.length, tierCount: numTiers, futureSlotCount: out.filter(line=>line.isFutureSlot).length, warningCount: warnings.length },
   };
 }

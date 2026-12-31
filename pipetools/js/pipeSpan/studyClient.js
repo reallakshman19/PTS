@@ -2,19 +2,20 @@ import {runStudyTasks} from './studyTasks.js';
 let serial=0;
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
 // Terminate the owning worker on cancellation; late messages are ignored.
-export function startSpanStudy(task,{onResult=()=>{},onMode=()=>{}}={}){
+export function startSpanStudy(task,{onResult=()=>{},onMode=()=>{},onPlan=()=>{}}={}){
  const id=++serial;
- let worker=null,closed=false,started=false,fallback=false,resolve,reject,count=0,mode='WORKER',warning=null;
+ let worker=null,closed=false,started=false,fallback=false,resolve,reject,count=0,plan=null,mode='WORKER',warning=null;
  const promise=new Promise((a,b)=>{resolve=a;reject=b;});
  const finish=(cancelled=false,error=null)=>{
   if(closed)return;closed=true;worker?.terminate();worker=null;
-  if(error)reject(error);else resolve({cancelled,count,mode,warning});
+  if(error)reject(error);else resolve({cancelled,count,mode,warning,plan});
  };
+ const acceptPlan=p=>{if(closed)return;plan=p;onPlan(p);};
  const emit=item=>{if(closed)return;count++;onResult(item,count);};
  const runFallback=async reason=>{
   if(closed||fallback)return;
   fallback=true;worker?.terminate();worker=null;mode='COOPERATIVE';warning='Worker unavailable: '+reason+'. Running same calculation on main thread between yields.';onMode(mode,warning);
-  try{await pause();if(closed)return;for(const item of runStudyTasks(task)){if(closed)return;emit(item);await pause();}finish();}
+  try{await pause();if(closed)return;for(const item of runStudyTasks(task,acceptPlan)){if(closed)return;emit(item);await pause();}finish();}
   catch(e){finish(false,e);}
  };
  try{
@@ -22,6 +23,7 @@ export function startSpanStudy(task,{onResult=()=>{},onMode=()=>{}}={}){
   worker.onmessage=e=>{
    const m=e.data;if(closed||m?.id!==id||fallback)return;
    if(m.type==='READY'){started=true;onMode(mode,null);}
+   else if(m.type==='PLAN'){try{acceptPlan(m.plan);}catch(err){finish(false,err);}}
    else if(m.type==='RESULT'){try{emit(m);}catch(err){finish(false,err);}}
    else if(m.type==='DONE')finish();
    else if(m.type==='ERROR')finish(false,Error(m.message));

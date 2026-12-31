@@ -10,7 +10,7 @@ export function renderLinkedRoutePanel(result, title='Linked route') {
       <button type="button" data-linked-zoom="out" aria-label="Zoom out">−</button><button type="button" data-linked-zoom="in" aria-label="Zoom in">+</button><button type="button" data-linked-zoom="fit">Fit</button>
       </div>` : ''}</div>
     <div class="linked-route-stage" data-linked-route-stage>${result.geometry?.nodes?.length ? '' : `<p role="status">${result.pending ? 'Loading the selected route…' : 'No geometry is available for this source and case.'}</p>`}</div>
-    <p class="muted" data-linked-selection aria-live="polite"></p>
+    <p class="muted">Nominal stress screen only (not code utilization). Grey: diagnostic/unassessed; blue: below 75%; amber: 75–100%; red: at or above nominal threshold.</p><p class="muted" data-linked-selection aria-live="polite"></p>
   </section>`;
 }
 
@@ -34,7 +34,7 @@ export function bindLinkedRoute(host, result, units) {
     const allowable = result.settings?.allowableStressPsi ?? result.settings?.allowableStressMPa / PSI_TO_MPA;
     stage.innerHTML = renderRouteDrawing(result.geometry, result.frame, allowable, view, {
       id: 'linked-route-svg', keyboard: true, zoom: view.zoom, supportIds, label: 'Linked pipe geometry and supports',
-      stressUnit: imperial ? 'psi' : 'MPa', stressScale: imperial ? 1 / PSI_TO_MPA : 1,
+      allowableSource: Number.isFinite(allowable)&&allowable>0?'Linked effective settings nominal screen input':undefined, stressUnit: imperial ? 'psi' : 'MPa', stressScale: imperial ? 1 / PSI_TO_MPA : 1,
     });
     for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.linkedView === view.routeView));
     let matched = false;

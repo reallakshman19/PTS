@@ -33,6 +33,17 @@ export function zoneClass(zone,section,settings={}){
      ...(zone.elasticSupportIds.length?['Elastic contacts are not treated as rigid FIT span boundaries; review effective support arrangement.']:[]),
      ...(entered&&entered!==automatic?['Entered class differs from provisional gravity-plane classification.']:[])]};
 }
+// Evidence applies only to the evaluated case, geometry and support arrangement.
+export function fitReviewSignature(caseName,settings,model,result){
+ return JSON.stringify({caseName,entered:settings.supportClass??'',extent:settings.assessmentBasis??'WHOLE_LINE',endMm:model.endMm,
+  supports:model.supports.map(s=>[s.supportUid??s.siteId,s.chainageMm,s.stiffnessNPerMm??null,s.twoWay??false,s.fixedRotation??false,s.lateralRestraint??null,s.gapMm??null,s.settlementMm??null]),
+  released:[...(result.releasedSiteIds??[])].sort(),sections:model.sections.map(s=>[s.physicalUid??s.id,s.startMm,s.endMm,s.odMm,s.wallMm,s.startCalculation?.row?.odMm??null,s.startCalculation?.row?.thicknessMm??null,s.endCalculation?.row?.odMm??null,s.endCalculation?.row?.thicknessMm??null])});
+}
+export function fitClassificationReview(settings,signature){
+ const evidence=typeof settings.supportClassEvidence==='string'?settings.supportClassEvidence.trim():'';
+ const saved=settings.supportClassReview;
+ return {evidence,signature,reviewed:!!evidence&&saved?.signature===signature&&saved?.evidence===evidence};
+}
 export function resolveFitFlow(settings,sections){
  const basis=settings.flowBasis||'VELOCITY',warnings=[];
  if(settings.phase==='MULTIPHASE'){
@@ -84,5 +95,5 @@ export function summarizeFitRows(rows){
  const max=(items,key)=>items.length?items.reduce((a,b)=>b[key]>a[key]?b:a):null;
  const refined=calculated.filter(x=>Number.isFinite(x.refinedLof));
  const applied=calculated.map(s=>({...s,appliedLof:Number.isFinite(s.refinedLof)?s.refinedLof:s.lof,appliedLofBasis:Number.isFinite(s.refinedLof)?'ADVANCED':'STANDARD'}));
- return {governing:max(calculated,'lof'),governingRefined:max(refined,'refinedLof'),governingApplied:max(applied,'appliedLof'),coverage:{totalRows:rows.length,calculatedRows:calculated.length,refinedRows:refined.length,standardRows:calculated.length-refined.length},status:!calculated.length?'UNDEFINED':calculated.length===rows.length?'CALCULATED':'PARTIAL'};
+ return {governing:max(calculated,'lof'),governingRefined:max(refined,'refinedLof'),governingApplied:max(applied,'appliedLof'),coverage:{totalRows:rows.length,calculatedRows:calculated.length,refinedRows:refined.length,standardRows:calculated.length-refined.length},status:!calculated.length?(rows.some(x=>x.status==='HOLD')?'HOLD':'UNDEFINED'):calculated.length===rows.length?'CALCULATED':'PARTIAL'};
 }

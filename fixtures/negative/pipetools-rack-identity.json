@@ -1,0 +1,14 @@
+[
+  {"name":"duplicate line ID","line":1,"patch":{"id":"L1"},"code":"RACK_LINE_ID_DUPLICATE"},
+  {"name":"empty ID","line":0,"patch":{"id":""},"code":"RACK_LINE_ID_INVALID"},
+  {"name":"numeric ID","line":0,"patch":{"id":123},"code":"RACK_LINE_ID_INVALID"},
+  {"name":"blank ID","line":0,"patch":{"id":"  "},"code":"RACK_LINE_ID_INVALID"},
+  {"name":"ambiguous padded ID","line":0,"patch":{"id":" L1 "},"code":"RACK_LINE_ID_INVALID"},
+  {"name":"reserved layout ID","line":0,"patch":{"id":"FUTURE_2"},"code":"RACK_LINE_ID_INVALID"},
+  {"name":"object-key collision","line":0,"patch":{"id":"__proto__"},"code":"RACK_LINE_ID_INVALID"},
+  {"name":"malformed position","line":0,"patch":{"spacing_override":"garbage"},"code":"RACK_FIXED_POSITION_INVALID"},
+  {"name":"boolean position","line":0,"patch":{"spacing_override":true},"code":"RACK_FIXED_POSITION_INVALID"},
+  {"name":"array position","line":0,"patch":{"spacing_override":[1]},"code":"RACK_FIXED_POSITION_INVALID"},
+  {"name":"object position","line":0,"patch":{"spacing_override":{}},"code":"RACK_FIXED_POSITION_INVALID"},
+  {"name":"overflow position","line":0,"patch":{"spacing_override":"1e309"},"code":"RACK_FIXED_POSITION_INVALID"}
+]

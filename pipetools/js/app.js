@@ -18,10 +18,12 @@ import { applySearchResultToState, runPipeSpecSearch } from './pipespecAdapters.
 import { filterPipeSpecRows, reconcileCatalogSelection } from './pipespecFilters.js';
 import { actionFromFilterKey, createInitialPipeSpecState, reducePipeSpecState, selectedRowForId } from './pipespecState.js';
 import { renderDashboards, renderMain, renderSelectionPanels, renderTabs } from './render.js?v=unified-workbench-v1';
+import {searchHandoffIssue} from './search/search.js';
 import { createSearchController } from './search/searchController.js';
 import { createInitialSectionDesignerState } from './sectionDesigner/state.js';
 import { applySectionDesignerAction, ensureSectionCatalogLoaded } from './sectionDesigner/ui.js';
 import { applyTheme, loadSettings, resetSettings as resetStoredSettings, saveSettings, toggleTheme as toggleStoredTheme } from './settings/settingsStore.js';
+import {applyChangedNumericDefaults,validNumericPatch} from './settings/numericDefaults.js';
 import { bindIsoUnloadWarning } from './iso3d/isoWorkProtection.js';
 import { persistEngineeringSession, restoreSessionOnBoot } from './storage/sessionRestore.js';
 import { updateUiScope } from './uiScopePatch.js';
@@ -52,14 +54,15 @@ const state = {
   network3d: { sourceMode: 'sectionLine', solverId: 'spatial-frame-3d', customJson: '' },
   iso3d: createInitialIso3dState(),
 };
-function applyPrefsSnapshot(next, spanBase = state.spanInput) {
+function applyPrefsSnapshot(next, spanPatch = {}) {
   applyTheme(next.theme);
   if(advancedVisible(state.settings)&&!advancedVisible(next)){releaseModuleWorkspaces(state);disposeNetwork3d(state);}
   state.settings = next; reconcileVisibleNavigation(state);
   state.tablePrefs = { showAllColumns: next.tableShowAllColumns, compact: next.tableCompact, layout: next.pipeSpecLayout };
-  state.spanInput = { ...spanBase, ...next.pipeSpanDefaults };
+  state.spanInput=applyChangedNumericDefaults(state.spanInput,next.pipeSpanDefaults,spanPatch);
 }
 
+function pendingQueryIssue(){const pending=document.getElementById('global-search')?.value.trim();return pending!==undefined&&pending!==(state.search?.query??'')?'Wait for the updated search before transferring.':null;}
 const actions = {
   setModule(name) {
     if (!name || disabledModules.has(name) || !state.modules.includes(name) || !visibleModule(name,state.settings) || state.activeModule === name) return;
@@ -74,7 +77,7 @@ const actions = {
   },
   setFilter(key, value) {
     searchController.cancelPending();
-    if (key === 'component') { if(value!=='SUPPORT')void setComponent(value); return; }
+    if (key === 'component') { void setComponent(value); return; }
     if (!state.loadingComponent) ++loadToken;
     if (pipeSpecState.searchQuery) {
       pipeSpecState = reducePipeSpecState(pipeSpecState, { type: 'CLEAR_SEARCH' });
@@ -131,6 +134,9 @@ const actions = {
     requestRender();
   },
   handoffToPipeSpan(row) {
+    const issue=searchHandoffIssue(state.search)||pendingQueryIssue();
+    if(issue){state.handoffWarning=issue;requestRender();return;}
+    state.handoffWarning=null;
     const handoff = toPipeSpanHandoff(row);
     if (!handoff.ok) return;
     state.spanInput = { ...state.spanInput, ...handoff.spanPatch };
@@ -138,6 +144,8 @@ const actions = {
     if(state.activeModule==='Pipe Span')requestRender();else actions.setModule('Pipe Span');
   },
   handoffToBundle(row) {
+    const issue=searchHandoffIssue(state.search)||pendingQueryIssue();
+    if(issue){state.handoffWarning=issue;requestRender();return;}
     const handoff = toBundleHandoff(row);
     if (!handoff.ok) {state.handoffWarning=handoff.reason;requestRender();return;}
     state.handoffWarning=null;
@@ -151,15 +159,15 @@ const actions = {
   },
   updateSettings(patch) {
     const next = saveSettings(patch);
-    applyPrefsSnapshot(next);
-    state.bundleState = applyBundleDefaults(state.bundleState,next,patch);
+    const spanPatch=validNumericPatch('pipeSpanDefaults',patch.pipeSpanDefaults),bundlePatch=validNumericPatch('bundleDefaults',patch.bundleDefaults);
+    applyPrefsSnapshot(next,spanPatch);
+    if(patch.bundleUnits!==undefined||Object.keys(bundlePatch).length)state.bundleState = applyBundleDefaults(state.bundleState,{...next,bundleUnits:patch.bundleUnits!==undefined?next.bundleUnits:state.bundleState.units},{bundleDefaults:bundlePatch});
     persistSession();
     requestRender();
   },
   resetSettings() {
     const fresh = resetStoredSettings();
-    applyPrefsSnapshot(fresh, DEFAULT_SPAN_INPUT);
-    state.bundleState = createInitialBundleState(fresh);
+    applyPrefsSnapshot(fresh);
     persistSession();
     requestRender();
   },
@@ -184,6 +192,7 @@ const actions = {
   },
   applySearchFacet(key, value, token) { searchController.applyFacet(key, value, token); },
   removeSearchFacet(key) { searchController.removeFacet(key); },
+  resolveNominalSize(keep) { searchController.resolveNominalSize(keep); },
   clearSearchOnly() { void searchController.executeSearch('', false); },
 };
 
@@ -277,7 +286,7 @@ function applyFilters() {
 }
 function syncStateFromPipeSpec() {
   state.filters = { ...pipeSpecState.filters, valveType: pipeSpecState.filters.subtype };
-  state.search = pipeSpecState.searchQuery ? { query: pipeSpecState.searchQuery, chips: pipeSpecState.searchChips, facets: pipeSpecState.searchFacets, globalCount: pipeSpecState.globalCount, matchType: pipeSpecState.matchType ?? 'none', warnings: pipeSpecState.parsedSearch?.warnings ?? [] } : null;
+  state.search = pipeSpecState.searchQuery ? { query: pipeSpecState.searchQuery, chips: pipeSpecState.searchChips, facets: pipeSpecState.searchFacets, globalCount: pipeSpecState.globalCount, matchType: pipeSpecState.matchType ?? 'none', warnings: pipeSpecState.parsedSearch?.warnings ?? [], unsupportedFamily:pipeSpecState.parsedSearch?.unsupportedFamily??null, selectionHint:pipeSpecState.parsedSearch?.selectionHint??null, nominalConflict:pipeSpecState.parsedSearch?.nominalConflict??null } : null;
   state.selectedId = pipeSpecState.selectedRowId;
   state.selectedRow = selectedRowForId(state.rows, pipeSpecState.selectedRowId);
 }

@@ -240,3 +240,11 @@ test('R04-M15 C2 duplicate range removal is not an ambiguous mass deletion',()=>
 test('R04-M15 C3 actual rack line resolver retains local override after owner reversal and exact unrelated removal',()=>{const ranges=[{id:'R',from:'BASE',to:'HOT',allowableMPa:25,lineOverrides:{L:{from:'BASE',to:'HOT',allowableMPa:30}}},{id:'X',from:'BASE',to:'HOT'}],p={lines:[{id:'L'}],globalSettings:{frameSettings:settings,rackCases:[{id:'HOT',settings:{nodeLoadTerms:[term(100)]}}],rackRanges:removeRackRange(updateRackRange(ranges,'R','reverse'),'X')}},s=rackLineCaseSpec(p,'L',geometry);assert.deepEqual(s.ranges,[{id:'R',from:'BASE',to:'HOT',allowableMPa:30}]);assert.equal(p.globalSettings.rackRanges[0].from,'HOT');});
 test('R04-M15 G1 unknown range removal does not silently delete another range',()=>assert.throws(()=>removeRackRange([{id:'R'}],'OLD'),/exact rack range/));
 test('R04-M15 G2 remaining range identity retained',()=>{const r=[{id:'R'},{id:'X'}];assert.equal(removeRackRange(r,'R')[0],r[1]);});
+
+test('named local boundary case explicitly distinguishes standalone BASE from the authored-case method',()=>{
+ const model={nodes:[{id:'N1',x:0,y:0,z:0,restraint:'ANCHOR'}],segments:[]},cases=[{id:'OPE'}];
+ const base=renderBoundaryInputs({selectedBoundaryCaseId:'BASE'},model,cases);
+ const named=renderBoundaryInputs({selectedBoundaryCaseId:'OPE'},model,cases);
+ assert.doesNotMatch(base,/data-named-case-authority/);
+ assert.match(named,/data-named-case-authority.*standalone BASE analysis.*Piping load cases/);
+});

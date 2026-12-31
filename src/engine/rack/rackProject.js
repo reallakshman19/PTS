@@ -1,3 +1,4 @@
+import { rackLineInputDiagnostics } from './lineIdentity.js';
 import {createClearanceIndexSession} from './clearanceIndex.js';
 import {physicalRackRoute,rackPhysicalLineSettings} from './physicalRoute.js';
 import {summarizeRackResults} from '../frame/resultMeaning.js';
@@ -26,6 +27,8 @@ export function buildRackProjectGeometry(project = {}, assets = {}) {
   const lines = project.lines || [];
   const g = project.globalSettings || {};
   const ss = project.structuralSettings || {};
+  const inputDiagnostics = rackLineInputDiagnostics(project.lines ?? []);
+  if(inputDiagnostics.length)return {lines,g,ss,layout:solveRackLayoutKernel(project.lines,g,ss,assets),bayResults:[],geometries:{},warnings:inputDiagnostics.map(d=>d.message),diagnostics:inputDiagnostics,invalid:true};
   const bays = Array.isArray(g.bays) && g.bays.length
     ? g.bays
     : [{ id: 'B1', spanFt: g.anchorDistanceFt ?? 200, centerFraction: 0.5 }];
@@ -106,6 +109,8 @@ export function buildRackProjectGeometry(project = {}, assets = {}) {
 
 // Single source resolver used by both linked workspaces, including selected-line fallback.
 export function resolveRackLineInput(project={},assets={},caseId='BASE'){
+ const invalid=rackLineInputDiagnostics(project.lines??[]);
+ if(invalid.length)return {id:project.selectedLineId,geometry:null,settings:null,caseId,spec:null,warnings:invalid.map(d=>d.message),diagnostics:invalid,error:invalid.map(d=>d.message).join(' ')};
  const matched=project.lines?.find(l=>l.id===project.selectedLineId);
  if(project.requireSelectedLine&&!matched){const error='Linked rack line '+project.selectedLineId+' is unavailable. Select an existing source line; no other line has been substituted.';return {id:project.selectedLineId,geometry:null,settings:null,caseId,spec:null,warnings:[error],error};}
  const line=matched??project.lines?.[0],id=line?.id;
@@ -114,8 +119,8 @@ export function resolveRackLineInput(project={},assets={},caseId='BASE'){
  return {id,geometry,settings:selected.settings,caseId:selected.caseId,definition:selected.definition,spec,warnings:[...new Set([...built.warnings,...selected.warnings,...spec.warnings,...(project.globalSettings?.rackCouplingJson?['Selected-line calculation is independent; use Whole rack for shared support compatibility.']:[])])],error:geometry?null:built.warnings.join(' ')||'Selected rack line unavailable.'};
 }
 export function solveRackProjectKernel(project={},assets={}){
-  const {lines,g,ss,layout,warnings,bayResults,geometries,invalid,actualLineIds=[],loopBay:coldBay,stationHardware,cantileverSupports}=buildRackProjectGeometry(project,assets);
-  if(invalid)return {methodId:'RACK_MULTI_BAY_SPATIAL_PROJECT',status:'UNDEFINED',warnings,results:{bayResults:[],frameResults:{},supportGroups:{},clearancePairs:[]}};
+  const {lines,g,ss,layout,warnings,bayResults,geometries,invalid,diagnostics,actualLineIds=[],loopBay:coldBay,stationHardware,cantileverSupports}=buildRackProjectGeometry(project,assets);
+  if(invalid)return {methodId:'RACK_MULTI_BAY_SPATIAL_PROJECT',status:'UNDEFINED',warnings,diagnostics,results:{bayResults:[],frameResults:{},supportGroups:{},clearancePairs:[]}};
   const baseSettings=rackBaseSettings(g,assets);
   const couplingRequested=typeof g.rackCouplingJson==='string'?!!g.rackCouplingJson.trim():g.rackCouplingJson!=null;
   const blocked=new Set(cantileverSupports.blockedLineIds), analyzable=Object.fromEntries(Object.entries(geometries).filter(([id])=>!blocked.has(id)));

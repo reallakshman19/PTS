@@ -15,7 +15,7 @@ export function mergeSearchQuery(currentQuery, facetKey, facetToken) {
   return `${base} ${cleanTok}`.replace(/\s+/g, ' ').trim();
 }
 
-export function removeFacetFromQuery(currentQuery, facetKey) {
+export function removeFacetFromQuery(currentQuery, facetKey, {preserveOtherSize=false}={}) {
   const parsed = parseEngineeringSearch(currentQuery);
   const nextFilters = { ...parsed.filters };
   if (facetKey === 'subtype' || SUBTYPE_KEYS.includes(facetKey)) {
@@ -24,8 +24,8 @@ export function removeFacetFromQuery(currentQuery, facetKey) {
     delete nextFilters.component;
     for (const k of SUBTYPE_KEYS) delete nextFilters[k];
   } else if (facetKey === 'nps' || facetKey === 'dn') {
-    delete nextFilters.nps;
-    delete nextFilters.dn;
+    if(!preserveOtherSize||facetKey==='nps')delete nextFilters.nps;
+    if(!preserveOtherSize||facetKey==='dn')delete nextFilters.dn;
   } else {
     delete nextFilters[facetKey];
   }
@@ -41,24 +41,29 @@ export function removeFacetFromQuery(currentQuery, facetKey) {
   if (nextFilters.schedule) tokens.push(queryTokenForFacet('schedule', nextFilters.schedule));
   if (nextFilters.pressureRating) tokens.push(nextFilters.pressureRating);
   if (nextFilters.standard && /^(?:BS 10 Table |API 6B$)/i.test(nextFilters.standard)) tokens.push(nextFilters.standard);
+  if (nextFilters.materialFamily) tokens.push(nextFilters.materialFamily);
+  if (nextFilters.materialGrade) tokens.push(nextFilters.materialGrade);
   if (nextFilters.nps) tokens.push(queryTokenForFacet('nps', nextFilters.nps));
   if (nextFilters.dn) tokens.push(`DN${nextFilters.dn}`);
+  // An unrelated facet edit must not turn an unresolved request into an exact match.
+  for(const [key,values] of Object.entries(parsed.conflictingValues??{}))if(nextFilters[key]!=null)for(const value of values)tokens.push(queryTokenForFacet(key,value));
+  tokens.push(...parsed.unmatched);
   return tokens.join(' ').trim();
 }
 
 export function createSearchController(ctx) {
-  let timer, previousBrowsableFamily;
+  let timer;
   const { state, getPipeSpecState, setPipeSpecState, getLoadToken, bumpLoadToken, runPipeSpecSearch, applySearchResultToState, reducePipeSpecState, applyFilters, loadFamilyRows, syncStateFromPipeSpec, requestRender, persistSession } = ctx;
 
   async function executeSearch(rawQuery, switchTab = false) {
     const query = String(rawQuery ?? '').trim();
+    state.handoffWarning=null;
     const token = bumpLoadToken();
     const input = document.getElementById('global-search');
     if (input && input.value.trim() !== query) input.value = query;
 
     if (!query) {
-      let component = getPipeSpecState().filters.component;
-      if(component==='SUPPORT'&&previousBrowsableFamily){component=previousBrowsableFamily;setPipeSpecState(reducePipeSpecState(getPipeSpecState(),{type:'SET_COMPONENT',value:component}));}
+      const component = getPipeSpecState().filters.component;
       if(component && (state.loadingComponent || state.loadedComponent !== component)) {
         const rows = await loadFamilyRows(component);
         if(token !== getLoadToken())return;
@@ -81,7 +86,6 @@ export function createSearchController(ctx) {
     const pool = indexRows.length ? indexRows : state.allRows;
     const globalRes = runPipeSpecSearch(query, pool, { disableFallback: indexRows.length > 0 });
     const currentFamily=getPipeSpecState().filters.component;
-    if(currentFamily&&currentFamily!=='SUPPORT')previousBrowsableFamily=currentFamily;
     const targetComp = pickTargetComponent(globalRes, state.loadedComponent || currentFamily);
 
     if (targetComp && (targetComp !== state.loadedComponent || state.loadingComponent)) {
@@ -109,7 +113,9 @@ export function createSearchController(ctx) {
       mergedRes.facets = familyRes.facets;
     }
     let nextSpec = applySearchResultToState(getPipeSpecState(), mergedRes);
-    if (!nextSpec.selectedRowId && familyRes.rows[0]) {
+    if(mergedRes.parsed.selectionRequired||familyRes.parsed.selectionRequired){
+      nextSpec=reducePipeSpecState(nextSpec,{type:'SELECT_ROW',value:null});
+    }else if (!nextSpec.selectedRowId && familyRes.rows[0]) {
       nextSpec = reducePipeSpecState(nextSpec, { type: 'SELECT_ROW', value: familyRes.rows[0].id });
     }
     setPipeSpecState(nextSpec);
@@ -141,7 +147,13 @@ export function createSearchController(ctx) {
     void executeSearch(next, false);
   }
 
-  return { executeSearch, bindInput, applyFacet, removeFacet, cancelPending: () => clearTimeout(timer) };
+  function resolveNominalSize(keep){
+    if(!['dn','nps'].includes(keep)||!getPipeSpecState().parsedSearch?.nominalConflict)return;
+    const input=document.getElementById('global-search');
+    const next=removeFacetFromQuery(input?.value??getPipeSpecState().searchQuery,keep==='dn'?'nps':'dn',{preserveOtherSize:true});
+    void executeSearch(next,true);
+  }
+  return { executeSearch, bindInput, applyFacet, removeFacet, resolveNominalSize, cancelPending: () => clearTimeout(timer) };
 }
 
 function pickTargetComponent(globalRes, loadedComponent) {

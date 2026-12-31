@@ -11,6 +11,8 @@ const results=[];
 try{
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true}),page=await context.newPage();
  await page.goto('http://127.0.0.1:'+port+'/pipetools/index.html?fresh=1');await enableAdvancedWorkspace(page);
+ await page.locator('[data-module="Settings"]').click();
+ await page.locator('[data-formula-trace-mode]').selectOption('full');
  await page.locator('[data-module="3D Stress & Network"]').click();
  for(const b of modalCases){
   const captures=[],evidence={id:b.id,sha:process.env.GITHUB_SHA??'local',captures,rows:[]};

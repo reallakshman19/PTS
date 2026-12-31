@@ -87,6 +87,7 @@ function mixedRackPreset(revised) {
 }
 
 export const RACK_PRESETS = Object.freeze({
+  blank: {label: 'Blank rack (0 lines)', globalSettings: { ...DEFAULT_GLOBAL_SETTINGS }, structuralSettings: structuredClone(DEFAULT_STRUCTURAL_SETTINGS), lines: []},
   default: {
     label: 'Default (1 Line)',
     globalSettings: { ...DEFAULT_GLOBAL_SETTINGS },

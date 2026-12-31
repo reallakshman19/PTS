@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { startStaticServer,selectAnalysisTool} from './browserHarness.mjs';
+import { startStaticServer,selectAnalysisTool,selectBrowserModule} from './browserHarness.mjs';
 
 const {server,port}=await startStaticServer();
 const origin=`http://127.0.0.1:${port}`,url=origin+'/pipetools/index.html';
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.ANALYSIS_CHROMIUM_PATH?{executablePath:process.env.ANALYSIS_CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']}: {})});
 const context=await browser.newContext({viewport:{width:1440,height:920}});
 const page=await context.newPage(),exceptions=[];
 page.on('pageerror',error=>exceptions.push(error.message));
@@ -47,7 +47,7 @@ const assertFits=async(selector,minHeight)=>{
 
 try {
   await page.goto(url+'?fresh=1');
-  await click('[data-module="Section Designer"]');
+  await selectBrowserModule(page,'Section Designer');
   await choose('[data-sd-preset]','bm03');
   await wait('#sd-section-svg');
   await assertFits('#sd-section-svg',250);
@@ -78,7 +78,9 @@ try {
   await click('[data-sd-center-tab="section"]');
   await assertFits('#sd-section-svg',250);
 
-  await click('[data-module="2D Bundle Calc"]');
+  // At the mobile breakpoint the desktop tab is hidden; use the actual module popover.
+  await wait('#mobile-module-trigger');
+  await selectBrowserModule(page,'2D Bundle Calc');
   await selectAnalysisTool(page,'screening2d');
   await choose('[data-scr-field="mode"]','RACK_LINKED_STATIC');
   await choose('[data-scr-field="rackLineId"]','L3');
@@ -102,7 +104,7 @@ try {
   assert.match(await at('[data-loop-line-id="L3"]').getAttribute('aria-label'),/Tier 3/);
 
   await page.setViewportSize({width:1440,height:920});
-  await click('[data-module="2D Bundle Calc"]');
+  await selectBrowserModule(page,'2D Bundle Calc');
   await choose('[data-scr-field="mode"]','COMPONENT_TABLE');
   await click('[data-component-empty]');
   await click('[data-component-add-node]');

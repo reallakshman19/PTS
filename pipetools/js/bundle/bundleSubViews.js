@@ -1,7 +1,9 @@
+import {projectResultReceipt} from '../common/formulaTracePolicy.js';
 import {loopDecision,renderDesignDecision} from '../common/designDecision.js';
 import {staticMethodOptions,staticMethodLabel} from '../common/analysisMethodView.js';
 import { SPL2_DB } from '../../../spl2-bundle/js/spl2/spl2_database.js';
-import { materialList, sortedNpsList, unitLabels } from './bundleMath.js';
+import { parseNps } from '../../../src/engine/props/catalogBridge.js';
+import { materialList, sortedNpsList, unitLabels, rackAllowableDisplay, windMagnitudeIssue } from './bundleMath.js';
 import { esc, fieldset, intFmt, kv, metrics, num, opts } from './bundleForm.js';
 import { renderRackEditors } from './rackInputView.js';
 import { renderSimpleLegEditor, simpleHeaderFields, simpleNodeFields } from './simpleInputView.js';
@@ -9,6 +11,7 @@ import { solverLink } from '../common/solverNavigation.js';
 import { renderSolverDiagnostics } from '../common/solverDiagnostics.js';
 import { bundleMaterialChoices, bundleScheduleChoices, fieldIssue } from './bundlePropertyOptions.js';
 
+import {renderBundleInputReview} from './bundleInputReview.js';
 import {renderStructuredCodeInputs} from './basicCodeEditor.js';
 function renderBasicCodeEditor(text,assessment,attr,label,surface='loop'){
  const ids=assessment?.inputs?.geometry?.segments?.map(s=>s.id).join(', ');
@@ -29,6 +32,7 @@ export function renderLoopSubView(state, solved) {
   return `<div class="solver-split analysis-model-grid">
     <section class="bundle-card" id="solver-inputs" tabindex="-1">
       <div class="bundle-card-head"><h3>Loop inputs</h3></div>
+      ${renderBundleInputReview(state,'loop')}
       ${legacy ? '<div class="solver-notice solver-actions"><strong>Saved workbook study</strong><button type="button" data-loop-use-physical>Use physical route</button></div>' : ''}
       <fieldset class="loop-input-groups" ${legacy?'disabled':''}>
       ${fieldset('Shape and dimensions', `
@@ -101,22 +105,25 @@ export function renderRackSubView(state, solved) {
   return `<div class="solver-split analysis-rack-grid">
     <section class="bundle-card" id="solver-inputs" tabindex="-1">
       <div class="bundle-card-head"><h3>Rack lines</h3><button class="solver-primary" type="button" id="rack_btn_add_row">Add line</button></div>
+      ${renderBundleInputReview(state,'rack')}
       ${state.rackRows.length ? renderRackEditors(state, solved, u) : '<p>Add a line or copy one from Section Designer to begin.</p>'}
       <details class="solver-disclosure" data-n3-section="rack-defaults"><summary>Rack defaults and screening limits</summary>
-        <div class="bundle-form-grid"><label>Required section clearance (mm)<input type="number" step="any" data-bundle-global="rackClearanceMm" value="${esc(state.globals.rackClearanceMm)}"></label><label>Fallback metal density (kg/m³)<input type="number" step="any" data-bundle-global="rackPipeDensityKgM3" value="${esc(state.globals.rackPipeDensityKgM3)}"></label><label>Rack allowable stress (psi)<input type="number" step="any" data-bundle-global="rackAllowableStressPsi" value="${esc(state.globals.rackAllowableStressPsi)}"></label><label>Minimum estimated frequency (Hz)<input type="number" step="any" data-bundle-global="rackMinFrequencyHz" value="${esc(state.globals.rackMinFrequencyHz)}"></label></div>
+        <div class="bundle-form-grid"><label>Required section clearance (mm)<input type="number" step="any" data-bundle-global="rackClearanceMm" value="${esc(state.globals.rackClearanceMm)}"></label><label>Fallback metal density (kg/m³)<input type="number" step="any" data-bundle-global="rackPipeDensityKgM3" value="${esc(state.globals.rackPipeDensityKgM3)}"></label><label>Rack default allowable stress (${esc(u.stress)})<input type="number" step="any" data-bundle-global="rackAllowableStressPsi" value="${esc(rackAllowableDisplay(state.globals.rackAllowableStressPsi,state.units))}"></label><label>Minimum estimated frequency (Hz)<input type="number" step="any" data-bundle-global="rackMinFrequencyHz" min="0" value="${esc(state.globals.rackMinFrequencyHz)}" ${!(Number.isFinite(state.globals.rackMinFrequencyHz)&&state.globals.rackMinFrequencyHz>0)?'aria-invalid="true" aria-describedby="rack-frequency-limit-issue"':''}></label>${!(Number.isFinite(state.globals.rackMinFrequencyHz)&&state.globals.rackMinFrequencyHz>0)?'<p id="rack-frequency-limit-issue" class="warn" role="alert">Minimum estimated frequency must be positive.</p>':''}</div>
       </details>
     </section>
     <div class="solver-stack">
       <div id="solver-drawing" class="bundle-rack-canvases" tabindex="-1">
+        ${!solved.clearance?'<p class="warn" role="status">Rack drawing unavailable: all line sizes, insulation thicknesses and clearance must be valid.</p>':''}
         <section class="bundle-canvas-wrap"><div class="bundle-canvas-bar"><h3>Rack cross-section</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-rack-section">Reset view</button></div></div><canvas id="canvas-rack-section" aria-label="Pipe arrangement in rack cross-section"></canvas></section>
         <section class="bundle-canvas-wrap"><div class="bundle-canvas-bar"><h3>Loop plan</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" aria-label="Decrease drawing text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" aria-label="Increase drawing text size">F+</button><button class="detail-icon-btn" type="button" data-rack-zoom="reset">Reset view</button></div></div><canvas id="canvas-rack-plan" aria-label="Plan view of the rack and expansion loops"></canvas></section>
       </div>
       <section class="bundle-card solver-result" id="solver-results" tabindex="-1">
         <div class="bundle-card-head"><h3>Rack screening results</h3><span class="bundle-status-pill ${solved.globalStatus === 'PASS' ? 'pass' : solved.globalStatus === 'FAIL' ? 'fail' : ''}" id="rack_out_status" role="status">${esc(solved.globalStatus)}</span></div>
         <div class="bundle-table-scroll" tabindex="0" aria-label="Batch rack line summary"><table class="bundle-table analysis-rack-summary"><thead><tr><th>Line</th><th>Stress (${esc(u.stress)})</th><th>Op / bent (${esc(u.force)})</th><th>Freq (Hz)</th><th>Status</th></tr></thead><tbody>${solved.rows.map((result,index)=>`<tr><th scope="row">${solverLink('rack-line-'+esc(result.id),'L'+(index+1),'analysis-line-link')}</th><td>${num(result.stress,1)}</td><td>${intFmt(result.opBent)}</td><td>${num(result.freq)}</td><td><span class="bundle-status-pill ${result.status==='PASS'?'pass':result.status==='FAIL'?'fail':''}">${esc(result.status)}</span></td></tr>`).join('')}</tbody></table></div>
+        ${solved.windIssue?'<p class="warn" role="status">'+esc(solved.windIssue)+' Wind estimate unavailable. Edit Analysis Utilities → Defaults / configuration.</p>':''}
         ${solved.rows.filter(row=>row.errors?.length||row.warnings?.length).length?`<p class="solver-notice" role="status">${solved.rows.filter(row=>row.errors?.length||row.warnings?.length).length} line(s) require review. See support schedules and load cases below.</p>`:''}
         <details class="solver-disclosure" data-n3-section="rack-screening-table"><summary>All estimated loads and stresses</summary>
-          <p class="muted">Bent loads use straight spans. Friction, wind and frequency are screening estimates.</p>
+          <p class="muted">Bent loads use straight spans. Friction, wind magnitude and frequency are screening estimates. Wind pressure × projected outer diameter × span; no direction or code wind case inferred.</p>
           <div class="bundle-table-scroll" tabindex="0" aria-label="Estimated loads by line"><table class="bundle-table"><thead><tr><th class="sticky-col">Line</th><th>Dead (${esc(u.force)})</th><th>Op (${esc(u.force)})</th><th>Hydro (${esc(u.force)})</th><th>Fric/Bent (${esc(u.force)})</th><th>Fric/Anch (${esc(u.force)})</th><th>Wind (${esc(u.force)})</th><th>Δs (${esc(u.lenSm)})</th><th>Force (${esc(u.force)})</th><th>Stress (${esc(u.stress)})</th><th>Freq (Hz)</th><th>Status</th></tr></thead><tbody>${outRows}</tbody></table></div>
         </details>
         ${solverLink('rack-support-schedules', 'View support schedules')}
@@ -165,6 +172,7 @@ export function renderSimpSubView(state, solved) {
   return `<div class="solver-split analysis-model-grid">
     <section class="bundle-card" id="solver-inputs" tabindex="-1">
       <div class="bundle-card-head"><h3>Route legs</h3><button class="solver-primary" type="button" id="simp_btn_add_seg">Add leg</button></div>
+      ${renderBundleInputReview(state,'simp')}
       <details class="solver-disclosure" data-n3-section="simple-pipe-defaults"><summary>Route settings · NPS ${esc(h.nps || '—')} · Sch ${esc(h.sch || '—')}</summary>
         ${fieldset('Pipe and thermal inputs', `
           <label>Nominal pipe size<select data-simp-field="nps" id="simp_inp_nps">${opts(sortedNpsList(state.pipeCatalogRows), h.nps)}</select></label>
@@ -204,11 +212,11 @@ export function renderDbSubView(state) {
   let tableHtml = '';
   if (active === 'db-sch') {
     const schedules = ['10S', 'STD', '40.0', 'XS', '80.0', '160.0', 'XXS'];
-    const rows = sortedNpsList(state.pipeCatalogRows).slice(0, 32).map((nps) => {
-      const entry = SPL2_DB.pipe_schedules[nps];
-      return `<tr><td class="sticky-col">${esc(nps)}</td><td>${num(entry.od_in, 2)}</td>${schedules.map((s) => `<td>${entry.schedules?.[s] != null ? num(entry.schedules[s], 2) : '—'}</td>`).join('')}</tr>`;
+    // This reference view is intentionally SPL2-only, not the expanded normalized catalog.
+    const rows = Object.entries(SPL2_DB.pipe_schedules).sort(([a],[b])=>parseNps(a)-parseNps(b)).map(([nps,entry]) => {
+      return `<tr><td class="sticky-col">${esc(nps)}</td><td>${num(entry?.od_in, 2)}</td>${schedules.map((s) => `<td>${entry?.schedules?.[s] != null ? num(entry.schedules[s], 2) : '—'}</td>`).join('')}</tr>`;
     }).join('');
-    tableHtml = `<table class="bundle-table"><thead><tr><th class="sticky-col">NPS</th><th>OD (mm)</th>${schedules.map((s) => `<th>${esc(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+    tableHtml = `<p class="muted">Legacy SPL2 schedule reference only (dimensions in mm). Expanded normalized records are available in Pipe and Fitting data.</p><table class="bundle-table"><thead><tr><th class="sticky-col">NPS</th><th>OD (mm)</th>${schedules.map((s) => `<th>${esc(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
   } else if (active === 'db-exp') {
     const mats = Object.keys(SPL2_DB.expansion.values);
     const rows = SPL2_DB.expansion.temperatures.map((t, i) => `<tr><td class="sticky-col">${t} °F</td>${mats.map((m) => `<td>${SPL2_DB.expansion.values[m][i] ?? '—'}</td>`).join('')}</tr>`).join('');
@@ -240,15 +248,15 @@ export function renderConfigSubView(state) {
       <label>Insulation Density (${esc(u.dens)})<input type="number" step="any" data-bundle-global="insulationDensity" id="global_inp_ins_dens" value="${esc(g.insulationDensity)}"></label>
       <label>Ambient Temp (${esc(u.temp)})<input type="number" step="any" data-bundle-global="ambientTemp" id="global_inp_amb_temp" value="${esc(g.ambientTemp)}"></label>
       <label>Friction Factor (μ)<input type="number" step="0.05" data-bundle-global="frictionFactor" id="global_inp_fric" value="${esc(g.frictionFactor)}"></label>
-      <label>Wind Force (${esc(u.wind)})<input type="number" step="any" data-bundle-global="windForce" id="global_inp_wind" value="${esc(g.windForce)}"></label>
-      <label>Natural Frequency Factor C<input type="number" step="0.05" data-bundle-global="freqFactorC" id="global_inp_freq_c" value="${esc(g.freqFactorC)}"></label>
+      <label>Wind pressure magnitude (${esc(u.wind)})<input type="number" step="any" min="0" data-bundle-global="windForce" id="global_inp_wind" value="${esc(g.windForce)}" ${windMagnitudeIssue(g.windForce)?'aria-invalid="true" aria-describedby="rack-wind-issue"':''}></label>${windMagnitudeIssue(g.windForce)?'<p id="rack-wind-issue" class="warn" role="alert">'+esc(windMagnitudeIssue(g.windForce))+'</p>':''}<p class="muted">Legacy force-pressure basis: lbf/ft² or kgf/m² (1 kgf/m² ≈ 9.80665 Pa). Magnitude only; no wind direction or design-code wind case.</p>
+      <label>Natural Frequency Factor C<input type="number" step="0.05" data-bundle-global="freqFactorC" id="global_inp_freq_c" min="0" value="${esc(g.freqFactorC)}" ${!(Number.isFinite(g.freqFactorC)&&g.freqFactorC>0)?'aria-invalid="true" aria-describedby="rack-frequency-factor-issue"':''}></label>${!(Number.isFinite(g.freqFactorC)&&g.freqFactorC>0)?'<p id="rack-frequency-factor-issue" class="warn" role="alert">Natural frequency factor must be positive.</p>':''}
     </div>
   </section>`;
 }
 
 export function renderDebugSubView(state) {
   const entries = state.diagnosticsLog.length
-    ? state.diagnosticsLog.map((item) => `<article class="bundle-diag-entry"><div class="bundle-card-head"><strong>${esc(item.title)}</strong><span>${esc(item.time)}</span></div><pre>${esc(JSON.stringify(item.payload, null, 2))}</pre></article>`).join('')
+    ? state.diagnosticsLog.map((item) => `<article class="bundle-diag-entry"><div class="bundle-card-head"><strong>${esc(item.title)}</strong><span>${esc(item.time)}</span></div><pre>${esc(JSON.stringify(projectResultReceipt(item.payload), null, 2))}</pre></article>`).join('')
     : '<p class="muted">Run any Loop, Pipe Rack, or Simplified calculation to capture trace telemetry.</p>';
   return `<section class="bundle-card">
     <div class="bundle-card-head"><h4>Calculation Diagnostics & Native State</h4><button class="detail-icon-btn" type="button" data-bundle-clear-diag="true">Clear Log</button></div>

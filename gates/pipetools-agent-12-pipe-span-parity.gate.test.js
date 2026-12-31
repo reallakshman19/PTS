@@ -11,15 +11,14 @@ test('Agent 12 keeps pipe span modules below relaxed 300-line gate', () => {
   assert.ok(lines('pipetools/js/svg/pipeSpan.js') <= MAX_NATIVE_MODULE_LINES, 'pipe span svg module must stay at or below 300 lines');
 });
 
-test('Pipe Span uses CRF-style misc-calc layout sections without calculator rail', () => {
-  const ui = read('pipetools/js/pipeSpan/ui.js');
-  assert.match(ui, /no-calculator-rail/);
-  assert.doesNotMatch(ui, /<aside class="pipe-span-rail"/);
-  assert.doesNotMatch(ui, /Pipe Shell Indentation/);
-  assert.match(ui, /Unit Mode/);
-  assert.match(ui, /Engineering Sketch/);
-  assert.match(ui, /Formula Console/);
-  assert.match(ui, /CRF-4-1 \/ Misc Calc/);
+test('Pipe Span uses the current workstation with distinct mode, input and result docks', () => {
+  const layout = read('pipetools/js/pipeSpan/workstationLayout.js');
+  assert.match(layout, /no-calculator-rail/);
+  assert.match(layout, /span-input-rail/);
+  assert.match(layout, /span-canvas/);
+  assert.match(layout, /span-result-rail/);
+  assert.match(layout, /Calculation report/);
+  assert.match(layout, /Formula trace/);
 });
 
 test('Pipe Span renders method comparison and source-parity sketch', () => {
@@ -28,11 +27,10 @@ test('Pipe Span renders method comparison and source-parity sketch', () => {
   assert.match(ui, /Continuous span/);
   assert.match(ui, /Simply supported span/);
   assert.match(ui, /Indentation span/);
-  assert.match(ui, /Ref\. span/);
+  assert.match(ui, /QMS reference only/);
   assert.match(svg, /Pipe Span Engineering Sketch/);
-  assert.match(svg, /Governing span/);
-  assert.match(svg, /Ref\./);
-  assert.doesNotMatch(svg, /QMS ref/);
+  assert.match(svg, /Governing span|Screening spacing/);
+  assert.match(svg, /QMS|reference/i);
   assert.match(svg, /Wall/);
   assert.match(svg, /Load/);
 });

@@ -1,3 +1,4 @@
+import {teeSizeRoles} from './search/teeQuery.js';
 import { completeTableFields, exactColumnFact, exactColumnLabel, exactFieldPrefix } from './pipeSpecExactColumns.js';
 import { catalogRating, catalogSchedule } from './catalogIdentity.js';
 import { activeFaceToFaceFact, primaryWeightFact, factFromPaths, formatFact } from './dimensionDisplay.js';
@@ -194,6 +195,7 @@ function cellValue(row, field) {
   if (field === 'classRating') return row.classRating ? `CL ${String(row.classRating).replace(/^CL\s*/i, '')}` : '—';
   if (field === 'componentType') return row.componentType ?? row.component ?? '—';
   if (field === 'npsDn') {
+    const tee=teeSizeRoles(row);if(tee)return 'Run NPS '+tee.run+' × Branch NPS '+tee.branch+' / Run DN '+(row.dn??'—');
     if (row.componentType === 'GASKET' && row.ringNo && row.dn == null) return row.ringNo;
     if(row.sourceSeries)return `${row.sourceSeries==='API6B'?'API nominal':'Source NB'} ${displayNps(row.nps)}`;
     return `NPS ${displayNps(row.nps ?? row.largeNps ?? '—')} / DN ${row.dn ?? '—'}`;
@@ -249,10 +251,10 @@ export function tablePropertyFact(row,field) {
 function fieldLabel(field) {
   if(field.startsWith(exactFieldPrefix))return exactColumnLabel(field);
   return ({
-    shortF2f:'Short pattern F2F', valveType: 'Type', endFacing: 'End / Face', npsDn: 'NPS / DN', f2f: 'F2F', od: 'OD', flangeOd: 'O.D.',
+    shortF2f:'Short pattern F2F', valveType: 'Type', subtype:'Type', classRating:'Class', material:'Material', standard:'Standard', thickness:'Thickness', height:'Height', weight:'Weight', endFacing: 'End / Face', npsDn: 'NPS / DN', f2f: 'F2F', od: 'OD', flangeOd: 'O.D.',
     centerToEnd: 'C-E', developedLength: 'Dev. Len', largeNps: 'Large NPS', smallNps: 'Small NPS', branchNps: 'Branch NPS',
     sourceDesignation:'Source designation', dataStatus: 'Status', schedule: 'Schedule / Rating', endType:'End', overallLength:'End to end',massPerLength:'kg/m',largeOd:'Large OD',smallOd:'Small OD',largeWall:'Large wall',smallWall:'Small wall',sourceCenterSpacing:'Source CRS',
-  }[field]) ?? prettyType(field);
+  }[field]) ?? prettyType(field).replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 }
 function infoBadge(text) {
   return `<button type="button" class="info-dot" aria-label="${esc(text)}" aria-expanded="false" title="${esc(text)}">i</button><span class="table-info-note" role="status" hidden>${esc(text)}</span>`;

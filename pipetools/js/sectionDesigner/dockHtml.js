@@ -134,7 +134,7 @@ function renderTierConfig(struct, numTiers) {
   const elevRows = Array.from({ length: numTiers }, (_, idx) => {
     const t = idx + 1;
     const val = tierElevationMm(struct, t);
-    return `<div class="sd-kv-row"><label>Tier ${t} top of steel (mm)<input type="number" step="100" class="sd-in-sm" data-sd-tier-elev="${t}" value="${val}" /></label></div>
+    return `<div class="sd-kv-row"><label>Tier ${t} top of steel Z (mm from EL 0)<input type="number" step="100" class="sd-in-sm" data-sd-tier-elev="${t}" value="${val}" /></label></div>
       <div class="sd-kv-row"><label>Tier ${t} reserve when empty (mm)<input type="number" min="0" step="any" class="sd-in-sm" data-sd-struct="emptyTierReserveMm" data-tier-reserve="${t}" value="${esc(struct.emptyTierReserveMm?.[t])}" /></label></div>`;
   }).join('');
   return `<div class="sd-kv-list">
@@ -146,7 +146,7 @@ function renderTierConfig(struct, numTiers) {
 
 function renderMiscConfig(state, struct) {
   return `<div class="sd-kv-list">
-    <div class="sd-kv-row"><span>Future Space (%)</span><input type="number" min="0" max="80" class="sd-in-sm" data-sd-struct="futureSpacePct" value="${esc(struct.futureSpacePct ?? 20)}" /></div>
+    <div class="sd-kv-row"><label>Future Space (%)</label><input type="number" min="0" max="80" class="sd-in-sm" data-sd-struct="futureSpacePct" value="${esc(struct.futureSpacePct ?? 20)}" /></div><p class="sd-cantilever-note">${struct.spacingMethod==='envelope'?'Percent of unreserved inboard row envelope; manual positions retained; reserve shown as a separate interval.':'Percent of standard occupied allowance, rounded to 50 mm per occupied inboard tier.'} Empty-tier reserves are separate.</p>
     <div class="sd-kv-row"><span>Gusset Gap (mm)</span><input type="number" min="0" class="sd-in-sm" data-sd-struct="gussetGap_mm" value="${esc(struct.gussetGap_mm ?? 100)}" /></div>
     <label>Rack support preset <select data-sd-global="supportPreset" data-type="string">${['VERTICAL','GUIDE_X','GUIDE_Y','GUIDE_Z','PIN','ANCHOR','FREE'].map(k=>`<option ${k===(state.globalSettings.supportPreset??'VERTICAL')?'selected':''}>${k}</option>`).join('')}</select></label>
     <label class="sd-chk"><input type="checkbox" data-sd-global="useCatalogPipeWeight" data-type="bool" ${state.globalSettings.useCatalogPipeWeight ? 'checked' : ''} />Use exact catalog dry pipe weight (kg/m) in 3D static analysis</label>

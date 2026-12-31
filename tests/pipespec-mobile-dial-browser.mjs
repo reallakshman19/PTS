@@ -111,7 +111,7 @@ export async function runMobileDialReview(browser, origin, out) {
       assert.equal(await page.locator('#source-svg-panel').getAttribute('data-svg-scale'), initialScale, 'Dial drag touched SVG scale');
 
       // 4) Switch to PIPE via Top Ribbon -> verify Left Dial dynamically morphs to Schedule
-      await page.locator('#mobile-component-ribbon [data-card="PIPE"]').click();
+      await page.locator('[data-mobile-component-select]').selectOption('PIPE');
       await page.waitForFunction(() => document.querySelector('#mobile-left-dial')?.getAttribute('aria-label') === 'Schedule');
       await page.locator('[data-dxf-symbol-svg]').waitFor();
       if (width === 390 && theme === 'dark') {
@@ -119,7 +119,7 @@ export async function runMobileDialReview(browser, origin, out) {
       }
 
       // 5) Switch to FLANGE -> verify screenshot & horizontal dial scrub
-      await page.locator('#mobile-component-ribbon [data-card="FLANGE"]').click();
+      await page.locator('[data-mobile-component-select]').selectOption('FLANGE');
       await page.waitForFunction(() => document.querySelector('[data-dxf-symbol-svg]')?.dataset.selectedRowId.startsWith('FLANGE|'));
       await swipeAxis(page, page.locator('#mobile-horiz-dial'), -64, 0);
       await page.waitForTimeout(200);
@@ -128,7 +128,7 @@ export async function runMobileDialReview(browser, origin, out) {
       }
 
       // 6) Switch to FITTING -> TEE_REDUCING & verify paired branch toggle
-      await page.locator('#mobile-component-ribbon [data-card="FITTING"]').click();
+      await page.locator('[data-mobile-component-select]').selectOption('FITTING');
       await page.waitForFunction(() => document.querySelector('[data-dxf-symbol-svg]')?.dataset.selectedRowId.startsWith('FITTING|'));
       const teeTick = page.locator('#mobile-left-dial [data-dial-value="TEE_REDUCING"]');
       // Verify canvas swipe is DISABLED on drawing SVG host; switching stages works via stage buttons
@@ -145,7 +145,7 @@ export async function runMobileDialReview(browser, origin, out) {
       assert.ok(await page.locator('#source-svg-panel').isVisible());
 
       if (width === 390 && theme === 'dark') {
-        await page.locator('#mobile-component-ribbon [data-card="VALVE"]').click();
+        await page.locator('[data-mobile-component-select]').selectOption('VALVE');
         await page.waitForFunction(() => document.querySelector('[data-dxf-symbol-svg]')?.dataset.selectedRowId.startsWith('VALVE|'));
         await page.screenshot({ path: path.join(out, 'mobile-dial-390-valve-dark.png') });
       }
@@ -176,11 +176,11 @@ export async function runMobileDialReview(browser, origin, out) {
   try {
     await page.goto(origin + '/pipetools/index.html?fresh=1');
     await page.locator('[data-pipespec-source-svg-host] [data-dxf-symbol-svg]').waitFor();
-    const families = await page.locator('#mobile-component-ribbon .mobile-ribbon-btn:not(:disabled)').evaluateAll((ns) => ns.map((n) => n.dataset.card));
+    const families = await page.locator('[data-mobile-component-select] option:not(:disabled)').evaluateAll((ns) => ns.map((n) => n.value));
     for (const family of families) {
-      await page.locator(`#mobile-component-ribbon [data-card="${family}"]`).click();
+      await page.locator('[data-mobile-component-select]').selectOption(family);
       await page.waitForFunction((f) => {
-        const active = document.querySelector('#mobile-component-ribbon .mobile-ribbon-btn.active')?.dataset.card === f;
+        const active = document.querySelector('[data-mobile-component-select]')?.value === f;
         const rowsCount = document.querySelectorAll('#table-frame tr[data-row-id]').length;
         return active && rowsCount > 0;
       }, family);

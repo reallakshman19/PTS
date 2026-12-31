@@ -1,3 +1,4 @@
+import { parseRackPosition, rackLineInputDiagnostics } from './lineIdentity.js';
 import { readFinite } from '../../validation/preSolveChecks.js';
 import { resolveCatalogFlange } from '../props/catalogBridge.js';
 import { solveRackLoopOrderKernel } from './loopOrder.js';
@@ -7,7 +8,8 @@ import { outboardLine, rackColumnWidth } from './rackColumnWidth.js';
 import { blankSpacingValue, prepareSpacingRules, resolveSpacingRules } from './spacingRules.js';
 import { emptyTierReservations } from './emptyTierReserve.js';
 import { rackInsulationMm } from './pipeBearing.js';
-import { tierElevationMm } from './tierElevation.js';
+import { tierElevationMm, tierDatumDiagnostics } from './tierElevation.js';
+import { collectCrossTierClearance } from './crossTierClearance.js';
 import { rackPlacementOrder, rackTier } from './smartTier.js';
 
 const num = (v, fb = 0) => (Number.isFinite(Number(v)) ? Number(v) : fb);
@@ -22,12 +24,17 @@ export function solveRackLayoutKernel(lines = [], globalSettings = {}, structSet
   const runLengthFt = num(globalSettings.anchorDistanceFt, 200);
   const numTiers = Math.max(1, Math.min(8, parseInt(structSettings.numTiers || 3, 10)));
   const futureSpacePct = Math.max(0, num(structSettings.futureSpacePct, 20));
-  const diagnostics = [];
+  const inputDiagnostics = rackLineInputDiagnostics(lines);
+  const diagnostics = [...inputDiagnostics, ...tierDatumDiagnostics(structSettings,numTiers)];
   const warnings = [];
   const logs = ['[SOLVER] Initializing pipe rack layout solver.'];
-  const sourceLines = Array.isArray(lines) ? lines : [];
+  const sourceLines = inputDiagnostics.length ? [] : lines.map(line => ({...line,spacing_override:parseRackPosition(line.spacing_override).value}));
   const spacingRules = prepareSpacingRules(structSettings, sourceLines, diagnostics);
   const { clearanceMm, movementFactor: bowingMultiplier } = resolveSpacingRules(spacingRules).values;
+  if(inputDiagnostics.length)return { schemaVersion:spacingRules.preset==='envelope'?'piperack-envelope-v1':'piperack-layout-v1',
+    status:'NOT_QUALIFIED',layout:[],tiers:{},width_mm:null,cantilever_mm:null,requiredColumnWidthMm:null,columnWidthSource:null,
+    clearanceMm,bowingMultiplier,runLengthFt,spacingMethod:spacingRules.preset,spacingRules,spacingBreakdowns:[],crossTierClearances:[],warnings,diagnostics,logs,
+    summary:{lineCount:0,tierCount:numTiers,futureSlotCount:0,warningCount:0} };
   const processed = sourceLines.map((line, inputIndex) => {
     if (outboardLine(line) && readFinite(line.spacing_override) === null) {
       if (line.physicalRoute) return null; // Actual Y is owned by the imported route.
@@ -95,7 +102,11 @@ export function solveRackLayoutKernel(lines = [], globalSettings = {}, structSet
       const inboard = combined.filter(l => !outboardLine(l));
       const occupied = num(structSettings.beamWidth_mm, 300) + num(structSettings.gussetGap_mm, 100) * 2
         + inboard.reduce((s, l) => s + num(l.OD_in) * 25.4 + rackInsulationMm(l.insulationThk) * 2 + num(l.flgRad_in) * 50.8 + clearanceMm, 0);
-      if (inboard.length) combined.splice(combined.indexOf(inboard[Math.floor(inboard.length / 2)]), 0, createFutureSlot(t, occupied * (futureSpacePct / 100)));
+      if (inboard.length) {
+        const slot=createFutureSlot(t,occupied*(futureSpacePct/100));
+        if(slot.gapWidth_mm>0)combined.splice(combined.indexOf(inboard[Math.floor(inboard.length / 2)]),0,slot);
+        else diagnostics.push({severity:'WARNING',code:'RACK_FUTURE_RESERVE_ROUNDED_ZERO',tier:Number(t),message:`Tier ${t}: standard future reserve rounded to 0 mm at the 50 mm increment; no slot allocated.`});
+      }
     }
     tiers[t] = combined;
   });
@@ -121,12 +132,7 @@ export function solveRackLayoutKernel(lines = [], globalSettings = {}, structSet
         return;
       }
       if (line.spacing_override != null) {
-        const x_mm = readFinite(line.spacing_override);
-        if (x_mm === null) {
-          diagnostics.push({ severity: 'ERROR', code: 'RACK_FIXED_POSITION_INVALID', message: `Tier ${tier} line ${line.id} requires finite fixed position.` });
-          return;
-        }
-        layout.push({ ...line, x_mm, y_mm, manualPosition: true });
+        layout.push({ ...line, x_mm:line.spacing_override, y_mm, manualPosition: true });
         return;
       }
       const insMm = rackInsulationMm(line.insulationThk);
@@ -156,14 +162,15 @@ export function solveRackLayoutKernel(lines = [], globalSettings = {}, structSet
 
   const spacingBreakdowns = collectPairSpacing(layout, spacingRules, diagnostics);
 
+  const crossTierClearances = collectCrossTierClearance(layout,spacingRules,diagnostics);
   const columns = rackColumnWidth(layout, structSettings, diagnostics);
   const realCount = layout.filter((i) => !i.isFutureSlot).length;
   logs.push(`[MATH] Column C/C width ${columns.width_mm.toFixed(0)} mm across ${numTiers} tier(s), ${realCount} line(s).`);
-  const hasErr = diagnostics.some((d) => d.severity === 'ERROR');
+  const hasErr = diagnostics.some((d) => d.severity === 'ERROR'||['RACK_CROSS_TIER_ENVELOPE_REVIEW','RACK_CROSS_TIER_INPUT_REVIEW'].includes(d.code));
   return {
     schemaVersion: 'piperack-layout-v1',
     status: hasErr ? 'NOT_QUALIFIED' : 'SCREENING_ONLY',
-    layout, ...columns, clearanceMm, bowingMultiplier, runLengthFt, spacingMethod: 'standard', spacingRules, tiers, spacingBreakdowns, warnings, diagnostics, logs,
+    layout, ...columns, clearanceMm, bowingMultiplier, runLengthFt, spacingMethod: 'standard', spacingRules, tiers, spacingBreakdowns, crossTierClearances, warnings, diagnostics, logs,
     summary: { lineCount: realCount, tierCount: numTiers, futureSlotCount: layout.filter((i) => i.isFutureSlot).length, warningCount: warnings.length },
   };
 }

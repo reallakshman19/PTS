@@ -14,6 +14,8 @@ const LABELS = {
   nps: 'NPS',
   dn: 'DN',
   schedule: 'Schedule',
+  materialFamily:'Material family',
+  materialGrade:'Material grade',
 };
 
 export function createSearchChips(parsed) {

@@ -27,9 +27,11 @@ export function resolveSpanEngineeringBasis(input,constants,row){
   const testDensity=Object.hasOwn(input,'testFluidDensityKgM3')?number(input.testFluidDensityKgM3):1000;
   const process=operatingFitDensity(input);
   const declaredFluidDensity=loadCase==='EMPTY'?0:loadCase==='HYDROTEST'?testDensity:input.service==='CUSTOM'?number(input.customFluidDensityKgM3):input.service==='WATER'?constants.waterDensityKgM3:constants.vapourDensityKgM3;
-  const fluidDensity=process.selected&&process.density!==null?process.density:declaredFluidDensity;
-  if(process.selected)warnings.push(process.density===null?'Homogeneous density selected but phase inputs incomplete; declared structural density retained.':'Operating structural density uses selected homogeneous FIT mixture; section density overrides are superseded for this case.');
-  if(!Number.isFinite(fluidDensity)||fluidDensity<0||(loadCase!=='EMPTY'&&(loadCase==='HYDROTEST'||input.service==='CUSTOM'||input.service==='WATER')&&fluidDensity<=0))errors.push(loadCase==='OPERATING'?'Enter operating fluid density (positive kg/m³).':loadCase==='HYDROTEST'?'Enter hydrotest fluid density (positive kg/m³).':'Enter a valid fluid density for the active case.');
+  const densityHold=process.selected&&process.density===null;
+  const fluidDensity=process.selected?process.density:declaredFluidDensity;
+  if(densityHold)errors.push('HOLD: Complete all four positive multiphase FIT inputs (gas/liquid mass flows and densities), or explicitly select Declared in-situ density.');
+  else if(process.selected)warnings.push('Operating structural density uses selected homogeneous FIT mixture; section density overrides are superseded for this case.');
+  if(!densityHold&&(!Number.isFinite(fluidDensity)||fluidDensity<0||(loadCase!=='EMPTY'&&(loadCase==='HYDROTEST'||input.service==='CUSTOM'||input.service==='WATER')&&fluidDensity<=0)))errors.push(loadCase==='OPERATING'?'Enter operating fluid density (positive kg/m³).':loadCase==='HYDROTEST'?'Enter hydrotest fluid density (positive kg/m³).':'Enter a valid fluid density for the active case.');
   const temperatureKey=loadCase==='HYDROTEST'?'hydrotestTemperatureC':loadCase==='EMPTY'?'emptyTemperatureC':'temperatureC';
   const temperature=number(input[temperatureKey]),mode=input.modulusBasis??'AUTO';
   const curve=materialTable(input,spanMaterialCurveKey(input),'modulus'),curveKey=curve.key;
@@ -57,7 +59,7 @@ export function resolveSpanEngineeringBasis(input,constants,row){
   if(!(allowable>0))errors.push('Selected case allowable bending stress must be positive.');
   const addedWeight=Object.hasOwn(input,'additionalWeightNPerM')?number(input.additionalWeightNPerM):0;
   if(addedWeight===null||addedWeight<0)errors.push('Additional distributed weight must be nonnegative.');
-  return {errors,warnings,effectiveWallMm:effective,nominalWallMm:row.thicknessMm,corrosionMm:corrosion,millTolerancePct:mill,E,modulusSource,temperatureC:temperature,temperatureKey,loadCase,testDensity,fluidDensityKgM3:fluidDensity,fluidDensityBasis:process.selected&&process.density!==null?'HOMOGENEOUS_FIT':'DECLARED_CASE',allowableStressNmm2:allowable,allowableSource,addedWeight,materialProperties:{grade:input.materialGrade||null,referenceFamily:input.material,curveKey,curveSourceBlob:curve.source,curveSnapshot:curve.saved,curveIntegrity:input.materialSnapshotAudit?.status??null,referenceFamilyApproximate:!!input.materialFamilyApproximate,propertySource:input.materialPropertySource||null,densityGcm3:constants.steelDensityGcm3,densityBasis:'USER_ENTERED',allowableMPa:allowable,allowableBasis:allowableSource}};
+  return {errors,warnings,densityHold,effectiveWallMm:effective,nominalWallMm:row.thicknessMm,corrosionMm:corrosion,millTolerancePct:mill,E,modulusSource,temperatureC:temperature,temperatureKey,loadCase,testDensity,fluidDensityKgM3:fluidDensity,fluidDensityBasis:densityHold?'HOMOGENEOUS_FIT_UNRESOLVED':process.selected?'HOMOGENEOUS_FIT':'DECLARED_CASE',allowableStressNmm2:allowable,allowableSource,addedWeight,materialProperties:{grade:input.materialGrade||null,referenceFamily:input.material,curveKey,curveSourceBlob:curve.source,curveSnapshot:curve.saved,curveIntegrity:input.materialSnapshotAudit?.status??null,referenceFamilyApproximate:!!input.materialFamilyApproximate,propertySource:input.materialPropertySource||null,densityGcm3:constants.steelDensityGcm3,densityBasis:'USER_ENTERED',allowableMPa:allowable,allowableBasis:allowableSource}};
 }
 // Inverse of legacy indentation relation: compression only, not shell code compliance.
 export function supportBearingStressMPa(reactionN,row,result,contact={}){

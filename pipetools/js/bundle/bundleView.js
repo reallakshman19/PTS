@@ -19,8 +19,9 @@ import {
   adjustRackPlanZoom, clearBundleCanvases, mountAndDrawBundleCanvases, prepareBundleCanvasRender, resetBundleCanvas,
 } from './bundleCanvasBridge.js';
 import {
-  solveLoop, solveRack, solveSimplified,
+  solveLoop, solveRack, solveSimplified, readRackAllowable,
 } from './bundleMath.js';
+import {bundleReviewKey,markBundleInputReview} from './bundleInputReview.js';
 import { createRackRow, createSimpSegment } from './bundleState.js';
 export { renderBundleInfo } from './analysisNavigationView.js';
 import { rackPopupMarkup, bindRackPopup } from './analysisRackPopup.js';
@@ -70,7 +71,7 @@ export function renderBundleMain(state, actions = {}, host = document.getElement
   const lineRecords=tab==='rack'&&!wholeRack&&!reviewMode?(solved.rows??[]).flatMap(r=>['COMBINED','AUTHORED'].map(mode=>bundleLineEngineeringRecord(bState,r,mode)).filter(Boolean)):[];
   if(!wholeRack&&!(basic?.reused||run?.reused||run?.pending))pushDiagnostic(state.bundleState, tabMeta.label, solved);
 
-  const hasDrawing = Boolean(linked) || ['loop', 'rack', 'simp'].includes(tab) && !wholeRack;
+  const hasDrawing = Boolean(linked) || ['loop', 'rack', 'simp', 'screening2d'].includes(tab) && !wholeRack;
   const links = toolNames[tab] && !reviewMode ? renderSolverLinks('Calculation sections', [
     ['solver-inputs', 'Inputs'], ['solver-results', 'Results'], ...(hasDrawing ? [['solver-drawing', 'Drawing']] : []), ...(wholeRack ? [['rack-study', 'Alternatives']] : []), ...(run ? [['solver-execution', 'Run settings']] : []),
   ]) : '';
@@ -81,7 +82,7 @@ export function renderBundleMain(state, actions = {}, host = document.getElement
   </select></label>`:'';
   const snapshotNotice=!wholeRack&&!reviewMode&&(tab==='loop'&&bState.loop?.linkedLineId||tab==='rack'&&bState.rackRows.some(r=>r.linkedLineId))?'<p class="solver-notice" role="status">Editable copy from Section Designer. Select the source line again to refresh its inputs.</p>':'';
   const banner = bState.handoffSource
-    ? `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> ${esc(bState.handoffSource.id)} · NPS ${esc(bState.handoffSource.nps)} · Sch ${esc(bState.handoffSource.schedule)}</span>
+    ? `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> (transfer history; see active resolved geometry) ${esc(bState.handoffSource.id)} · NPS ${esc(bState.handoffSource.nps)} · Sch ${esc(bState.handoffSource.schedule)}</span>
         <button class="detail-icon-btn" type="button" data-bundle-clear-handoff="true">Clear Handoff</button></div>`
     : '';
   const catalogStatus=['loop','rack','simp','db'].includes(tab)||linkedActive||reviewMode?renderSectionCatalogStatus(state):'';
@@ -172,6 +173,16 @@ function renderSubViewBody(tab, bState, solved, sdState,assets,linked) {
 }
 
 function bindBundleEvents(host, bState, actions, sdState,assets,linked,owner) {
+ const review=host.querySelector('[data-bundle-input-review-status]'),resultHead=host.querySelector('#solver-results .bundle-card-head');
+ if(review&&resultHead){const badge=document.createElement('span');badge.className='muted';badge.dataset.bundleReviewResult='';badge.textContent=review.dataset.bundleInputReviewStatus==='reviewed'?'Inputs user-reviewed (not approved)':'Inputs not reviewed';resultHead.append(badge);}
+ host.querySelectorAll('[data-bundle-review-inputs]').forEach(btn=>btn.addEventListener('click',()=>{
+  const tab=btn.dataset.bundleReviewInputs,key=bundleReviewKey(bState,tab);
+  actions.updateBundleState?.(prev=>markBundleInputReview(prev,tab,key,bState.inputReview?.[tab]===key));
+ }));
+ // The full native choice remains available even when a long catalog label
+ // exceeds a narrow field's display width.
+ for(const select of host.querySelectorAll('.bundle-form-grid select'))if(!select.title)select.title=select.selectedOptions[0]?.textContent??'';
+
  if(linked?.output)bindEngineeringOutput(host,()=>({details:{workspace:bState.screening2d?.mode===COMPONENT_TABLE?'COMPONENT_ROUTE':'LINKED_SIMPLIFIED',sourceId:linked.id,selectedCaseId:linked.caseId,geometry:linked.geometry,inputs:{...linked.spec,rackResultBasis:linked.resultBasis,rackCoupling:linked.couplingRecords},result:linked.result,warnings:linked.warnings},output:linked.output,projectSpec:linked.spec}),actions);
   host.querySelector('[data-bundle-sync-line]')?.addEventListener('change', (e) => {
     const line = (sdState?.lines || []).find((l) => l.id === e.target.value);
@@ -227,6 +238,10 @@ function bindRackInputs(host, actions) {
     const id = Number(btn.dataset.rackDel);
     actions.updateBundleState?.((prev) => ({ ...prev, rackRows: prev.rackRows.filter((r) => r.id !== id) }));
   }));
+  host.querySelectorAll('[data-rack-use-default-allowable]').forEach(btn=>btn.addEventListener('click',()=>actions.updateBundleState?.(prev=>({...prev,rackRows:prev.rackRows.map(row=>{
+    if(String(row.id)!==btn.dataset.rackUseDefaultAllowable)return row;
+    const {allowablePsi,...inherited}=row;return inherited;
+  })}))));
   host.querySelectorAll('[data-rack-field]').forEach((el) => el.addEventListener('change', () => {
     const id = Number(el.closest('[data-rack-row-id]')?.dataset.rackRowId);
     const field = el.dataset.rackField;
@@ -235,7 +250,7 @@ function bindRackInputs(host, actions) {
       ...prev,
       rackRows: prev.rackRows.map((row) => {
         if (row.id !== id) return row;
-        return { ...row, [field]: val, sectionRef:['nps','sch'].includes(field)?null:row.sectionRef,materialLink:field==='mat'?null:row.materialLink,materialProps:['mat','temp','installTemp'].includes(field)?null:row.materialProps };
+        return { ...row, [field]: field==='allowablePsi'?readRackAllowable(el.value,prev.units):val, sectionRef:['nps','sch'].includes(field)?null:row.sectionRef,materialLink:field==='mat'?null:row.materialLink,materialProps:['mat','temp','installTemp'].includes(field)?null:row.materialProps };
       }),
     }));
   }));
@@ -276,7 +291,7 @@ function bindMiscActions(host, actions) {
     actions.updateBundleState?.((prev) => ({ ...prev, dbSubTab: btn.dataset.bundleDb }));
   }));
   host.querySelectorAll('[data-bundle-global]').forEach((el) => el.addEventListener('change', () => {
-    actions.updateBundleState?.((prev) => ({ ...prev, globals: { ...prev.globals, [el.dataset.bundleGlobal]: el.value===''?null:Number(el.value) } }));
+    actions.updateBundleState?.((prev) => ({ ...prev, globals: { ...prev.globals, [el.dataset.bundleGlobal]: el.dataset.bundleGlobal==='rackAllowableStressPsi'?readRackAllowable(el.value,prev.units):el.value===''?null:Number(el.value) } }));
   }));
   host.querySelector('[data-bundle-clear-diag]')?.addEventListener('click', () => {
     actions.updateBundleState?.((prev) => ({ ...prev, diagnosticsLog: [] }));
@@ -289,9 +304,7 @@ function bindMiscActions(host, actions) {
     if(!status&&wrap){status=document.createElement('span');status.dataset.bundleCanvasFeedback='true';status.setAttribute('role','status');wrap.querySelector('.bundle-canvas-bar')?.append(status);}
     if(status)status.textContent=applied?'Zoom '+Math.round(Number(canvas.dataset.viewScale)*100)+'% · Text '+Math.round(Number(canvas.dataset.viewFontScale)*100)+'%':'Drawing is loading or unavailable';
   });
-  for (const frame of host.querySelectorAll('[data-formula-trace-frame]')) {
-    for (const evt of ['selectstart', 'copy', 'cut']) frame.addEventListener(evt, (e) => e.preventDefault());
-  }
+
 }
 function pushDiagnostic(bState, title, solved) {
   if (!solved || bState.activeSubTab === 'db' || bState.activeSubTab === 'config' || bState.activeSubTab === 'debug') return;

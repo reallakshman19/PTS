@@ -17,7 +17,7 @@ export async function exerciseSpanDesign(page,workspace){
  for(const [k,v] of [['grid',1],['minimum',1],['count',12],['added',2]])await fill('#span-design-'+k,v);
  await select('#span-design-type','BEARING');await select('#span-design-objective','MIN_RATIO');await fill('#span-design-excluded','5.5,6.5');
  await click('#span-design-run');await page.waitForFunction(()=>document.querySelector('#span-design-status')?.textContent.startsWith('Complete.'),null,{timeout:60000});
- const design=await save('#span-design-download','design-alternatives.json');assert.ok(design.results.length>=10);assert.ok(design.results.every(r=>r.cases.length===3));assert.ok(design.results[0].worstRatio<design.results.find(r=>r.id==='EXISTING').worstRatio);
+ const design=await save('#span-design-download','design-alternatives.json');assert.equal(design.runStatus,'COMPLETE');assert.equal(design.requestedCount,design.processedCount);assert.equal(design.omittedIds.length,0);assert.ok(design.contentDigests.input);assert.ok(design.results.length>=10);assert.ok(design.results.every(r=>r.cases.length===3));assert.ok(design.results[0].worstRatio<design.results.find(r=>r.id==='EXISTING').worstRatio);
  await page.screenshot({path:path.join(workspace,'design-alternatives.png')});
  const best=design.results[0];await click('[data-span-design-apply="'+best.id+'"]');await mode('analysis');await editor('supports');
  assert.equal(await $('#span-support-positions').inputValue(),best.patch.supportPositionsCsv);
@@ -28,7 +28,7 @@ export async function exerciseSpanDesign(page,workspace){
  await mode('sizing');await click('.span-batch-sizing summary');const row=listPipeSpanRows().find(r=>r.nps===8)??listPipeSpanRows()[0];
  await select('#span-batch-source','LEGACY');await fill('#span-batch-rows',row.nps+','+row.schedule+',WATER\n'+row.nps+','+row.schedule+',CUSTOM,850');await click('#span-batch-run');
  await page.waitForFunction(()=>document.querySelector('#span-batch-status')?.textContent.startsWith('Complete.'));
- const batch=await save('#span-batch-download','design-batch.json');assert.equal(batch.rows.length,2);assert.ok(batch.rows.every(r=>r.cases.length===3&&r.status==='CALCULATED'));
+ const batch=await save('#span-batch-download','design-batch.json');assert.equal(batch.runStatus,'COMPLETE');assert.equal(batch.requestedCount,2);assert.equal(batch.processedCount,2);assert.deepEqual(batch.omittedIds,[]);assert.equal(batch.submittedRows.length,2);assert.ok(batch.contentDigests.sources);assert.equal(batch.rows.length,2);assert.ok(batch.rows.every(r=>r.cases.length===3&&r.status==='CALCULATED'));
  await mode('analysis');await editor('supports');
  const id=await $('#span-section-sync option').nth(1).getAttribute('value');assert.ok(id);await select('#span-section-sync',id);
  await editor('pipe');if(await $('#span-customFluidDensityKgM3').isVisible())await fill('#span-customFluidDensityKgM3',850);

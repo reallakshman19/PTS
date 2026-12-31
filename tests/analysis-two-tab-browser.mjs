@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {SPL2_DB} from '../spl2-bundle/js/spl2/spl2_database.js';
 import {startStaticServer,selectBrowserModule,selectAnalysisTool} from './browserHarness.mjs';
 
 const {server,port}=await startStaticServer();
@@ -15,8 +16,9 @@ const close=page.getByRole('button',{name:'Close Batch Rack'});
 const summary=page.locator('.analysis-rack-summary tbody tr');
 const shot=async(name)=>{if(process.env.ANALYSIS_SCREENSHOT_DIR)await page.screenshot({path:process.env.ANALYSIS_SCREENSHOT_DIR+'/'+name+'.png'});};
 const checkModelGrid=async()=>{
- const inputs=await page.locator('#solver-inputs').boundingBox(),drawing=await page.locator('#solver-drawing').boundingBox(),results=await page.locator('#solver-results').boundingBox();
- assert.ok(inputs.x<drawing.x&&drawing.x<results.x,'desktop input / drawing / result columns');
+ await page.waitForFunction(()=>['solver-inputs','solver-drawing','solver-results'].every(id=>document.getElementById(id)?.getBoundingClientRect().width>0));
+ const [inputs,drawing,results]=await page.evaluate(()=>['solver-inputs','solver-drawing','solver-results'].map(id=>document.getElementById(id).getBoundingClientRect().toJSON()));
+ assert.ok(inputs.x<drawing.x&&Math.abs(drawing.x-results.x)<2&&drawing.y<results.y,'desktop inputs beside a wide drawing with results directly below');
  assert.ok(drawing.width>=300&&drawing.height>=300,'drawing must be a primary workspace panel');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'no document overflow');
 };
@@ -27,7 +29,25 @@ try{
  assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
  await page.locator('#canvas-loop[data-bundle-canvas-ready="true"]').waitFor();
  await checkModelGrid();await shot('modern-2d-dark');
+ const reviewStatus=state=>page.locator('[data-bundle-input-review-status="'+state+'"]');
+ await reviewStatus('unreviewed').waitFor();
+ await page.getByRole('button',{name:'Mark inputs reviewed',exact:true}).click();await reviewStatus('reviewed').waitFor();
+ await shot('loop-inputs-reviewed');
+ const loopLeg=page.locator('[data-loop-field="h"]');const originalHeight=await loopLeg.inputValue();
+ await loopLeg.fill('8');await loopLeg.press('Tab');await reviewStatus('unreviewed').waitFor();
+ const oldLoopLeg=await loopLeg.elementHandle();await loopLeg.fill(originalHeight);await loopLeg.press('Tab');await page.waitForFunction(el=>!el.isConnected,oldLoopLeg);await oldLoopLeg.dispose();
+
  await page.getByLabel('2D calculation',{exact:true}).selectOption('screening2d');await active('screening2d');
+ const calc=page.locator('[data-scr-field="mode"]');
+ for(const [mode,phrase] of [['L_SHAPE','thermal centerline'],['Z_SHAPE','thermal centerline'],['CANTILEVER_END_LOAD','Fixed–free cantilever'],['SIMPLE_SPAN_DISTRIBUTED','Simply supported beam']]){
+  if(await calc.inputValue()!==mode){
+   const previous=await calc.elementHandle();await calc.selectOption(mode);
+   await page.waitForFunction(el=>!el.isConnected,previous);await previous.dispose();
+  }
+  await page.waitForFunction(([mode,phrase])=>document.querySelector('[data-scr-field="mode"]')?.value===mode&&document.querySelector('.screening-schematic')?.getAttribute('aria-label').includes(phrase),[mode,phrase]);
+  await checkModelGrid();
+ }
+ await calc.selectOption('L_SHAPE');
  await launch.click();await popup.waitFor();
  await page.locator('#canvas-rack-section[data-bundle-canvas-ready="true"]').waitFor();
  await page.locator('#canvas-rack-plan[data-bundle-canvas-ready="true"]').waitFor();
@@ -61,6 +81,78 @@ try{
  assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
  await page.getByLabel('Analysis utilities').selectOption('config');await active('config');
  await page.getByRole('button',{name:'Back to calculation'}).click();await active('screening2d');
+ // Regression: expanded PipeSpec catalog must not poison the legacy SPL2 table.
+ await page.getByLabel('Analysis utilities').selectOption('db');await active('db');
+ await page.getByRole('heading',{name:'SPL2 Reference Database'}).waitFor();
+ assert.equal(await page.locator('#module-stage tbody tr').count(),Object.keys(SPL2_DB.pipe_schedules).length);
+ await page.getByRole('button',{name:'Thermal Expansion',exact:true}).click();
+ await page.locator('[data-bundle-db="db-exp"].active').waitFor();
+ await page.getByRole('button',{name:'Modulus of Elasticity',exact:true}).click();
+ await page.locator('[data-bundle-db="db-mod"].active').waitFor();
+ await page.getByRole('button',{name:'Pipe Schedules',exact:true}).click();
+ await page.locator('[data-bundle-db="db-sch"].active').waitFor();await shot('spl2-reference-db');
+ await page.getByRole('button',{name:'Back to calculation'}).click();await active('screening2d');
+ await launch.click();await popup.waitFor();
+ const advanced=page.locator('[data-n3-section^="rack-advanced-"]').first();
+ if(!await advanced.evaluate(el=>el.open))await advanced.locator(':scope > summary').click();
+ const rowField=key=>page.locator('[data-rack-field="'+key+'"]').first();
+ const setNumber=async(el,value)=>{const old=await el.elementHandle(),before=await el.inputValue();await el.fill(value);await el.press('Tab');if(before!==value)await page.waitForFunction(node=>!node.isConnected,old);await old.dispose();};
+ const enter=async(key,value)=>setNumber(rowField(key),value);
+ await rowField('loadCaseMode').selectOption('COMBINED');
+ await enter('pressureMPa','-1');await page.locator('[data-rack-field="pressureMPa"][aria-invalid="true"]').waitFor();
+ await page.getByText('Concurrent cases · NOT_ASSESSED',{exact:true}).waitFor();
+ assert.notEqual(await page.locator('#rack_out_status').textContent(),'PASS');
+ await enter('insul','-100');await page.locator('[data-rack-field="insul"][aria-invalid="true"]').waitFor();
+ await page.locator('#canvas-rack-section[data-bundle-drawing-state="unavailable"]').waitFor();
+ await page.locator('#canvas-rack-plan[data-bundle-drawing-state="unavailable"]').waitFor();
+ const ledger=page.locator('#rack-support-schedules');
+ if(!await ledger.evaluate(el=>el.open))await ledger.locator(':scope > summary').click();
+ assert.match(await ledger.innerText(),/Section envelope width: Unavailable/);await shot('rack-invalid-insulation');
+ await enter('insul','0');await page.locator('#canvas-rack-section[data-bundle-drawing-state="ready"]').waitFor();
+ await enter('pressureMPa','0');await page.locator('[data-rack-field="pressureMPa"]:not([aria-invalid])').first().waitFor();
+ await rowField('loadCaseMode').selectOption('SEPARATE');
+ const limits=page.locator('[data-n3-section="rack-defaults"]');
+ if(!await limits.evaluate(el=>el.open))await limits.locator(':scope > summary').click();
+ const minFrequency=page.locator('[data-bundle-global="rackMinFrequencyHz"]');
+ await minFrequency.fill('-1');await minFrequency.press('Tab');await page.locator('#rack-frequency-limit-issue').waitFor();
+ assert.notEqual(await page.locator('#rack_out_status').textContent(),'PASS');
+ await minFrequency.fill('4');await minFrequency.press('Tab');await page.locator('#rack-frequency-limit-issue').waitFor({state:'detached'});
+ // Canonical allowable values, current display units, explicit blank versus inherited default.
+ const closeEnough=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<tol*Math.max(1,Math.abs(b)),a+' vs '+b);
+ const waitValue=async(selector,value)=>page.waitForFunction(([selector,value])=>Math.abs(Number(document.querySelector(selector)?.value)-value)<1e-7*Math.max(1,Math.abs(value)),[selector,value]);
+ const allowable='[data-rack-field="allowablePsi"]',defaultAllowable='[data-bundle-global="rackAllowableStressPsi"]';
+ await enter('allowablePsi','250');await waitValue(allowable,250);
+ const def=page.locator(defaultAllowable);await setNumber(def,'175');await waitValue(defaultAllowable,175);
+ await page.locator('[data-bundle-unit-toggle]').click();await waitValue(allowable,250/.006894757293168);await waitValue(defaultAllowable,175/.006894757293168);
+ assert.match(await rowField('allowablePsi').locator('..').innerText(),/psi/);await shot('rack-allowable-imperial');
+ await page.locator('[data-bundle-unit-toggle]').click();await waitValue(allowable,250);await waitValue(defaultAllowable,175);
+ assert.match(await rowField('allowablePsi').locator('..').innerText(),/MPa/);await shot('rack-allowable-metric');
+ await enter('allowablePsi','');await page.waitForFunction(()=>document.querySelector('[data-rack-field="allowablePsi"]')?.closest('label').textContent.includes('explicitly unassessed'));
+ await page.locator('[data-rack-use-default-allowable]').first().click();await waitValue(allowable,175);
+ assert.match(await rowField('allowablePsi').locator('..').innerText(),/inherited rack default/);
+ await rowField('nps').selectOption('4');
+ await page.waitForFunction(()=>document.querySelector('[data-rack-field="nps"]')?.value==='4'&&[...document.querySelector('[data-rack-field="sch"]').options].some(o=>!o.disabled&&/^40(?:\.0+)?$/.test(o.value)));
+ const schedule=await rowField('sch').evaluate(el=>[...el.options].find(o=>!o.disabled&&/^40(?:\.0+)?$/.test(o.value)).value);
+ // Both original workbook 40.0 and normalized 40 identify the same schedule; never select STD.
+ await rowField('sch').selectOption(schedule);await enter('spacing','1');await waitValue('[data-rack-field="spacing"]',1);
+ await close.click();await active('screening2d');
+ // Legacy wind value is force-pressure magnitude, not a signed directional load.
+ const wind=page.locator('#global_inp_wind');
+ const openWind=async()=>{await page.getByLabel('Analysis utilities').selectOption('config');await active('config');await wind.waitFor();};
+ const changeWind=async(value)=>setNumber(wind,value);
+ const windCell=()=>page.locator('[data-n3-section="rack-screening-table"] tbody tr').first().locator('td').nth(6);
+ const openWindTable=async()=>{await page.getByRole('button',{name:'Back to calculation'}).click();await active('screening2d');await launch.click();await popup.waitFor();if(!await reports.evaluate(el=>el.open))await reports.locator('summary').click();};
+ await openWind();assert.match(await wind.locator('..').innerText(),/kgf\/m²/);await changeWind('-1');await page.locator('#rack-wind-issue').waitFor();await shot('wind-config-invalid');
+ await openWindTable();await page.getByText(/Wind estimate unavailable/).waitFor();assert.equal(await windCell().innerText(),'—');await page.locator('#canvas-rack-section[data-bundle-drawing-state="ready"]').waitFor();assert.notEqual(await page.locator('#rack_out_status').textContent(),'PASS');await shot('wind-rack-invalid');
+ await close.click();await active('screening2d');await openWind();await changeWind('0');await page.locator('#rack-wind-issue').waitFor({state:'detached'});
+ await openWindTable();assert.equal(await windCell().innerText(),'0');await close.click();await active('screening2d');
+ await openWind();await changeWind('100');await page.waitForFunction(()=>document.querySelector('#global_inp_wind')?.value==='100');
+ await openWindTable();const windMetric=Number((await windCell().innerText()).replaceAll(',',''));assert.equal(windMetric,Math.round(100*9.80665*.1143*1));await shot('wind-rack-hand-metric');
+ await page.locator('[data-bundle-unit-toggle]').click();await page.waitForFunction(()=>document.querySelector('[data-bundle-unit-toggle]')?.textContent==='Imperial');
+ closeEnough(Number((await windCell().innerText()).replaceAll(',','')),Math.round(100*9.80665*.1143*1/4.44822));
+ await shot('wind-rack-hand-imperial');await page.locator('[data-bundle-unit-toggle]').click();await page.waitForFunction(()=>document.querySelector('[data-bundle-unit-toggle]')?.textContent==='Metric');
+ await close.click();await active('screening2d');
+
  // Repeat the hosted legacy module-transition case without a manual readiness sleep.
  await selectBrowserModule(page,'Settings');
  await page.locator('[data-setting-field="showAdvanced3d"]').waitFor();
@@ -73,4 +165,4 @@ try{
  await shot('modern-rack-narrow');await close.click();await active('screening2d');
  assert.deepEqual(errors,[]);
  console.log('PASS two Analysis tabs, default numerical rack results, both rack modes, edit persistence, disclosures, utility return, keyboard and narrow popup');
-}finally{if(errors.length)console.error(errors);await browser.close();await new Promise(resolve=>server.close(resolve));}
+}catch(error){await shot('browser-gate-failure');throw error;}finally{if(errors.length)console.error(errors);await browser.close();await new Promise(resolve=>server.close(resolve));}

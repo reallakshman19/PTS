@@ -23,7 +23,7 @@ export function applySearchResultToState(state, searchResult = {}) {
       searchChips: searchResult.chips ?? [],
       searchFacets: searchResult.facets ?? null,
       globalCount: searchResult.globalCount ?? searchResult.rows?.length ?? 0,
-      matchType: searchResult.results?.[0]?.matchType ?? 'none',
+      matchType: searchResult.parsed?.conflicting?'conflicting-query':searchResult.results?.[0]?.matchType ?? (searchResult.parsed?.warnings?.length?'partial-query':'none'),
     },
   });
 }

@@ -1,3 +1,4 @@
+import {traceMode,traceFull,traceMasked,tracePlaceholder,traceDetail,traceNotice} from '../common/formulaTracePolicy.js';
 import { renderPlanMiniMapSvg } from './planMiniMapSvg.js';
 import { renderLoopSummary } from './loopSummary.js';
 import { esc } from './units.js';
@@ -77,22 +78,23 @@ function renderSpacingTable(layoutResult) {
 
 function renderSpacingAllowances(layout) {
   const cell = (term, value, note = '') => `<td data-spacing-term="${term}" data-spacing-mm="${esc(value)}">${formatMm(value)}${note ? `<small>${esc(note)}</small>` : ''}</td>`;
+  const mode=traceMode();
   const rows = layout.spacingBreakdowns.map(p => {
     const { terms, missing, rules, flangeBasis, combinedGuideMm } = p.audit;
     const note = (field, value) => missing.some(item => item.field === field) ? 'Input incomplete' : value;
     return `<tr data-sd-spacing-allowance-pair="${esc(p.leftId)} ${esc(p.rightId)}">
-      <th scope="row">T${esc(p.tier)} ${esc(p.leftId)} ↔ ${esc(p.rightId)}</th>${cell('pipe', terms.pipeRadiiMm)}${cell('insulation', terms.insulationMm, note('Insulation thickness', ''))}${cell('flange', terms.flangeMm, note('Flange OD', flangeBasis))}${cell('base', terms.baseMm, rules.sources.clearanceMm)}${cell('guide', terms.guideIncreaseMm, formatMm(combinedGuideMm) + ' ' + rules.values.guideRule)}${cell('bracket', terms.bracketMm, rules.sources.bracketMm)}${cell('thermal', terms.movementMm, note('Thermal growth', rules.values.movementRule === 'fixed' ? 'Fixed allowance' : 'Axial growth × factor'))}</tr>`;
+      <th scope="row">T${esc(p.tier)} ${esc(p.leftId)} ↔ ${esc(p.rightId)}</th>${traceFull(mode)?cell('pipe', terms.pipeRadiiMm)+cell('insulation', terms.insulationMm, note('Insulation thickness', ''))+cell('flange', terms.flangeMm, note('Flange OD', flangeBasis))+cell('base', terms.baseMm, rules.sources.clearanceMm)+cell('guide', terms.guideIncreaseMm, formatMm(combinedGuideMm) + ' ' + rules.values.guideRule)+cell('bracket', terms.bracketMm, rules.sources.bracketMm)+cell('thermal', terms.movementMm, note('Thermal growth', rules.values.movementRule === 'fixed' ? 'Fixed allowance' : 'Axial growth × factor')):('<td>'+tracePlaceholder()+'</td>').repeat(7)}</tr>`;
   }).join('');
-  return `<details class="sd-loop-summary-details sd-spacing-allowances" open><summary>Allowance breakdown (mm)</summary>
-    <div class="sd-spacing-scroll" tabindex="0" role="region" aria-label="Spacing allowances in millimeters"><table class="sd-table sd-spacing-summary"><thead><tr><th>Pair</th><th>Pipe radii</th><th>Insulation</th><th>Flange</th><th>Base</th><th>Guide above base</th><th>Bracket</th><th>Movement</th></tr></thead><tbody>${rows}</tbody></table></div></details>
+  return `${mode==='compact'?'':`<details class="sd-loop-summary-details sd-spacing-allowances" open data-formula-trace-frame><summary>Allowance breakdown (mm)</summary>${traceNotice(mode)}
+    <div class="sd-spacing-scroll" tabindex="0" role="region" aria-label="Spacing allowances in millimeters"><table class="sd-table sd-spacing-summary"><thead><tr><th>Pair</th><th>Pipe radii</th><th>Insulation</th><th>Flange</th><th>Base</th><th>Guide above base</th><th>Bracket</th><th>Movement</th></tr></thead><tbody>${rows}</tbody></table></div></details>`}
     <details class="sd-loop-summary-details"><summary>Inputs and rule sources</summary>${layout.spacingBreakdowns.map(renderPairSources).join('')}</details>`;
 }
 
 function renderPairSources(pair) {
-  const { rules, operands, formula, missing } = pair.audit;
+  const { rules, operands, formula, missing } = pair.audit,mode=traceMode();
   const ruleItems = Object.entries(rules.values).map(([key, value]) => `<li>${esc(spacingRuleFields[key].label)} · ${esc(spacingRuleFields[key].options?.[value] ?? value)} · ${esc(rules.sources[key])}</li>`).join('');
   const lineItems = operands.map(l => `<li>${esc(l.lineId)} · Pipe OD ${formatMm(l.pipeOd.mm)} mm (${esc(l.pipeOd.catalogRowId ?? l.pipeOd.source)}) · Insulation ${formatMm(l.insulation.enteredMm)} mm · Flange OD ${formatMm(l.flange.mm)} mm (${esc(l.flange.catalogRowId ?? l.flange.source)}) · Guide ${formatMm(l.guide.mm)} mm (${esc(l.guide.source)}) · Axial growth ${formatMm(l.growth.mm)} mm</li>`).join('');
-  return `<details><summary>${esc(pair.leftId)} ↔ ${esc(pair.rightId)}</summary><p>${esc(formula)}</p><ul>${lineItems}${ruleItems}</ul>
+  return `<details><summary>${esc(pair.leftId)} ↔ ${esc(pair.rightId)}</summary><div data-formula-trace-frame>${traceNotice(mode)}${traceFull(mode)||traceMasked(mode)?'<p>'+traceDetail(formula,mode)+'</p>':''}<ul>${traceFull(mode)?lineItems:''}${ruleItems}</ul></div>
     ${missing.length ? `<p>Incomplete inputs · ${esc(missing.map(x => x.lineId + ' ' + x.field).join(', '))}</p>` : ''}</details>`;
 }
 

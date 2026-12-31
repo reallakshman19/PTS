@@ -1,3 +1,5 @@
+import { renderLayoutReviewNotice, renderCrossTierReview } from './layoutReview.js';
+import { captureSectionScroll, restoreSectionScroll, sectionMobileNav } from './viewportLayout.js';
 import {renderDesignNavigation,bindDesignNavigation,navigateDesignSource} from '../common/designNavigation.js';
 import {bindSolverLinks,focusSolverTarget,renderSolverLinks} from '../common/solverNavigation.js';
 import {renderSolverDiagnostics} from '../common/solverDiagnostics.js';
@@ -22,7 +24,7 @@ import { bindStructural3dInteractions, renderStructural3dStage, renderStructural
 import { bindCantileverControls, bindSmartTierControls, bindSpacingRules, bindStationHardware, renderLeftDock } from './dockHtml.js';
 import { renderBottomSplit, renderPlanViewDock } from './bottomHtml.js';
 import { bindLoopSummary } from './loopSummary.js';
-import { buildRackJsonSnapshot, buildRackMarkdownReport, triggerFileDownload } from './exports.js';
+import { bindSectionFileActions } from './sectionFileActions.js';
 import { bindSectionCanvasInteractions, createSectionViewportState } from './sectionInteractions.js';
 import { reduceSectionDesignerState } from './state.js';
 import { displayNumber, esc, getUnitLabel, numeric, toEngineUnit } from './units.js';
@@ -45,23 +47,27 @@ export function renderSectionDesignerStrip(host, state, actions) {
   const pressU = getUnitLabel(unit, 'pressure');
   const basisOpen = host.querySelector('[data-sd-basis]')?.open;
   const filesOpen = host.querySelector('[data-sd-files]')?.open;
+  const template=RACK_PRESETS[sd.presetKey];
+  const templateSelection=sd.presetKey==='imported'?'imported':template&&template.lines.length!==sd.lines.length?'custom':sd.presetKey;
 
   const markup = `<section class="section-workspace-header">
     <div class="section-workspace-title"><h2>Section Designer</h2><p>Arrange pipe tiers, preview clearances and nest expansion loops.</p></div>
     <div class="section-workspace-actions">
-      <button type="button" class="solver-primary" data-sd-action="run-loops">Run Loop Nesting</button>
+      <button type="button" class="solver-primary" data-sd-action="run-loops" ${sd.lines.length?'':'disabled title="Add at least one pipe"'}>Run Loop Nesting</button>
       <details data-sd-files class="solver-disclosure section-file-menu" ${filesOpen ? 'open' : ''}><summary>Files</summary>
         <div class="solver-actions">
-          <button type="button" class="detail-icon-btn" data-sd-action="export-json">Export JSON</button>
+          <button type="button" class="detail-icon-btn" data-sd-action="export-json" title="Full editable project snapshot; retains calculation evidence">Export project JSON</button>
           <button type="button" class="detail-icon-btn" data-sd-action="export-md">Export Markdown</button>
           <button type="button" class="detail-icon-btn" data-sd-action="export-svg">Export drawing SVG</button>
           <button type="button" class="detail-icon-btn" data-sd-open-import>Import JSON</button><input type="file" accept=".json,application/json" data-sd-import hidden>
         </div>
       </details>
     </div>
+    ${sd.importReview?.status==='REJECTED'?'<div class="sd-alert-banner" role="alert" data-sd-import-review><strong>Import rejected — current rack retained.</strong> '+sd.importReview.diagnostics.map(d=>esc(d.code+': '+d.message)).join(' ')+' <button type="button" data-sd-import-diagnostics>Download import diagnostics</button></div>':''}
     <div class="bundle-form-grid section-quick-controls">
-      <label>Pipe arrangement preset<select class="seg-select" data-sd-preset>
-        ${Object.entries(RACK_PRESETS).map(([key, preset]) => `<option value="${esc(key)}" ${sd.presetKey === key ? 'selected' : ''}>${esc(preset.label)}</option>`).join('')}
+      <label>Load rack template (replaces layout)<select class="seg-select" data-sd-preset aria-label="Load rack template">
+        ${['imported','custom'].includes(templateSelection)?'<option value="'+templateSelection+'" selected disabled>'+(templateSelection==='imported'?'Imported':'Edited')+' rack ('+sd.lines.length+' lines)</option>':''}
+        ${Object.entries(RACK_PRESETS).map(([key, preset]) => `<option value="${esc(key)}" ${templateSelection === key ? 'selected' : ''}>${esc(preset.label)}</option>`).join('')}
       </select></label>
       <label>Display units<select class="seg-select" data-sd-global="unitSystem" data-type="string">
         <option value="metric" ${unit === 'metric' ? 'selected' : ''}>Metric</option>
@@ -134,7 +140,7 @@ export function renderSectionDesignerMain(state, actions) {
   const activeDiags = centerTab === 'loopPlan'
     ? [...(effectiveLoops?.diagnostics || []), ...(layoutResult?.diagnostics || [])]
     : (layoutResult?.diagnostics || []);
-  const diagStatus = centerTab === 'loopPlan' ? (effectiveLoops?.status ?? layoutResult?.status ?? 'ERROR') : centerTab === 'structural3d' ? (structRun?.pending?'CALCULATING':structRes?.status ?? 'ERROR') : (layoutResult?.status ?? 'ERROR');
+  const diagStatus = centerTab === 'loopPlan' ? (layoutResult?.status==='NOT_QUALIFIED'?'NOT_QUALIFIED':effectiveLoops?.status ?? layoutResult?.status ?? 'ERROR') : centerTab === 'structural3d' ? (structRun?.pending?'CALCULATING':structRes?.status ?? 'ERROR') : (layoutResult?.status ?? 'ERROR');
   const diagBanner = renderSolverDiagnostics({diagnostics:[...activeDiags,...(preview?.cantileverSupports?.diagnostics??[])],warnings:[...(structRes?.warnings??[]),...(preview?.loopBay?.warnings??[])]},{scope:'section'});
   const selectedFact = selectedLineFactBar(sd.selectedLineId, layoutResult);
   const actualLine=sd.lines.find(l=>l.id===sd.selectedLineId&&l.physicalRoute);
@@ -151,8 +157,9 @@ export function renderSectionDesignerMain(state, actions) {
     ? `<button type="button" class="detail-icon-btn ${measureActive ? 'primary-tool' : ''}" data-sd-action="toggle-measure">${measureActive ? 'Exit Measure' : 'Measure'}</button>`
     : '';
 
+  const savedScroll=captureSectionScroll(target);
   target.innerHTML = `${renderSectionCatalogStatus(state)}<div class="sd-workbench" data-measure-mode-active="${measureActive || ''}" data-section-pipe-count="${dbOptions.pipeRows?.length ?? 0}" data-section-layout-solves="${layoutCalc?.solves??''}" data-section-loop-solves="${loopCalc?.solves??''}">
-    ${renderLeftDock(sd, dbOptions.pipeRows, layoutResult, preview)}
+    ${sectionMobileNav()}${renderLeftDock(sd, dbOptions.pipeRows, layoutResult, preview)}
     <div class="sd-center-pane">
       <div class="sd-toolbar" id="sd-preview" tabindex="-1">
         <div class="sd-center-tabs" role="tablist" aria-label="Rack canvas views">
@@ -165,24 +172,24 @@ export function renderSectionDesignerMain(state, actions) {
         <strong class="section-width">${layoutResult?.width_mm != null ? `${preview?.cantileverSupports?.brackets.length ? 'Column C/C' : 'Rack width'} ${esc(displayNumber(sd.globalSettings.unitSystem, 'length', layoutResult.width_mm / 304.8, 2))} ${esc(getUnitLabel(sd.globalSettings.unitSystem, 'length'))}` : 'Rack width unavailable'}</strong>
         <div class="sd-toolbar-tools">${measureBtn}${zoomBtns}${centerTab==='section'&&!cuts?'<button type="button" class="detail-icon-btn" data-sd-action="clear-pos-all">Reset positions</button>':''}<button type="button" class="detail-icon-btn" data-sd-whole-rack ${sd.lines.length ? '' : 'disabled'}>Whole-rack analysis</button><button type="button" class="solver-primary detail-icon-btn" data-sd-study-alternatives ${sd.lines.length ? '' : 'disabled'}>Study alternatives</button></div>
       </div>
-      ${subBar}
+      ${subBar}${renderLayoutReviewNotice(layoutResult)}
       <div id="sd-canvas-stage" class="sd-canvas-stage ${measureActive ? 'measure-cursor' : ''}">${canvasSvg}</div>
-      ${planStatus?`<p class="sd-plan-status" role="status">${esc(planStatus)}</p>`:''}
-      ${diagBanner}${actualBanner}
+      <details class="sd-lower-panel" data-n3-section="section-results"><summary>Results, diagnostics &amp; linked studies · ${esc(diagStatus)}</summary><div class="sd-lower-scroll">${planStatus?`<p class="sd-plan-status" role="status">${esc(planStatus)}</p>`:''}
+      <div id="sd-layout-review" tabindex="-1">${diagBanner}${renderCrossTierReview(layoutResult)}</div>${actualBanner}
       ${renderBottomSplit(viewState, layoutResult)}
       ${selectedFact ? `<div class="section-handoffs">${selectedFact}</div>` : ''}
-      <details class="sd-struct-card solver-disclosure" data-n3-section="section-handoff"><summary>Linked studies and design proposals</summary>${renderDesignNavigation(state,sd.selectedLineId,'BASE')}</details>
+      <details class="sd-struct-card solver-disclosure" data-n3-section="section-handoff"><summary>Linked studies and design proposals</summary>${renderDesignNavigation(state,sd.selectedLineId,'BASE')}</details></div></details>
     </div>
     ${renderPlanViewDock(viewState, layoutResult, preview)}
   </div>`;
 
   displayedSections.set(state, { owner:sd, viewState, layoutResult, preview });
-  bindSectionCatalogRetry(target, actions.retrySectionCatalog);
+  bindSectionCatalogRetry(target, actions.retrySectionCatalog);restoreSectionScroll(target,savedScroll);
   const workbench = target.querySelector?.('.sd-workbench');
   if (workbench) {
     bindDockEvents(workbench, sd, dbOptions, actions, layoutResult);
     bindLoopSummary(workbench, sd, actions.updateSectionDesigner, id => navigateDesignSource(state, actions, 'bundle', id, 'BASE'));
-    bindDesignNavigation(workbench,state,actions);
+    bindDesignNavigation(workbench,state,actions);bindSolverLinks(workbench);
     bindTierPlanNavigation(workbench,actions,loopViewport);
     workbench.querySelector('[data-sd-open-components]')?.addEventListener('click',()=>navigateDesignSource(state,actions,'bundle',actualLine.id,'BASE'));
     workbench.querySelector('[data-sd-whole-rack]')?.addEventListener('click',()=>navigateDesignSource(state,actions,'rack',sd.selectedLineId ?? sd.lines[0]?.id,'BASE'));
@@ -206,7 +213,6 @@ export function renderSectionDesignerMain(state, actions) {
     }
   }
 }
-
 function selectedLineFactBar(selectedId, layoutResult) {
   const item = (layoutResult?.layout || []).find((l) => l.id === selectedId && !l.isFutureSlot);
   if (!item) return '';
@@ -214,16 +220,14 @@ function selectedLineFactBar(selectedId, layoutResult) {
 }
 
 function bindStripEvents(host, state, actions) {
-  const files=host.querySelector('[data-sd-files]');
-  if(files){files.addEventListener('keydown',e=>{if(e.key==='Escape'){files.open=false;files.querySelector('summary')?.focus();}});files.addEventListener('click',e=>{if(e.target.closest('button'))files.open=false;});}
   const sd = state.sectionDesigner;
-  const exportReadouts = () => {const shown=displayedSections.get(state);return shown?.owner===state.sectionDesigner?shown:sectionReadouts(state,actions.rerender);};
-  const notify=message=>{let output=host.querySelector('[data-sd-file-feedback]');if(!output){output=document.createElement('output');output.dataset.sdFileFeedback='true';output.setAttribute('role','status');host.querySelector('.section-workspace-actions')?.append(output);}if(output)output.textContent=message;};
   const dispatch = (action) => actions.updateSectionDesigner(action);
+  const exportReadouts=()=>{const shown=displayedSections.get(state);return shown?.owner===state.sectionDesigner?shown:sectionReadouts(state,actions.rerender);};
+  bindSectionFileActions(host,state,dispatch,exportReadouts,()=>viewportOwners.delete(state));
   // Commit the selection at the first native selection event, before an asynchronous
   // catalog refresh can replace the control. Ignore its paired change event.
   const presetSelect=host.querySelector('[data-sd-preset]');
-  if(presetSelect){let applied=sd.presetKey;const applyPreset=e=>{const key=e.currentTarget.value;if(key===applied||!Object.hasOwn(RACK_PRESETS,key))return;applied=key;dispatch({type:'LOAD_PRESET',presetKey:key});};presetSelect.addEventListener('input',applyPreset);presetSelect.addEventListener('change',applyPreset);}
+  if(presetSelect){let applied=presetSelect.value;const applyPreset=e=>{const key=e.currentTarget.value;if(key===applied||!Object.hasOwn(RACK_PRESETS,key))return;applied=key;dispatch({type:'LOAD_PRESET',presetKey:key});};presetSelect.addEventListener('input',applyPreset);presetSelect.addEventListener('change',applyPreset);}
   host.querySelectorAll('[data-sd-global]').forEach((el) => el.addEventListener('change', () => {
     const key = el.dataset.sdGlobal;
     const type = el.dataset.type;
@@ -238,34 +242,6 @@ function bindStripEvents(host, state, actions) {
   host.querySelector('[data-sd-action="run-loops"]')?.addEventListener('click', () => {
     dispatch({ type: 'RUN_LOOP_NESTING' });
     requestAnimationFrame(() => focusSolverTarget(document.getElementById('module-stage'), 'sd-preview'));
-  });
-  host.querySelector('[data-sd-open-import]')?.addEventListener('click', () => host.querySelector('[data-sd-import]').click());
-  host.querySelector('[data-sd-action="export-json"]')?.addEventListener('click', () => {
-    const { viewState, layoutResult, preview } = exportReadouts();
-    triggerFileDownload('pipe-rack-section.json', JSON.stringify(buildRackJsonSnapshot(viewState, layoutResult, preview?.stationHardware, preview?.cantileverSupports), null, 2), 'application/json');
-  });
-  host.querySelector('[data-sd-action="export-md"]')?.addEventListener('click', () => {
-    const { viewState, layoutResult, preview } = exportReadouts();
-    triggerFileDownload('pipe-rack-report.md', buildRackMarkdownReport(viewState, layoutResult, preview?.stationHardware, preview?.cantileverSupports), 'text/markdown');
-  });
-  host.querySelector('[data-sd-action="export-svg"]')?.addEventListener('click', () => {
-    const root=document.getElementById('module-stage')?.querySelector('.sd-workbench');
-    const active=root?.querySelector('[data-sd-center-tab][aria-selected="true"]')?.dataset.sdCenterTab;
-    const ids={section:'sd-section-svg',loopPlan:'sd-loop-plan-svg',structural3d:'sd-structural-svg'};
-    const el=ids[active]&&root.querySelector('#sd-canvas-stage #'+ids[active]);
-    if(!el||!el.isConnected){notify('No current SVG drawing available for this view.');return;}
-    const copy=el.cloneNode(true);copy.setAttribute('xmlns','http://www.w3.org/2000/svg');copy.querySelector('#sd-drag-overlay')?.replaceChildren();
-    if(triggerFileDownload(el.id+'.svg',new XMLSerializer().serializeToString(copy),'image/svg+xml'))notify('Exported '+(active==='loopPlan'?'plan':active==='section'?'section':'structural')+' drawing.');
-  });
-  host.querySelector('[data-sd-import]')?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const snapshot=JSON.parse(await file.text());
-      if(host.isConnected&&state.activeModule==='Section Designer'){viewportOwners.delete(state);dispatch({ type: 'IMPORT_SNAPSHOT', snapshot });}
-    } catch {
-      dispatch({ type: 'PUSH_LOG', message: '[IMPORT] Failed to parse JSON file.' });
-    }
   });
 }
 

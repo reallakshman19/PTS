@@ -90,6 +90,7 @@ export function assessBasicRoute({text,geometry,frameSettings,datumIds=[]}){
 export function assessLoopCode({text,basis,dryKgM,startFt=0,endFt,fluidDensityKgM3,insulationMm,insulationDensityKgM3,pressureMPa,pressureAxialBasis,bundle=false}={}){
  if(typeof text!=='string'||!text.trim())return null;
  if(!basis?.geometry||!basis.frameSettings)return unassessed('Physical route and material solution unavailable; legacy or incomplete loop screen retained.');
+ if(bundle&&insulationMm!=null&&(!Number.isFinite(insulationMm)||insulationMm<0))return unassessed('Invalid insulation thickness; existing separate calculation retained.');
  if(pressureMPa!=null&&(!Number.isFinite(pressureMPa)||pressureMPa<0))return unassessed('Invalid entered base internal pressure; correct the pressure or explicitly clear it. Existing separate calculation remains available.');
  const {geometry,frameSettings}=loopCaseBasis({basis,dryKgM,startFt,endFt,fluidDensityKgM3,insulationMm,insulationDensityKgM3,bundle,pressureMPa,pressureAxialBasis});
  const assessed=assessBasicRoute({text,geometry,frameSettings,datumIds:basis.datumIds});
@@ -108,6 +109,7 @@ function loopCaseBasis({basis,dryKgM,startFt=0,endFt,fluidDensityKgM3,insulation
 // Actual concurrent signed equilibrium, separate from empirical bent loads and nominal allowables.
 export function bundleOperatingCases({basis,dryKgM,startFt,endFt,fluidDensityKgM3,insulationMm,insulationDensityKgM3,pressureMPa,pressureAxialBasis}={}){
  if(!basis?.geometry||!basis.frameSettings||basis.datumIds?.length)return unassessed('Combined mechanical load case requires a physical route and restraints; separate existing screens retained.');
+ if(insulationMm!=null&&(!Number.isFinite(insulationMm)||insulationMm<0))return unassessed('Invalid insulation thickness; separate existing screens retained.');
  if(pressureMPa!=null&&(!Number.isFinite(pressureMPa)||pressureMPa<0))return unassessed('Invalid internal pressure; separate existing screens retained.');
  try{
   const {geometry,frameSettings}=loopCaseBasis({basis,dryKgM,startFt,endFt,fluidDensityKgM3,insulationMm,insulationDensityKgM3,bundle:true,pressureMPa,pressureAxialBasis});

@@ -1,3 +1,4 @@
+import {traceMode,reportReceipt} from './formulaTracePolicy.js';
 // One projection of the actual rack solution for the legacy and Network views.
 import {rackDecision,renderDesignDecision} from './designDecision.js';
 import {rackScheduleRows,rackScheduleCsv} from '../../../src/engine/frame/staticResults.js';
@@ -38,12 +39,12 @@ export function rackResultProjection(result){
  const r=result?.results??{},rows=rackScheduleRows({...r,status:result?.status});
  return {status:result?.status??'UNDEFINED',methodId:result?.methodId??null,rows,extrema:r.signedSupportExtrema??[],meaning:r.resultMeaning??null,envelope:r.envelope??null,baseLineResponses:baseLineResponses(r.frameResults),loopBay:r.loopBay??null,cantileverSupports:r.cantileverSupports??null,spacingCalculation:spacingCalculation(r.layout),stationClearance:r.stationClearance??null,clearances:(r.clearancePairs??[]).map(p=>({...p,caseId:'BASE'})),caseClearances:Object.values(r.caseSet?.cases??{}).flatMap(c=>(c.clearancePairs??[]).map(p=>({...p,caseId:c.id,status:c.status}))),governingClearance:r.caseSet?.clearanceEnvelope??[],cases:Object.values(r.caseSet?.cases??{}).flatMap(c=>Object.entries(c.lineSummary??{}).map(([lineId,l])=>({caseId:c.id,lineId,...l}))),coupling:r.caseSet?.coupling??null,derived:r.caseSet?.derived??null,warnings:result?.warnings??[]};
 }
-export function rackExportData(result,kind){
+export function rackExportData(result,kind,mode=traceMode()){
  const p=rackResultProjection(result);
  if(kind==='schedule')return {filename:'rack-support-loads.csv',content:rackScheduleCsv(p.rows),type:'text/csv;charset=utf-8'};
  if(kind==='extrema')return {filename:'rack-support-extrema.csv',content:supportExtremaCsv(p.extrema),type:'text/csv;charset=utf-8'};
- if(kind==='spacing-md')return {filename:'rack-spacing-calculation.md',content:['# Rack spacing and clearance',...spacingMarkdown(p.spacingCalculation),...pipeClearanceMarkdown([...p.clearances,...p.caseClearances]),...stationClearanceMarkdown(p.stationClearance)].join('\n'),type:'text/markdown;charset=utf-8'};
- return {filename:'rack-engineering-results.json',content:JSON.stringify({schema:'rack-engineering-results/v1',units:{force:'N',moment:'Nmm',length:'mm',mass:'kg'},signConvention:'PIPE_ON_RACK',...p},null,2),type:'application/json'};
+ if(kind==='spacing-md')return {filename:'rack-spacing-calculation.md',content:['# Rack spacing and clearance',...spacingMarkdown(p.spacingCalculation,mode),...pipeClearanceMarkdown([...p.clearances,...p.caseClearances]),...stationClearanceMarkdown(p.stationClearance)].join('\n'),type:'text/markdown;charset=utf-8'};
+ return {filename:'rack-engineering-results.json',content:JSON.stringify(reportReceipt({schema:'rack-engineering-results/v1',units:{force:'N',moment:'Nmm',length:'mm',mass:'kg'},signConvention:'PIPE_ON_RACK',...p},mode),null,2),type:'application/json'};
 }
 export function renderRackResults(result){
  const p=rackResultProjection(result),d=p.derived,m=p.meaning,coupled=Object.values(p.coupling??{}),couplingRows=coupled.flatMap(c=>c.rows.map(r=>[c.caseId,r.groupId,r.axis,num(r.stiffnessNPerMm),num(r.displacementMm),num(r.pipeOnRackForceN),num(r.groundReactionN),num(r.residualN),r.source??'Explicit assumption — source not declared',r.sourceRevision??'—',c.status])),clearance=[...p.clearances,...p.caseClearances],extrema=p.extrema.flatMap(g=>Object.entries(g.axes).flatMap(([axis,v])=>['min','max'].flatMap(k=>{const e=v[k];return e?[[g.id,axis+' '+k,num(e.value),e.case.caseId,vec(e.case.forceN),vec(e.case.momentNmm),e.case.status]]:[];})));

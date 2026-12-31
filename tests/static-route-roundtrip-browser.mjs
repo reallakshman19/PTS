@@ -1,5 +1,5 @@
 import {chromium} from 'playwright';
-import {startStaticServer,enableAdvancedWorkspace,selectBrowserModule,selectAnalysisTool} from './browserHarness.mjs';
+import {revealNetworkSourceControl,startStaticServer,enableAdvancedWorkspace,selectBrowserModule,selectAnalysisTool} from './browserHarness.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -72,7 +72,7 @@ try{
     const label=route.workspace+'-'+viewport.width;
     await selectBrowserModule(page,route.module);
     if(route.workspace==='PIPE_RACK')await page.locator('[data-sd-center-tab="structural3d"]').click();
-    if(route.workspace==='NETWORK_3D'){await page.locator('#n3d-source').waitFor();await page.locator('#n3d-source').selectOption('sectionLine');await page.locator('#n3d-rack-case').selectOption('OPE');await page.locator('#n3d-solver').selectOption('piping-load-cases');}
+    if(route.workspace==='NETWORK_3D'){await page.locator('#n3d-source').waitFor();await page.locator('#n3d-source').selectOption('sectionLine');await (await revealNetworkSourceControl(page,'#n3d-rack-case')).selectOption('OPE');await page.locator('#n3d-solver').selectOption('piping-load-cases');}
     if(route.workspace==='LINKED_SIMPLIFIED'){await selectAnalysisTool(page,'screening2d');await page.locator('[data-scr-field="mode"]').selectOption('RACK_LINKED_STATIC');await page.locator('[data-scr-field="rackCaseId"]').selectOption('OPE');}
     let panel=await openRecord(page,route.workspace);
     const before=JSON.parse(await download(page,'[data-engineering-export="json"]',label+'.json')),rows=assertRows(before,route.workspace,route.caseId);
@@ -92,9 +92,9 @@ try{
     const saved=JSON.parse(await download(page,'[data-engineering-history] button',label+'-archive.json'));assert.equal(saved.id,id);assert.deepEqual(saved.outputs.reactions,before.outputs.reactions);assert.deepEqual(saved.geometry,before.geometry);
     await page.screenshot({path:path.join(work,label+'.png')});
     if(route.workspace==='NETWORK_3D'){
-     await page.locator('#n3d-execution').selectOption('worker');await page.waitForFunction(()=>{const x=document.querySelector('[data-static-execution]');return x?.dataset.staticExecution==='worker'&&x.dataset.staticPending==='false'&&document.querySelector('[data-engineering-export="json"]');},null,{timeout:30000});
+     await (await revealNetworkSourceControl(page,'#n3d-execution')).selectOption('worker');await page.waitForFunction(()=>{const x=document.querySelector('[data-static-execution]');return x?.dataset.staticExecution==='worker'&&x.dataset.staticPending==='false'&&document.querySelector('[data-engineering-export="json"]');},null,{timeout:30000});
      panel=await openRecord(page);const worker=JSON.parse(await download(page,'[data-engineering-export="json"]',label+'-worker.json'));assert.deepEqual(worker.outputs.reactions,after.outputs.reactions);
-     await page.locator('#n3d-execution').selectOption('foreground');
+     await (await revealNetworkSourceControl(page,'#n3d-execution')).selectOption('foreground');
      const portable=page.locator('details[data-n3-section="portable-project"]');if(!await portable.evaluate(n=>n.open))await portable.locator('summary').click();
      await portable.locator('[data-portable-capture]').click();await page.locator('[data-portable-save]').waitFor({state:'visible'});
      const json=portable.locator('[data-portable-cases]');await json.waitFor({state:'visible'});const originalSpec=JSON.parse(await json.inputValue()),copy=originalSpec.cases.find(c=>c.id==='OPE');assert.ok(copy);await json.fill(JSON.stringify({...originalSpec,cases:[...originalSpec.cases,{...copy,id:'R04_TEMP'}]}));await json.press('Tab');await portable.locator('[data-portable-remove-case="R04_TEMP"]').waitFor({state:'visible'});await portable.locator('[data-portable-remove-case="R04_TEMP"]').click();await portable.locator('[data-portable-remove-case="R04_TEMP"]').waitFor({state:'detached'});assert.deepEqual(JSON.parse(await json.inputValue()),originalSpec);console.log('R04_M3_CAPTURE_CASE_LIFECYCLE '+viewport.width+' PASS add/remove exact copied case');
@@ -129,7 +129,7 @@ try{
    for(const route of [{module:'Section Designer',workspace:'PIPE_RACK',caseId:'BASE'},{module:'3D Stress & Network',workspace:'NETWORK_3D',caseId:'OPE'},{module:'2D Bundle Calc',workspace:'LINKED_SIMPLIFIED',caseId:'OPE'}]){
     await selectBrowserModule(page,route.module);
     if(route.workspace==='PIPE_RACK')await page.locator('[data-sd-center-tab="structural3d"]').click();
-    if(route.workspace==='NETWORK_3D'){await page.locator('#n3d-source').selectOption('sectionLine');await page.locator('#n3d-rack-case').selectOption('OPE');await page.locator('#n3d-solver').selectOption('piping-load-cases');}
+    if(route.workspace==='NETWORK_3D'){await page.locator('#n3d-source').selectOption('sectionLine');await (await revealNetworkSourceControl(page,'#n3d-rack-case')).selectOption('OPE');await page.locator('#n3d-solver').selectOption('piping-load-cases');}
     if(route.workspace==='LINKED_SIMPLIFIED'){await selectAnalysisTool(page,'screening2d');await page.locator('[data-scr-field="mode"]').selectOption('RACK_LINKED_STATIC');await page.locator('[data-scr-field="rackCaseId"]').selectOption('OPE');}
     await openRecord(page,route.workspace);const label=route.workspace+'-'+viewport.width,source=JSON.parse(await download(page,'[data-engineering-export="json"]',label+'-source.json'));assertRows(source,route.workspace,route.caseId);await handoffAndReview(page,source,label,viewport.width);
    }

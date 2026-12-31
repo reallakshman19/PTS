@@ -4,13 +4,13 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const sessions=new WeakMap();
 function session(state){if(!sessions.has(state))sessions.set(state,{rows:new Map(),busy:false,group:'all',query:'',differences:false});return sessions.get(state);}
 export function bindCatalogComparison(state){
- const host=document.querySelector('[data-catalog-actions]'),dialog=document.querySelector('[data-catalog-comparison]');
+ const host=document.querySelector('[data-catalog-actions]'),dialog=document.querySelector('[data-catalog-comparison]'),quick=document.querySelector('[data-catalog-quick-dialog]');
  if(!host||!dialog)return;
  const s=session(state),selected=state.selectedRow;
  function toolbar(){
   host.innerHTML='<button type="button" data-catalog-pin '+(!selected?'disabled':'')+'>'+ (selected&&s.rows.has(selected.id)?'Remove selected':'Add to comparison')+'</button><button type="button" data-catalog-open>Compare ('+s.rows.size+'/4)</button><button type="button" data-catalog-export="selected" '+(!selected?'disabled':'')+'>Export selected</button><button type="button" data-catalog-export="filtered" '+(!(state.rows?.length)?'disabled':'')+'>Export filtered</button><span data-catalog-message role="status"></span>';
  }
- function message(text){for(const n of [host.querySelector('[data-catalog-message]'),dialog.querySelector('[data-comparison-message]')])if(n)n.textContent=text;}
+ function message(text){for(const n of [host.querySelector('[data-catalog-message]'),dialog.querySelector('[data-comparison-message]'),quick?.querySelector('[data-quick-message]')])if(n)n.textContent=text;}
  function draw(){
   const rows=[...s.rows.values()],body=dialog.querySelector('[data-comparison-body]');
   const matrix=comparisonMatrix(rows).filter(r=>(!s.differences||r.different)&&(s.group==='all'||r.group===s.group)&&[r.label,r.path,...r.cells.map(c=>c?.display)].join(' ').toLowerCase().includes(s.query.toLowerCase()));
@@ -26,15 +26,43 @@ export function bindCatalogComparison(state){
   if(s.busy)return;
   const rows=mode==='selected'?(state.selectedRow?[state.selectedRow]:[]):mode==='filtered'?[...(state.rows??[])]:[...s.rows.values()];
   if(!rows.length){message('No records to export');return;}
-  s.busy=true;message('Preparing '+rows.length+' records…');
+  s.busy=true;quickToolbar();message('Preparing '+rows.length+' records…');
   try{
    const csv=await catalogCsv(rows,(n,total)=>message('Exporting '+n+' / '+total));
    const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
    const a=Object.assign(document.createElement('a'),{href:url,download:'component-'+mode+'.csv'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
    message('Exported '+rows.length+' source records');
-  }catch(e){message('Export failed: '+e.message);}finally{s.busy=false;}
+  }catch(e){message('Export failed: '+e.message);}finally{s.busy=false;quickToolbar();}
  }
- toolbar();
+ function quickToolbar(){
+  if(!quick)return;
+  const selected=state.selectedRow,n=state.rows?.length??0;
+  quick.querySelector('[data-quick-heading]').textContent=selected?selectedDrawingTitle(selected):'No component selected';
+  quick.querySelector('[data-quick-selected]').disabled=!selected||s.busy;
+  quick.querySelector('[data-quick-selected]').textContent='Export selected CSV ('+(selected?1:0)+' record'+(selected?'':'s')+')';
+  quick.querySelector('[data-quick-filtered]').disabled=!n||s.busy;
+  quick.querySelector('[data-quick-filtered]').textContent='Export filtered CSV ('+n+' records)';
+  quick.querySelector('[data-quick-pin]').disabled=!selected;
+  quick.querySelector('[data-quick-pin]').textContent=selected&&s.rows.has(selected.id)?'Remove selected from comparison':'Add selected to comparison';
+  quick.querySelector('[data-quick-compare]').textContent='Compare ('+s.rows.size+'/4)';
+ }
+ toolbar();quickToolbar();
+ if(quick){
+  document.querySelectorAll('[data-catalog-quick-open]').forEach(btn=>btn.onclick=()=>{quickToolbar();message('');if(!quick.open)quick.showModal();});
+  quick.onclick=e=>{
+   const b=e.target.closest('button');if(!b)return;
+   if(b.hasAttribute('data-quick-close'))quick.close();
+   else if(b.hasAttribute('data-quick-selected'))void exportMode('selected');
+   else if(b.hasAttribute('data-quick-filtered'))void exportMode('filtered');
+   else if(b.hasAttribute('data-quick-pin')&&state.selectedRow){
+    const r=state.selectedRow;
+    if(s.rows.has(r.id))s.rows.delete(r.id);
+    else if(s.rows.size>=4){message('Four components retained; remove one before adding another.');return;}
+    else s.rows.set(r.id,r);
+    toolbar();quickToolbar();
+   }else if(b.hasAttribute('data-quick-compare')){quick.close();draw();if(!dialog.open)dialog.showModal();}
+  };
+ }
  host.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-catalog-pin')&&selected){

@@ -30,7 +30,7 @@ export function calculateFIT({odMm,wallMm,spanM,densityKgM3,phase,velocityMps,fl
  if(!(D>=60&&D<=762&&t>0&&2*t<D&&L>0))return unavailable('FIT correlation requires OD 60–762 mm, valid wall and positive support span.');
  const automatic=fitSupportClass(D,L);category=!supportClass||supportClass==='AUTO'?automatic.category:supportClass;boundaries=automatic.boundaries;
  if(category!==automatic.category)warnings.push('Entered support category differs from span-based classification.');
- const factor=fitFactor(D,t,category);if(!factor)return unavailable('No workbook correlation for this diameter and support class; no extrapolation.');
+ const factor=fitFactor(D,t,category);if(!factor)return {...unavailable('HOLD: No workbook correlation for OD '+D+' mm and '+category+' support class. Medium/flexible correlations omit the open interval (219, 273) mm, including nominal NPS 8. No extrapolation.'),status:'HOLD',holdReason:'FIT_SOURCE_RANGE'};
  let rho=num(densityKgM3),v=num(velocityMps),fvf=1;
  if(phase==='MULTIPHASE'){
    const mg=num(gasMassKgHr),ml=num(liquidMassKgHr),rg=num(gasDensityKgM3),rl=num(liquidDensityKgM3);

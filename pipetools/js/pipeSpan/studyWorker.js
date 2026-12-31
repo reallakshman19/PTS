@@ -4,7 +4,7 @@ self.onmessage=e=>{
  self.postMessage({id,type:'READY'});
  try{
   let count=0;
-  for(const item of runStudyTasks(task))self.postMessage({id,type:'RESULT',count:++count,...item});
+  for(const item of runStudyTasks(task,plan=>self.postMessage({id,type:'PLAN',plan})))self.postMessage({id,type:'RESULT',count:++count,...item});
   self.postMessage({id,type:'DONE',count});
  }catch(error){self.postMessage({id,type:'ERROR',message:error.message});}
 };

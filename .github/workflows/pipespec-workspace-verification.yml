@@ -58,6 +58,36 @@ jobs:
         env:
           PIPESPEC_SITE_ROOT: '_site'
         run: node tests/pipespec-workspace-browser.mjs
+      - name: Tab 1 material and reducer search user walkthrough
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          T1_SEARCH_EVIDENCE: 'D:/pipespec-workspace/t1-search'
+        run: node tests/pipetools-t1-search-browser.mjs
+      - name: Tab 1 independent section properties and active Analysis handoff
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          T1_SECTION_EVIDENCE: 'D:/pipespec-workspace/t1-section'
+        run: node tests/pipetools-t1-section-browser.mjs
+      - name: Tab 1 slip-on flange and support catalogue user walkthrough
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          T1_FLANGE_EVIDENCE: 'D:/pipespec-workspace/t1-flange'
+        run: node tests/pipetools-t1-flange-support-browser.mjs
+      - name: Tab 1 tee run and branch options with nominal size conflict replay
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          T1_TEE_EVIDENCE: 'D:/pipespec-workspace/t1-tee'
+        run: node tests/pipetools-t1-tee-size-browser.mjs
+      - name: Tab 1 visible data export and compact catalogue layout
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          T1_EXPORT_EVIDENCE: 'D:/pipespec-workspace/t1-export'
+        run: node tests/pipetools-t1-export-layout-browser.mjs
       - name: Standalone Rust V1.3 cold reference actual packaged browser
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
@@ -76,3 +106,8 @@ jobs:
           path: |
             D:/pipespec-workspace/*.png
             D:/pipespec-workspace/*.json
+            D:/pipespec-workspace/t1-search/*
+            D:/pipespec-workspace/t1-section/*
+            D:/pipespec-workspace/t1-flange/*
+            D:/pipespec-workspace/t1-tee/*
+            D:/pipespec-workspace/t1-export/*

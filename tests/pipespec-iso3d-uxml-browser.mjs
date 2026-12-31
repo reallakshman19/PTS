@@ -153,43 +153,45 @@ try {
   assert.ok([governingBefore,'ELB_'+governingBefore].includes(physicalId),'Physical governing member must match original component');
   assert.equal(rackKpiAfter.replace('('+governingAfter+')','('+governingBefore+')'),rackKpiBefore,'Pipe Rack UXML round-trip numeric/status KPIs must match');
 
-  // Formula Trace Watermark ("Preview only" grey 0.7 opacity) & No-Select lock across Pipe Span & Analysis
+  // Retired Preview-only formula watermark: verify actual masked and review states.
+  await page.click('[data-module="Settings"]');
+  const visibility=page.locator('[data-formula-trace-mode]');
+  assert.equal(await visibility.inputValue(),'masked');
   await page.click('[data-module="Pipe Span"]');
-  await page.click('[data-span-result="formula"]');
-  const spanTrace = await page.evaluate(() => {
-    const f = document.querySelector('[data-span-result-panel="formula"] [data-formula-trace-frame]');
-    const wm = f?.querySelector('.formula-trace-watermark');
-    const td = f?.querySelector('td');
-    const s = wm ? getComputedStyle(wm) : null;
-    const tds = td ? getComputedStyle(td) : null;
-    let prevented = false;
-    if (td) td.addEventListener('selectstart', (e) => { prevented = e.defaultPrevented; });
-    const ev = new Event('selectstart', { cancelable: true, bubbles: true });
-    td?.dispatchEvent(ev);
-    return { text: wm?.textContent, opacity: s?.opacity, color: s?.color, tdSelect: tds?.userSelect || tds?.webkitUserSelect, prevented: ev.defaultPrevented };
+  const formulaTab=page.locator('[data-span-result="formula"]');
+  if(!await formulaTab.isVisible())await page.locator('#span-results-toggle').click();
+  await formulaTab.click();
+  const spanFrame=page.locator('[data-span-result-panel="formula"] [data-formula-trace-frame]');
+  assert.equal(await spanFrame.locator('.formula-trace-watermark').count(),0);
+  assert.ok(await spanFrame.locator('[data-formula-trace-placeholder]').count()>0);
+  await page.click('[data-module="Settings"]');
+  await visibility.selectOption('full');
+  await page.click('[data-module="Pipe Span"]');
+  if(!await formulaTab.isVisible())await page.locator('#span-results-toggle').click();
+  await formulaTab.click();
+  assert.equal(await spanFrame.locator('.formula-trace-watermark').count(),0);
+  assert.ok(await spanFrame.locator('td').count()>0);
+  const selectAllowed=await spanFrame.locator('td:visible').first().evaluate(td=>{
+    const ev=new Event('selectstart',{cancelable:true,bubbles:true});td.dispatchEvent(ev);
+    return !ev.defaultPrevented&&getComputedStyle(td).userSelect!=='none';
   });
-  assert.equal(spanTrace.text, 'Preview only');
-  assert.equal(spanTrace.opacity, '0.7');
-  assert.equal(spanTrace.tdSelect, 'none');
-  assert.equal(spanTrace.prevented, true);
+  assert.equal(selectAllowed,true);
 
   await page.click('[data-span-mode="report"]');
-  assert.equal(await page.locator('#span-mode-report [data-formula-trace-frame] .formula-trace-watermark').count(), 3);
+  assert.equal(await page.locator('#span-mode-report [data-formula-trace-frame]').count(),3);
+  assert.equal(await page.locator('#span-mode-report .formula-trace-watermark').count(),0);
 
   await page.click('[data-module="2D Bundle Calc"]');
   await selectAnalysisTool(page,'screening2d');
-  await page.click('[data-n3-section="screening-formula"] summary');
-  const scrTrace = await page.evaluate(() => {
-    const f = document.querySelector('[data-n3-section="screening-formula"] [data-formula-trace-frame]');
-    const wm = f?.querySelector('.formula-trace-watermark');
-    const td = f?.querySelector('td');
-    const s = wm ? getComputedStyle(wm) : null;
-    const tds = td ? getComputedStyle(td) : null;
-    return { text: wm?.textContent, opacity: s?.opacity, tdSelect: tds?.userSelect || tds?.webkitUserSelect };
-  });
-  assert.equal(scrTrace.text, 'Preview only');
-  assert.equal(scrTrace.opacity, '0.7');
-  assert.equal(scrTrace.tdSelect, 'none');
+  const screening=page.locator('[data-n3-section="screening-formula"]');
+  if(!await screening.evaluate(el=>el.open))await screening.locator('summary').click();
+  const screenFrame=page.locator('[data-n3-section="screening-formula"] [data-formula-trace-frame]');
+  assert.equal(await screenFrame.locator('.formula-trace-watermark').count(),0);
+  assert.ok(await screenFrame.locator('td').count()>0);
+  await page.click('[data-module="Settings"]');
+  await visibility.selectOption('masked');
+  assert.equal(await page.locator('.formula-trace-watermark').count(),0);
+  assert.equal(await visibility.inputValue(),'masked');
 
   console.log(JSON.stringify({ ok: true, kpiBefore, kpiAfter, wtKpi, rackKpiBefore, rackKpiAfter, rackGoverningPhysicalId:physicalId, uxmlBytesLength: uxmlBytes.length }));
 } finally {

@@ -34,7 +34,7 @@ export function initMobileViewBridge(root = document) {
    if(event.key!=='Escape'||event.defaultPrevented)return;
    if(root.querySelector('[data-drawing-more]')?.open)return;
    if(shell.dataset.mobileDrawingExpanded==='true'){setExpandedDrawing(root,shell,false);root.querySelector('[data-mobile-expand-drawing]')?.focus();}
-   else if(shell.dataset.mobileModulesOpen==='true'){shell.dataset.mobileModulesOpen='false';root.getElementById?.('mobile-module-trigger')?.focus();}
+   else if(shell.dataset.mobileModulesOpen==='true'){shell.dataset.mobileModulesOpen='false';const trigger=root.getElementById?.('mobile-module-trigger');if(trigger&&shell.dataset.activeModule!=='3D Iso Draw'){trigger.setAttribute('aria-expanded','false');trigger.textContent=trigger.textContent.replace(/▴$/, '▾');}trigger?.focus();}
    else if(shell.dataset.mobileFiltersOpen==='true'&&isMobileViewport()){applyMobileFiltersOpen(false,root,true);root.querySelector('[data-mobile-filters-toggle]')?.focus();}
   });
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {

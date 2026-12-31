@@ -14,7 +14,7 @@ export function analyzeSpan(input,assets={},base=null){
   const audited=withMaterialAudit(assets);
   const basis=base??calculatePipeSpan(input,undefined,audited);
   const model=buildContinuousSpanModel(input,basis,audited);
-  const result=model.solverInput?solvePhysicalBeam(model.solverInput):{status:'UNDEFINED',warnings:[],reactionsBySiteId:{}};
+  const result=model.solverInput?solvePhysicalBeam(model.solverInput):{status:basis.holdReason?'HOLD':'UNDEFINED',...(basis.holdReason?{holdReason:basis.holdReason}:{}),warnings:[],reactionsBySiteId:{}};
   const stress=recoverSectionStress(model,result);
   const thermal=analyzeAxialThermal(input,model,result,stress);
   const stability=analyzeCompressionStability(model,result,thermal);

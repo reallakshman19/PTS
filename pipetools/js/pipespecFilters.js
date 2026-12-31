@@ -1,4 +1,5 @@
 import { catalogFamily, catalogSubtype, catalogEnd, catalogPair, catalogRating, catalogSchedule } from './catalogIdentity.js';
+import {matchesMaterialGrade} from './search/materialQuery.js';
 const norm = (value) => String(value ?? '').trim().toUpperCase();
 const same = (a, b) => norm(a) === norm(b);
 
@@ -32,6 +33,7 @@ export function rowMatchesFilters(row = {}, filters = {}) {
   if (filters.dn && (row.dn == null || Number(row.dn) !== Number(filters.dn))) return false;
   if (filters.schedule && !matchScheduleFilter(row, filters.schedule)) return false;
   if (filters.pressureRating && !same(catalogRating(row), stripClass(filters.pressureRating))) return false;
+  if (filters.materialGrade && !matchesMaterialGrade(row, filters.materialGrade)) return false;
   for (const key of ['standard','materialFamily','dataStatus','attachmentRule','ringNo']) {
     if (filters[key] && !same(filterValue(row,key),filters[key])) return false;
   }
@@ -71,6 +73,7 @@ export function toDashboardFilterPatch(filters = {}) {
     pressureRating: rating ?? null,
     standard: filters.standard ?? null,
     materialFamily: filters.materialFamily ?? null,
+    materialGrade: filters.materialGrade ?? null,
     dataStatus: filters.dataStatus ?? null,
     attachmentRule: filters.attachmentRule ?? null,
     ringNo: filters.ringNo ?? null,
@@ -112,13 +115,17 @@ function canonEnd(value) {
   const s=norm(value).replace(/[\s_-]/g,'');
   return ({BW:'BUTTWELD',SW:'SOCKETWELD',FLG:'FLANGED',FL:'FLANGED'})[s]||s;
 }
-function npsPart(value) {
-  const s=String(value??'').replace(/["']/g,'').replace(/^\s+|\s+$/g,'');
+// Strict single-size grammar shared by Tab 1 identity matching and batch sizing.
+// Do not accept Number() coercion (hex, exponent syntax, embedded quotes).
+export function npsPart(value) {
+  if(typeof value==='number')return Number.isFinite(value)&&value>0?value:null;
+  const fractions={'½':'1/2','¼':'1/4','¾':'3/4','⅛':'1/8','⅜':'3/8','⅝':'5/8','⅞':'7/8'};
+  const s=String(value??'').trim().replace(/([½¼¾⅛⅜⅝⅞])/g,(_,f)=>' '+fractions[f]).replace(/["'″”]$/,'').trim();
   const mixed=/^(\d+)[+\s-](\d+)\/(\d+)$/.exec(s);
   const frac=/^(\d+)\/(\d+)$/.exec(s);
-  if(mixed&&Number(mixed[3]))return Number(mixed[1])+Number(mixed[2])/Number(mixed[3]);
-  if(frac&&Number(frac[2]))return Number(frac[1])/Number(frac[2]);
-  return /^\d+(?:\.\d+)?$/.test(s)?Number(s):null;
+  const n=mixed&&Number(mixed[3])?Number(mixed[1])+Number(mixed[2])/Number(mixed[3]):
+    frac&&Number(frac[2])?Number(frac[1])/Number(frac[2]):/^\d+(?:\.\d+)?$/.test(s)?Number(s):null;
+  return Number.isFinite(n)&&n>0?n:null;
 }
 export function sameNpsValue(a,b) {
   if(a==null||b==null||a===''||b==='')return false;
@@ -167,6 +174,7 @@ export function filterValue(row, key) {
   if (key === 'schedule') return catalogSchedule(row);
   if (key === 'pressureRating') return catalogRating(row);
   if (key === 'standard') return row.standard ?? row.provenance?.standard;
+  if (key === 'materialGrade') return row.materialGrade ?? row.material;
   if (key === 'dataStatus') return row.dataStatus ?? row.status ?? row.provenance?.dataStatus;
   return row[key];
 }

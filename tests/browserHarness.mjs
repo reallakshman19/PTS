@@ -217,3 +217,15 @@ export async function selectAnalysisToolInDocument(tool){
 }
 export const selectAnalysisTool=(page,tool)=>page.evaluate(selectAnalysisToolInDocument,tool);
 export const selectAnalysisToolCdp=(evaluate,tool)=>evaluate('('+selectAnalysisToolInDocument.toString()+')('+JSON.stringify(tool)+')');
+
+// The viewport-first Network workspace collapses secondary source controls
+// on compact viewports. Browser journeys must open the actual visible menu.
+export async function revealNetworkSourceControl(page,selector) {
+ const control=page.locator(selector);
+ await control.waitFor({state:'attached'});
+ if(!await control.isVisible()&&await page.locator('[data-network-source-more]').isVisible()){
+   await page.locator('[data-network-source-more]').click();
+ }
+ await control.waitFor({state:'visible'});
+ return control;
+}

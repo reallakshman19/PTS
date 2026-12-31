@@ -14,7 +14,7 @@ export async function runResponsiveCatalogReview(browser,origin,out){
    await page.goto(origin+'/pipetools/index.html?fresh=1');
    await page.locator('#table-frame tr[data-row-id]').first().waitFor({state:'attached'});
    if(await page.locator('html').getAttribute('data-theme')!==theme){await click('#theme-toggle-btn');await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);}
-   await click(mobile ? '#mobile-component-ribbon [data-card="FLANGE"]' : '#dashboard-zone .component-type-strip [data-card="FLANGE"]');
+   if(mobile)await page.locator('[data-mobile-component-select]').selectOption('FLANGE');else await click('#dashboard-zone .component-type-strip [data-card="FLANGE"]');
    await page.waitForFunction(()=>document.querySelector('#table-frame tr[data-row-id]')?.dataset.rowId.startsWith('FLANGE|'));
    if(mobile){
     await click('#mobile-module-trigger');assert.equal(await page.locator('.app-shell').getAttribute('data-mobile-modules-open'),'true');

@@ -1,3 +1,4 @@
+import { rackLineInputDiagnostics, parseRackPosition } from '../../../src/engine/rack/lineIdentity.js';
 import {rackUndoRecord,undoRackFields} from '../common/designProposals.js';
 import {rackCandidate} from '../bundle/rackDesignStudy.js';
 import {rackOwnerMethod} from '../../../src/engine/project/analysisMethod.js';
@@ -11,7 +12,7 @@ import {
   createDefaultLine,
 } from './defaults.js';
 import { planSmartTierFix } from '../../../src/engine/rack/smartTier.js';
-import { numeric, readFiniteNumber } from './units.js';
+import { readFiniteNumber } from './units.js';
 
 export function createInitialSectionDesignerState(presetKey = 'default',staticAnalysisMethod) {
   const preset = RACK_PRESETS[presetKey] ?? RACK_PRESETS.default;
@@ -106,7 +107,9 @@ export function reduceSectionDesignerState(state, action = {}) {
       };
     }
     case 'SET_PIPE_MANUAL_POSITION': {
-      const snapped = Math.round(numeric(action.x_mm, 0) / 50) * 50;
+      const position=parseRackPosition(action.x_mm);
+      if(!position.valid||position.value===null)return {...s,...appendLog(s,'[POSITION] Invalid transverse Y; current position retained.')};
+      const snapped = Math.round(position.value / 50) * 50;
       const next = {
         ...s,
         lines: s.lines.map((line) => (line.id === action.id ? { ...line, spacing_override: snapped } : line)),
@@ -224,19 +227,25 @@ export function reduceSectionDesignerState(state, action = {}) {
     }
     case 'IMPORT_SNAPSHOT': {
       const snap = action.snapshot;
-      if (!snap || !Array.isArray(snap.lines)) return { ...s, ...appendLog(s, '[IMPORT] Invalid snapshot ignored.') };
+      const diagnostics = rackLineInputDiagnostics(snap?.lines);
+      if (diagnostics.length) return reduceSectionDesignerState(s,{type:'IMPORT_REJECTED',diagnostics});
       const defaults = createInitialSectionDesignerState('default',rackOwnerMethod(s.globalSettings));
       const full = snap.inputSchema === 'rack-project-input/v1' && snap.structuralSettings && snap.globalSettings;
       return {
         ...s,
+        presetKey: 'imported',
+        editingLineId: null,
         globalSettings: { ...(full ? {} : defaults.globalSettings), ...snap.globalSettings },
         structuralSettings: { ...(full ? {} : defaults.structuralSettings), ...snap.structuralSettings },
-        lines: snap.lines.map((l, idx) => ({...createDefaultLine(l, idx),...(l.physicalRoute?{physicalRoute:structuredClone(l.physicalRoute)}:{})})),
+        lines: snap.lines.map((l, idx) => ({...createDefaultLine(l, idx),spacing_override:parseRackPosition(l.spacing_override).value,...(l.physicalRoute?{physicalRoute:structuredClone(l.physicalRoute)}:{})})),
         selectedLineId: snap.lines[0]?.id ?? null,
+        importReview: null,
         loopResults: snap.results ?? null,
         ...appendLog(s, '[IMPORT] Loaded piperack-state-v1 JSON snapshot.'),
       };
     }
+    case 'IMPORT_REJECTED':
+      return {...s,importReview:{status:'REJECTED',diagnostics:action.diagnostics},...appendLog(s,'[IMPORT] Rejected; current rack retained. '+action.diagnostics.map(d=>d.message).join(' '))};
     case 'PUSH_LOG':
       return { ...s, ...appendLog(s, action.message) };
     case 'CLEAR_LOGS':

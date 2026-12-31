@@ -1,3 +1,4 @@
+import {assertSourceReviewDefault} from './pipespec-source-review-contract.mjs';
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -26,13 +27,31 @@ export async function runOwnerUiReview(browser,origin,out){
    await page.goto(origin+'/pipetools/index.html');
    await page.locator('#table-frame tr[data-row-id]').first().waitFor({state:'attached'});
    if(width<=768){assert.ok(await page.locator('#source-svg-panel').isVisible());assert.ok(await page.locator('#mobile-dial-deck').isVisible());}
-   assert.equal(await page.locator('#inspector-body .detail-provenance').count(),0,'source review hidden by default');
+   await assertSourceReviewDefault(page);
    if(width<=768)await page.locator('#mobile-module-trigger').click();
    await page.locator('[data-module="Settings"]').click();
    await page.locator('[data-setting-field="showSourceEngineeringStatus"]').selectOption('true');
-   await page.reload();
-   if(width<=768&&await page.locator('#mobile-module-trigger').isVisible()&&!(await page.locator('[data-module="PipeSpec DB"]').isVisible()))await page.locator('#mobile-module-trigger').click();
-   await page.locator('[data-module="PipeSpec DB"]').click();
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pipetools.ui.settings.v1')||'{}').showSourceEngineeringStatus===true);
+   // A reload's load event precedes the asynchronous catalog/session restore.
+   // Force a slow catalog response at the narrowest touch viewport so this
+   // regression tests an actual restored, interactive navigation drawer.
+   const catalogRoute='**/pipetools/data/db-index.json';
+   const delayedCatalog=async route=>{await new Promise(resolve=>setTimeout(resolve,1000));await route.continue();};
+   if(width===320)await page.route(catalogRoute,delayedCatalog);
+   try {
+    await page.reload();
+    await page.locator('[data-setting-field="showSourceEngineeringStatus"]').waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelector('[data-module="Settings"]')?.getAttribute('aria-current')==='page'&&document.querySelector('[data-setting-field="showSourceEngineeringStatus"]')?.value==='true');
+    if(width<=768){
+     const trigger=page.locator('#mobile-module-trigger');
+     await trigger.waitFor({state:'visible'});
+     assert.match(await trigger.textContent(),/Settings/);
+     if(!await page.locator('[data-module="PipeSpec DB"]').isVisible())await trigger.click();
+     assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+    }
+    await page.locator('[data-module="PipeSpec DB"]').waitFor({state:'visible'});
+    await page.locator('[data-module="PipeSpec DB"]').click();
+   } finally { if(width===320)await page.unroute(catalogRoute,delayedCatalog); }
    if(width<=768)await page.locator('#mobile-module-trigger').click();
    assert.equal(await page.locator('[data-module="Pipe Span"]').textContent(),'Pipe Support Span');
    if(width<=768)await page.keyboard.press('Escape');
@@ -42,7 +61,7 @@ export async function runOwnerUiReview(browser,origin,out){
     try{
      if(width<=768)await page.locator('[data-mobile-stage-btn="rows"]').click();
      // Choose the family from the top ribbon (mobile) or dashboard card (desktop).
-     const card=page.locator((width<=768?'#mobile-component-ribbon':'#dashboard-zone .component-type-strip')+' [data-card="'+family+'"]');await card.click();
+     if(width<=768)await page.locator('[data-mobile-component-select]').selectOption(family);else await page.locator('#dashboard-zone .component-type-strip [data-card="'+family+'"]').click();
      await page.waitForFunction((f)=>document.querySelector('#dashboard-zone [data-card="'+f+'"]')?.classList.contains('active')&&document.querySelector('#table-frame tr[data-row-id]')?.dataset.rowId.startsWith(f+'|'),family);
      const row=page.locator('#table-frame tr[data-row-id]').first();const selected=await row.getAttribute('data-row-id');
      if(width<=768)await page.locator('[data-mobile-stage-btn="rows"]').click();
@@ -100,7 +119,7 @@ export async function runOwnerUiReview(browser,origin,out){
       await refs.locator(':scope > summary').click();
       if(width<=768)await page.locator('[data-mobile-stage-btn="drawing"]').click();
      }
-     assert.ok(await page.locator((width<=768?'#mobile-component-ribbon':'#dashboard-zone')+' [data-card="SUPPORT"]').isDisabled());
+     assert.ok(await page.locator(width<=768?'[data-mobile-component-select] option[value="SUPPORT"]':'#dashboard-zone [data-card="SUPPORT"]').isEnabled());
      await page.locator('#theme-toggle-btn').click();await page.waitForFunction(()=>document.querySelector('#source-svg-body [data-selected-drawing-identity]'));
      const themed=await measure(page);assert.deepEqual(themed.overlap,[]);assert.deepEqual(themed.textOverflow,[]);
      await page.locator('#theme-toggle-btn').click();
@@ -144,16 +163,32 @@ export async function runOwnerUiReview(browser,origin,out){
     const filteredCsv=await csvDownload(page.locator('[data-catalog-export="filtered"]'),'filtered');
     assert.ok(filteredCsv.includes('"'+firstId+'"')&&filteredCsv.includes('"'+currentId+'"'));
    }
-   if(width<=768&&await page.locator('#mobile-module-trigger').isVisible())await page.locator('#mobile-module-trigger').click();
-   await page.locator('[data-module="Pipe Span"]').click();
+   const spanNav=page.locator('[data-module="Pipe Span"]'),trigger=page.locator('#mobile-module-trigger');
+   if(width<=768&&!await spanNav.isVisible())await trigger.click();
+   await spanNav.click();
    await page.locator('.span-title').waitFor();
    assert.equal(await page.locator('.span-title').textContent(),'Pipe Support Span');
-   assert.equal(await page.locator('[data-module="Pipe Span"]').textContent(),'Pipe Support Span');
-   assert.equal(await page.getByRole('tab',{name:'Pipe Support Span',exact:true}).count(),1);
+   assert.equal(await spanNav.getAttribute('aria-current'),'page');
+   // Module navigation uses buttons (not tab roles). Mobile deliberately
+   // collapses the drawer after selection; verify the real active control.
+   if(width<=768){
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+    assert.match(await trigger.textContent(),/Support Span/);
+    assert.equal(await spanNav.isVisible(),false);
+    await trigger.click();
+    assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+    await page.locator('.module-tabs').getByRole('button',{name:'Pipe Support Span',exact:true}).waitFor({state:'visible'});
+    assert.equal(await spanNav.getAttribute('aria-current'),'page');
+    await page.keyboard.press('Escape');
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'mobile-module-trigger');
+   }else await page.locator('.module-tabs').getByRole('button',{name:'Pipe Support Span',exact:true}).waitFor({state:'visible'});
+   if(width<=768&&!(await page.locator('[data-module="Settings"]').isVisible()))await page.locator('#mobile-module-trigger').click();
    await page.locator('[data-module="Settings"]').click();
    await page.locator('[data-setting-field="showSourceEngineeringStatus"]').selectOption('false');
+   if(width<=768&&!(await page.locator('[data-module="PipeSpec DB"]').isVisible()))await page.locator('#mobile-module-trigger').click();
    await page.locator('[data-module="PipeSpec DB"]').click();
-   assert.equal(await page.locator('#inspector-body .detail-provenance').count(),0);
+   await assertSourceReviewDefault(page);
   }catch(e){failures.push({width,error:String(e)});}finally{await ctx.close();}
  }
  await writeFile(path.join(out,'R05-owner-ui.json'),JSON.stringify({evidence,failures},null,2));

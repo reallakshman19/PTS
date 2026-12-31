@@ -1,3 +1,4 @@
+import { renderCrossTierConflictOverlay } from './layoutReview.js';
 import { escapeSvgText, isUnsafeSvg, svgEl } from '../svg/safe.js';
 import { numeric } from './units.js';
 import { renderRackSectionCuts } from './rackRouteSection.js';
@@ -47,6 +48,7 @@ export function renderSectionSvg(sectionLayout, structuralSettings = {}, options
     b.minX = Math.min(b.minX, row.tipYmm - 1100);
     b.maxX = Math.max(b.maxX, row.tipYmm + 1100);
     b.topY = Math.max(b.topY, row.beamTopMm + 1400);
+    b.bottomY = Math.min(b.bottomY,row.beamTopMm-800);
   }
   if (!route) for (const pipe of layout.filter(outboardLine)) {
     b.minX = Math.min(b.minX, pipe.x_mm - 1100);
@@ -74,7 +76,7 @@ export function renderSectionSvg(sectionLayout, structuralSettings = {}, options
     + (route ? renderSectionHardware(options.hardware, options.stationMm) + renderRackSectionCuts(options.routeCuts, selectedId, Math.max(u, b.vbH * 0.028)) : '');
   const measure = buildMeasureOverlay(options.measurePts, u);
   const overlays = `<g id="sd-drag-overlay"></g><g id="sd-measure-overlay">${measure}</g>`;
-  const svg = `<svg id="sd-section-svg" class="sd-section-svg" viewBox="${b.vbX} ${b.vbY} ${b.vbW} ${b.vbH}" preserveAspectRatio="xMidYMid meet" data-vb-w="${b.vbW}" data-section-width-mm="${b.widthMm}" role="group" aria-label="${route ? 'Centerlines at the rack Y-Z route section' : 'Pipe Rack Y-Z Section View'}">${defs}${grid}${frame}${bayTop}${steel}${items}${overlays}</svg>`;
+  const svg = `<svg id="sd-section-svg" class="sd-section-svg" viewBox="${b.vbX} ${b.vbY} ${b.vbW} ${b.vbH}" preserveAspectRatio="xMidYMid meet" data-vb-w="${b.vbW}" data-section-width-mm="${b.widthMm}" role="group" aria-label="${route ? 'Centerlines at the rack Y-Z route section' : 'Pipe Rack Y-Z Section View'}">${defs}${grid}${frame}${bayTop}${steel}${items}${route?'':renderCrossTierConflictOverlay(sectionLayout)}${overlays}</svg>`;
   if (isUnsafeSvg(svg)) return '<div class="sd-empty-canvas">Unsafe SVG content blocked.</div>';
   return svg;
 }
@@ -143,15 +145,17 @@ function buildSteelFrame(b, u, route, reference) {
 }
 
 function buildFutureSlot(slot, u) {
-  const w = Math.max(150, numeric(slot.gapWidth_mm, 400));
+  const w = numeric(slot.gapWidth_mm, 0);
+  if(!(w>0))return '';
   const h = 620;
   const x = numeric(slot.x_mm, 0) - w / 2;
   const y = -numeric(slot.y_mm, 4600) - h;
   const fs = Math.max(55, Math.min(Math.round(u * 0.65), Math.round(w * 0.22)));
-  return `<g class="sd-future-slot">` +
+  return `<g class="sd-future-slot" data-future-reserve-mm="${w}">` +
+    svgEl('title',{},`Future reserve ${w.toFixed(1)} mm${slot.reserveBasis?' · ' + slot.reservePercent + '% of unreserved inboard envelope':''}`) +
     svgEl('rect', { x, y, width: w, height: h, fill: 'rgba(59,130,246,0.12)', stroke: '#3b82f6', 'stroke-width': 1.5, 'stroke-dasharray': '6 5', 'vector-effect': 'non-scaling-stroke' }) +
     svgEl('text', { x: numeric(slot.x_mm, 0), y: y + h / 2 - fs * 0.25, fill: '#60a5fa', 'font-size': fs, 'font-weight': 700, 'text-anchor': 'middle' }, 'FUTURE') +
-    svgEl('text', { x: numeric(slot.x_mm, 0), y: y + h / 2 + fs * 1.1, fill: '#93c5fd', 'font-size': fs, 'text-anchor': 'middle' }, `${Math.round(w)}mm`) +
+    svgEl('text', { x: numeric(slot.x_mm, 0), y: y + h / 2 + fs * 1.1, fill: '#93c5fd', 'font-size': fs, 'text-anchor': 'middle' }, `${Number(w.toFixed(1))}mm`) +
     '</g>';
 }
 

@@ -1,5 +1,5 @@
 import {chromium} from 'playwright';
-import {startStaticServer,enableAdvancedWorkspace} from './browserHarness.mjs';
+import {revealNetworkSourceControl,startStaticServer,enableAdvancedWorkspace} from './browserHarness.mjs';
 import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -9,7 +9,7 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+port+'/pipetools/index.html?fresh=1');await enableAdvancedWorkspace(page);
  await page.locator('[data-module="3D Stress & Network"]').click();
- await page.locator('#n3d-flex-workstation').click();
+ await (await revealNetworkSourceControl(page,'#n3d-flex-workstation')).click();
  await page.locator('#n3d-source').selectOption('customJson');
  const g={unit:'mm',nodes:[{id:'A',x:0,y:0,z:0,restraint:'ANCHOR'},{id:'B',x:1000,y:0,z:0,restraint:'FREE',meta:{loads:{z:-1000}}}],segments:[{id:'P',type:'PIPE',startNodeId:'A',endNodeId:'B',diameter:100,thickness:5,material:'Explicit',meta:{modulusMPa:200000,shearModulusMPa:80000,poisson:.25,thermalStrain:0,densityKgM3:7850,fluidDensityKgM3:0,insulationMm:0}}]};
  const input=page.locator('[data-flex-import]');await input.fill(JSON.stringify(g));await input.press('Tab');

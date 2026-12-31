@@ -1,3 +1,4 @@
+import { rackLineInputDiagnostics } from './lineIdentity.js';
 import {rackLineMethod} from '../project/analysisMethod.js';
 import { sizeLoopGeometry } from './loopGeometry.js';
 import { worstStatus } from '../../validation/qualificationRouter.js';
@@ -33,7 +34,7 @@ export function solveRackLoopOrderKernel(lines = [], globalSettings = {}, method
   const allowablePsi = readFinite(globalSettings.allowableStressPsi ?? 20000);
   const friction = readFinite(globalInputs.frictionFactor ?? globalSettings.frictionFactor ?? 0.3);
   const mult = methodology === '2D_BUNDLE' && friction > 0 ? 1 + friction : 1;
-  const diagnostics = [];
+  const diagnostics = rackLineInputDiagnostics(lines);
 
   if (!(anchorDistanceFt > 0)) diagnostics.push({ severity: 'ERROR', code: 'RACK_ANCHOR_DISTANCE_INVALID', message: 'Anchor distance must be > 0.' });
   if (factor === null || factor <= 0 || factor > 1) diagnostics.push({ severity: 'ERROR', code: 'RACK_EXPANSION_LENGTH_FACTOR_INVALID', message: 'Factor must be in (0, 1].' });

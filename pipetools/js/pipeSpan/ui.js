@@ -1,3 +1,4 @@
+import {traceMode,traceFull,traceMasked,traceDetail,traceNotice} from '../common/formulaTracePolicy.js';
 import {displaySourceText} from '../engineeringProperty.js';
 import {renderRevisionPanel,bindRevisionPanel} from './revisionView.js';
 import {renderGoverningPanel,bindGoverningPanel} from './governingPanel.js';
@@ -55,11 +56,11 @@ export function renderPipeSpanMain(state, actionOrSvg, maybeSvg) {
   const regions=renderContinuousSpanRegions(viewState,result,analysis);
   const getCases=cached.getCases;
   captureSpanFocus(target,view);
-  target.innerHTML=renderSpanLayout({view,state,input,result,analysis,regions,vibrationInputs:renderVibrationInputs(input),toolbar:renderSpanWorkbench(state),pipe:inputPanel(input,result.row,viewState.pipeCatalogRows??[]),advanced:advancedPanel(input)+renderSourceIntegrity(input,assets),sizingCards:resultCards(result),sizingResults:resultTable(result),sketch:result.status==='CALCULATED'?pipeSpanSvg(result,{theme}):'<p class="span-empty">Check geometry.</p>',detail:input.showDetailed?(detailRows.length?renderPipeSpanDetailTable(detailRows):'<p class="span-empty" data-span-detail-empty>No matching catalogue rows in the selected source.</p>'):'',trace:traceTable(result.formulaTrace),physicalTrace:traceTable(physicalSpanTrace(analysis)),handoff:handoffBanner(input),designPanel:renderDesignPanel(analysis.model,view),batchPanel:renderBatchPanel(view),revisionPanel:renderRevisionPanel(view),governingPanel:renderGoverningPanel(analysis,input.gravityCase??'OPERATING')});
+  target.innerHTML=renderSpanLayout({view,state,input,result,analysis,regions,vibrationInputs:renderVibrationInputs(input,analysis),toolbar:renderSpanWorkbench(state),pipe:inputPanel(input,result.row,viewState.pipeCatalogRows??[]),advanced:advancedPanel(input)+renderSourceIntegrity(input,assets),sizingCards:resultCards(result),sizingResults:resultTable(result),sketch:result.status==='CALCULATED'?pipeSpanSvg(result,{theme}):'<p class="span-empty">Check geometry.</p>',detail:input.showDetailed?(detailRows.length?renderPipeSpanDetailTable(detailRows):'<p class="span-empty" data-span-detail-empty>No matching catalogue rows in the selected source.</p>'):'',trace:traceTable(result.formulaTrace),physicalTrace:traceTable(physicalSpanTrace(analysis)),handoff:handoffBanner(input),designPanel:renderDesignPanel(analysis.model,view),batchPanel:renderBatchPanel(view),revisionPanel:renderRevisionPanel(view),governingPanel:renderGoverningPanel(analysis,input.gravityCase??'OPERATING')});
   target.querySelector('#span-adopt-material')?.addEventListener('click',()=>actions.useCurrentMaterialCurves?.());
   bindPipeSpanInputs(target,actions,input,result.row,assets);
   bindContinuousSpanEvents(target,viewState,actions,analysis);
-  bindVibrationInputs(target,input,actions);
+  bindVibrationInputs(target,input,actions,analysis);
   bindSpanWorkbench(target,state,actions,analysis,assets,getCases);
   target.querySelector('#span-validation-library')?.addEventListener('click',async e=>{
     const button=e.currentTarget, root=target.querySelector('[data-span-workstation]');button.setAttribute('aria-busy','true');
@@ -80,7 +81,10 @@ function handoffBanner(input) {
   const src = input.handoffSource;
   if (!src) return '';
   const modeNote = `PipeSpec geometry (OD ${src.odMm} mm · Wall ${src.wallMm} mm)`;
-  return `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> ${esc(src.id)} · ${esc(modeNote)}</span>
+  const srcInsulation=src.insulationSourceBasis==='SOURCE_VALUE'?src.sourceInsulationMm:null;
+  const declared=input.insulationThicknessMm;
+  const insulationNote='Source insulation: '+(srcInsulation!=null?srcInsulation+' mm':'not stated')+' · Receiving project: '+(declared!=null&&declared!==''?declared+' mm (declared/override)':srcInsulation!=null?'inherits declared source thickness':input.insulation==='BARE'?'no thickness declared':'thickness required; enter project value')+(input.insulation==='BARE'?' · bare service (no insulation load)':'');
+  return `<div class="handoff-banner"><span><strong>From PipeSpec DB:</strong> ${esc(src.id)} · ${esc(modeNote)}<br>Material: ${esc(src.materialGrade||src.material||'Unspecified')} · source family ${esc(src.materialFamily||'not stated')} · QMS reference ${esc(src.referenceFamily||'unresolved')}. ${esc(src.materialIssue||'Density, modulus and allowable remain separately declared assumptions.')}<br>${esc(insulationNote)}</span>
     <button class="detail-icon-btn" type="button" id="span-clear-handoff">Reset to Catalog</button></div>`;
 }
 
@@ -93,10 +97,10 @@ function inputPanel(input,row,pipeRows) {
   return `<section class="span-pipe-inputs">
     <div class="span-region-head"><h4>Geometry</h4><button id="span-calc" type="button">Recalculate</button></div>
     <div class="span-fields pipe-span-inputs">
-      <label>Geometry source<select id="span-geometrySource" data-catalog-count="${pipeRows.length}">${options(['LEGACY','DB'],input.geometrySource??'LEGACY')}</select></label>
+      <label>${input.customRow?'Replacement catalogue':'Geometry source'}<select id="span-geometrySource" data-catalog-count="${pipeRows.length}">${options(['LEGACY','DB'],input.geometrySource??'LEGACY')}</select></label>
       <label>NPS<select id="span-nps">${options(uniqueNps, input.nps, Number)}</select></label>
       <label>Schedule<select id="span-schedule">${options(schedules, input.schedule)}</select></label>
-      ${input.customRow?'<span class="span-small span-field-heading">Manual / transferred geometry</span>':''}
+      ${input.customRow?'<span class="span-small span-field-heading" data-span-active-geometry>Manual / transferred geometry'+(input.customRow.sourceId?' · '+esc(input.customRow.sourceId):'')+'</span>':''}
       <label>OD (mm)<input id="span-odMm" type="number" step="any" value="${esc(row.odMm)}"></label>
       <label>Wall (mm)<input id="span-thicknessMm" type="number" step="any" value="${esc(row.thicknessMm)}"></label>
       <label>Corrosion allowance (mm)<input id="span-corrosionMm" type="number" step="any" value="${esc(Object.hasOwn(input,'corrosionMm')?input.corrosionMm:0)}"></label>
@@ -108,7 +112,7 @@ function inputPanel(input,row,pipeRows) {
       <label ${input.service==='WATER'?'':'hidden'}>Operating water density (kg/m³)<input id="span-waterDensityKgM3" type="number" min="0" step="any" value="${esc(input.waterDensityKgM3)}"></label>
       <label ${input.service==='VAPOUR'?'':'hidden'}>Operating gas density (kg/m³)<input id="span-vapourDensityKgM3" type="number" min="0" step="any" value="${esc(input.vapourDensityKgM3)}"></label>
       <label>Insulation<select id="span-insulation">${options(['BARE', 'INSULATED'], input.insulation)}</select></label>
-      <label>QMS reference family<select id="span-material">${options(['CS', 'SS'], input.material)}</select></label>
+      <label>QMS reference family<select id="span-material">${options(['UNSPECIFIED','CS','SS'], input.material)}</select></label>
       <label>Material grade / specification<input id="span-materialGrade" value="${esc(input.materialGrade??'')}" placeholder="Enter grade"></label>
       <label>Material curve<select id="span-materialCurveKey">${options(['FAMILY',...new Set([...(input.materialCurveKey&&input.materialCurveKey!=='FAMILY'?[input.materialCurveKey]:[]),...Object.keys(MATERIAL_MODULUS.values).filter(k=>MATERIAL_MODULUS.values[k].some(Number.isFinite))])],input.materialCurveKey??'FAMILY')}</select></label>
       <label>Property source / reference<input id="span-materialPropertySource" value="${esc(input.materialPropertySource??'')}" placeholder="Density / allowable source"></label>
@@ -148,7 +152,7 @@ function inputNumber(field, value) {
 }
 
 function resultCards(result) {
-  return `<section class="pipe-span-cards"><div>${kv('Selected method limit', fmt(result.selectedMethodSpanM, 'm'))}</div><div>${kv('Minimum across methods', fmt(result.leastAllowableSpanM, 'm'))}</div><div>${kv('Allowable support spacing', fmt(result.governingSpanM, 'm'))}</div><div>${kv('Reference spacing', fmt(result.qmsReferenceM, 'm'))}</div></section>`;
+  return `<section class="pipe-span-cards"><div>${kv('Selected method limit', fmt(result.selectedMethodSpanM, 'm'))}</div><div>${kv('Minimum across methods', fmt(result.leastAllowableSpanM, 'm'))}</div><div>${kv(result.sizingQualification==='EMPIRICAL_SCREENING_ONLY'?'Empirical screening spacing':'Calculated screening spacing', fmt(result.governingSpanM, 'm'))}</div><div>${kv('QMS reference only', fmt(result.qmsReferenceM, 'm'))+`<small>${esc(result.qmsReferenceStatus??'UNAVAILABLE')} · ${esc(result.qmsReferenceReason??'')}</small>`}</div></section>`;
 }
 
 function resultTable(result) {
@@ -158,13 +162,14 @@ function resultTable(result) {
     ['Effective structural wall',result.engineering?.effectiveWallMm,'mm'],['Applied modulus',result.engineering?.E,'MPa'],['Moment of inertia', result.momentOfInertiaCm4, 'cm4'], ['Continuous span', result.continuousDeflectionM, 'm'],
     ['Average span', result.averageDeflectionM, 'm'], ['Fixed span', result.fixedDeflectionM, 'm'],
     ['Simply supported span', result.simplyDeflectionM, 'm'], ['Indentation span', result.indentationSpanM, 'm'],
-    ['Allowable support spacing', result.governingSpanM, 'm', true],
+    [result.sizingQualification==='EMPIRICAL_SCREENING_ONLY'?'Empirical screening spacing':'Calculated screening spacing', result.governingSpanM, 'm', true],
   ];
-  return `<section class="pipe-span-card"><h4>Results</h4><p class="muted">Geometry: ${esc(result.engineering?.geometryBasis??'—')} · ${esc(displaySourceText(result.row.source??result.row.sourceId??''))} · Modulus: ${esc(result.engineering?.modulusSource??'—')}</p><table class="pipe-span-table"><thead><tr><th>Output</th><th>Value</th><th>Unit</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r[3] ? 'pipe-span-row-governing' : ''}"><td>${esc(r[0])}</td><td>${fmt(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></section>`;
+  return `<section class="pipe-span-card"><h4>Results</h4><p class="muted">${esc(result.sizingQualification??result.status)} · QMS: ${esc(result.qmsReferenceStatus??'UNAVAILABLE')} · ${esc(result.qmsReferenceReason??'')}</p><p class="muted">Geometry: ${esc(result.engineering?.geometryBasis??'—')} · ${esc(displaySourceText(result.row.source??result.row.sourceId??''))} · Modulus: ${esc(result.engineering?.modulusSource??'—')}</p><table class="pipe-span-table"><thead><tr><th>Output</th><th>Value</th><th>Unit</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r[3] ? 'pipe-span-row-governing' : ''}"><td>${esc(r[0])}</td><td>${fmt(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></section>`;
 }
 
 function traceTable(trace) {
-  return `<table class="pipe-span-trace"><thead><tr><th>Step</th><th>Formula</th><th>Inputs</th><th>Result</th></tr></thead><tbody>${trace.map((step) => `<tr><td>${esc(step.label)}</td><td>${esc(step.formula)}</td><td>${esc(JSON.stringify(step.inputs))}</td><td>${fmt(step.result, step.unit)}</td></tr>`).join('')}</tbody></table>`;
+  const mode=traceMode(),details=traceFull(mode)||traceMasked(mode);
+  return traceNotice(mode)+`<table class="pipe-span-trace"><thead><tr><th>Step</th>${details?'<th>Formula</th><th>Inputs</th>':''}<th>Result</th></tr></thead><tbody>${trace.map(step=>`<tr><td>${esc(step.label)}</td>${details?`<td>${traceDetail(step.formula,mode)}</td><td>${traceDetail(JSON.stringify(step.inputs),mode)}</td>`:''}<td>${fmt(step.result,step.unit)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function bindPipeSpanInputs(host, actions, input,row,assets) {

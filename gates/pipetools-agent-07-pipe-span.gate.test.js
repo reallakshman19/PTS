@@ -25,7 +25,7 @@ function near(actual, expected, tolerance = 0.02) {
 
 const trace = (result, id) => result.formulaTrace.find((step) => step.id === id);
 
-const roundedTraceResult = (value) => Number(value.toFixed(6));
+const displaySpan = (value) => Number(value.toFixed(3));
 
 test('Agent 07 modules stay below relaxed 300-line gate', () => {
   for (const file of modules) {
@@ -58,25 +58,31 @@ test('selected, least allowable, and governing spans are distinct concepts', () 
 
 test('formula trace values match returned result fields', () => {
   const result = calculatePipeSpan({ nps: 2, schedule: 'Sch 40', service: 'WATER', insulation: 'INSULATED' });
-  assert.equal(trace(result, 'selected-method').result, roundedTraceResult(result.selectedMethodSpanM));
-  assert.equal(trace(result, 'least-allowable').result, roundedTraceResult(result.leastAllowableSpanM));
-  assert.equal(trace(result, 'governing').result, roundedTraceResult(result.governingSpanM));
+  assert.equal(displaySpan(trace(result, 'selected-method').result), result.selectedMethodSpanM);
+  assert.equal(displaySpan(trace(result, 'least-allowable').result), result.leastAllowableSpanM);
+  assert.equal(displaySpan(trace(result, 'governing').result), result.governingSpanM);
+  assert.equal(trace(result, 'governing').result, Math.min(trace(result,'selected-method').result,trace(result,'indentation').result));
+  assert.equal(trace(result, 'selected-method').result, Math.min(trace(result,'continuous-deflection').result,trace(result,'continuous-stress').result));
   assert.equal(trace(result, 'governing').formula, 'MIN(selectedMethodSpanM, indentationSpanM)');
 });
 
 test('NPS schedule is normalized and invalid row lookup is explicit', () => {
   const normalized = normalizePipeSpanInput({ nps: 12, schedule: 'Sch 40' });
-  assert.equal(normalized.schedule, 'STD');
-  assert.equal(calculatePipeSpan({ nps: 12, schedule: 'Sch 40' }).input.schedule, 'STD');
+  assert.equal(normalized.schedule, 'Sch 40');
+  const absent=calculatePipeSpan({ nps: 12, schedule: 'Sch 40' });
+  assert.equal(absent.input.schedule, 'Sch 40');
+  assert.equal(absent.status, 'UNDEFINED');
+  assert.equal(absent.governingSpanM, undefined);
+  assert.equal(getPipeSpanRow(12, 'STD').thicknessMm, 9.53);
   assert.throws(() => getPipeSpanRow(12, 'Sch 40'), /Schedule Sch 40 not available/);
 });
 
 test('UI binding renders separated span outputs and formula trace', () => {
   const nodes = new Map();
-  globalThis.document = { getElementById(id) { if (!nodes.has(id)) nodes.set(id, { textContent: '', innerHTML: '' }); return nodes.get(id); } };
+  globalThis.document = { getElementById(id) { if (!nodes.has(id)) nodes.set(id, { textContent: '', innerHTML: '', querySelector: () => null, querySelectorAll: () => [] }); return nodes.get(id); } };
   renderPipeSpanMain({ spanInput: { nps: 2, schedule: 'Sch 40', service: 'VAPOUR', insulation: 'BARE', material: 'CS' } }, () => '<svg></svg>');
-  assert.match(nodes.get('table-frame').innerHTML, /Selected method span/);
-  assert.match(nodes.get('table-frame').innerHTML, /Least allowable span/);
-  assert.match(nodes.get('inspector-body').innerHTML, /Formula trace/);
+  assert.match(nodes.get('module-stage').innerHTML, /Selected method limit/);
+  assert.match(nodes.get('module-stage').innerHTML, /Minimum across methods/);
+  assert.match(nodes.get('module-stage').innerHTML, /Formula trace/);
   delete globalThis.document;
 });

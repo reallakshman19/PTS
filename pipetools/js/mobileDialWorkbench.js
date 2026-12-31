@@ -1,4 +1,3 @@
-import { iconSvg } from './svg/icons.js';
 import { mountCurvedDial } from './mobileDialControl.js';
 import { refreshNativeDimensionLayout } from './svg/nativeDimensionLayout.js';
 import {
@@ -25,13 +24,13 @@ export function syncMobileComponentRibbon(state, familyList = [], actions, root 
   const host = root.getElementById?.('mobile-component-ribbon');
   if (!host) return;
   const active = String(state?.filters?.component ?? 'VALVE').toUpperCase();
-  host.innerHTML = familyList.map((item) => {
-    const key = String(item.family ?? '').toUpperCase();
-    const isCurrent = key === active;
-    const disabled = key === 'SUPPORT' ? 'disabled aria-disabled="true" title="Support tab disabled"' : '';
-    return `<button type="button" class="mobile-ribbon-btn ${isCurrent ? 'active' : ''}" data-group="component" data-card="${esc(key)}" ${disabled}>${iconSvg(key)}<span>${esc(item.label)}</span><small>${esc(item.rowCount ?? 0)}</small></button>`;
+  const options=familyList.map(item=>{
+    const key=String(item.family??'').toUpperCase();
+    return '<option value="'+esc(key)+'" '+(key===active?'selected':'')+'>'+esc(item.label)+' ('+esc(item.rowCount??0)+')</option>';
   }).join('');
-  host.querySelectorAll('[data-card]').forEach((b) => { b.onclick = () => actions?.setFilter?.(b.dataset.group, b.dataset.card); });
+  host.innerHTML='<label class="mobile-family-select"><span>Component</span><select data-mobile-component-select aria-label="Component family">'+options+'</select></label><button type="button" class="catalog-quick-trigger" data-catalog-quick-open aria-haspopup="dialog" title="Export source records or compare components">Data &amp; export</button>';
+  host.querySelector('[data-mobile-component-select]')?.addEventListener('change',event=>actions?.setFilter?.('component',event.target.value));
+
 }
 
 export function syncMobileDialWorkbench(state, actions, root = document) {
@@ -39,6 +38,8 @@ export function syncMobileDialWorkbench(state, actions, root = document) {
   if (!shell) return;
   const isDb = state?.activeModule === 'PipeSpec DB';
   shell.dataset.mobileDialUi = isDb ? 'true' : 'false';
+  const previousModule=shell.dataset.mobileModuleOwner;
+  shell.dataset.mobileModuleOwner=state?.activeModule??'';
   latestCtx = { state, actions, root };
   watchMobileBreakpoint(shell, () => {
     const { state, actions, root } = latestCtx;
@@ -48,7 +49,7 @@ export function syncMobileDialWorkbench(state, actions, root = document) {
     if (state.activeModule === 'PipeSpec DB' || state.activeModule === '3D Iso Draw') actions?.rerender?.(true);
   });
   syncStageBar(state, root, shell);
-  if (!isDb && state?.activeModule !== '3D Iso Draw') shell.dataset.mobileModulesOpen = 'false';
+  if (!isDb && state?.activeModule !== '3D Iso Draw' && previousModule!==state?.activeModule) shell.dataset.mobileModulesOpen = 'false';
   syncModuleTrigger(state, root, shell);
   if (!isDb || !isMobile()) return;
   const comp = String(state?.filters?.component ?? 'VALVE').toUpperCase();
@@ -63,7 +64,8 @@ export function syncMobileDialWorkbench(state, actions, root = document) {
 function syncModuleTrigger(state, root, shell) {
   const btn = root.getElementById?.('mobile-module-trigger');
   if (!btn) return;
-  const label = state?.activeModule === 'PipeSpec DB' ? 'Spec DB' : (state?.activeModule ?? 'Spec DB');
+  const display={'PipeSpec DB':'Spec DB','Pipe Span':'Support Span','2D Bundle Calc':'Analysis','3D Stress & Network':'3D Network'};
+  const label = display[state?.activeModule] ?? state?.activeModule ?? 'Spec DB';
   const open = shell.dataset.mobileModulesOpen === 'true';
   btn.textContent = `${label} ${open ? '▴' : '▾'}`;
   btn.setAttribute('aria-expanded', String(open));

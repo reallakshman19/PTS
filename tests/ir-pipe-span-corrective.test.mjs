@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {solvePhysicalBeam} from '../src/engine/screening/physicalBeam.js';
+import {bindVibrationInputs} from '../pipetools/js/pipeSpan/vibrationView.js';
 import {analyzeSpanVibration} from '../pipetools/js/pipeSpan/spanVibration.js';
 import {analyzeModalConvergence} from '../pipetools/js/pipeSpan/modalConvergence.js';
 import {normalizeIdentities} from '../pipetools/js/pipeSpan/physicalIdentity.js';
@@ -72,4 +73,47 @@ test('GF06 source snapshot and stable section identity survive project serializa
 test('GF07 exported modal trace uses its own gravity case and stable physical UID column',()=>{
  const a=analyzeSpan(base),cases=compareGravityCases(base,{},a,true),p=spanReportData(createSpanProject(base),a,cases),csv=spanCsv(p);
  assert.match(csv,/"TRACE","HYDROTEST-f1","HYDROTEST"/);assert.match(csv,/"TRACE","EMPTY-f1","EMPTY"/);assert.match(csv,/"Physical UID"/);
+});
+
+test('SP-01 selected homogeneous structural density never falls back silently with incomplete phase inputs',()=>{
+ const complete={...mp,gasMassKgHr:100,liquidMassKgHr:50000,gasDensityKgM3:30};
+ for(const field of ['gasMassKgHr','liquidMassKgHr','gasDensityKgM3','liquidDensityKgM3']){
+  for(const bad of [null,'',0,-1]){
+   const settings={...complete,[field]:bad};
+   const i={...base,service:'VAPOUR',vapourDensityKgM3:0,fitCases:{OPERATING:settings}};
+   const a=analyzeSpan(i),cases=compareGravityCases(i,{},a,true),p=spanReportData(createSpanProject(i),a,cases);
+   assert.equal(a.basis.status,'HOLD');assert.equal(a.basis.governingSpanM,undefined);
+   assert.equal(a.result.status,'HOLD');assert.equal(a.model.solverInput,null);
+   assert.equal(a.stress.peakStress,null);assert.ok(a.model.drawingSections.length);
+   assert.ok(a.warnings.some(w=>w.includes('explicitly select Declared in-situ density')));
+   assert.equal(p.status,'HOLD');assert.equal(p.holdReason,'HOMOGENEOUS_DENSITY_INCOMPLETE');
+   assert.equal(p.basis.status,'HOLD');assert.equal(p.basis.spacingM,null);
+   assert.equal(p.result.totalForceN,undefined);assert.equal(p.envelope.status,'PARTIAL');
+   assert.equal(cases[0].status,'HOLD');assert.equal(cases[0].fluidDensityKgM3,null);
+   assert.equal(cases[0].vibration.frequency.status,'UNDEFINED');assert.equal(cases[0].vibration.fit.status,'UNDEFINED');
+   assert.deepEqual(cases.slice(1).map(c=>[c.status,c.fluidDensityKgM3]),[['CALCULATED',1000],['CALCULATED',0]]);
+   assert.match(spanCsv(p),/"Hold reason","HOMOGENEOUS_DENSITY_INCOMPLETE"/);
+   const fallback=analyzeSpan({...i,fitCases:{OPERATING:{...settings,structuralDensityBasis:''}}});
+   assert.equal(fallback.result.status,'CALCULATED');assert.equal(fallback.basis.engineering.fluidDensityKgM3,0);
+  }
+ }
+ const resolved=analyzeSpan({...base,service:'VAPOUR',vapourDensityKgM3:0,fitCases:{OPERATING:complete}});
+ assert.equal(resolved.result.status,'CALCULATED');near(resolved.basis.engineering.fluidDensityKgM3,939.375);
+ assert.equal(resolved.basis.engineering.fluidDensityBasis,'HOMOGENEOUS_FIT');
+});
+
+test('SP-01 quick FIT edits before repaint keep selected density basis',()=>{
+ const selected={dataset:{fitField:'structuralDensityBasis'},type:'select-one',value:'HOMOGENEOUS'},liquid={dataset:{fitField:'liquidDensityKgM3'},type:'number',value:'1000'};
+ for(const el of [selected,liquid])el.addEventListener=(_name,fn)=>{el.change=fn;};
+ let last;
+ bindVibrationInputs({querySelector:()=>null,querySelectorAll:()=>[selected,liquid]},{gravityCase:'OPERATING',fitCases:{OPERATING:{...mp,structuralDensityBasis:'',liquidDensityKgM3:null}}},{updateSpanInput:x=>{last=x;}});
+ selected.change();liquid.change();
+ assert.equal(last.fitCases.OPERATING.structuralDensityBasis,'HOMOGENEOUS');assert.equal(last.fitCases.OPERATING.liquidDensityKgM3,1000);
+});
+
+import {calculatePipeSpan} from '../pipetools/js/pipeSpan/calculate.js';
+test('A4 actual geometry and gravity case govern QMS reference availability; Average is empirical only',()=>{
+ const stock=calculatePipeSpan();assert.equal(stock.qmsReferenceM,10.25);assert.equal(stock.qmsReferenceStatus,'REFERENCE_ONLY');
+ for(const patch of [{customRow:{nps:8,schedule:'Sch 40',odMm:60.3,thicknessMm:3.91}},{gravityCase:'HYDROTEST'},{gravityCase:'EMPTY'},{vapourDensityKgM3:25},{corrosionMm:1}]){const a=calculatePipeSpan(patch);assert.equal(a.status,'CALCULATED');assert.equal(a.qmsReferenceStatus,'NON_EQUIVALENT');assert.equal(a.qmsReferenceM,null);assert.equal(a.qmsRackSpanM,null);assert.equal(a.qmsSupportStandardM,null);}
+ const avg=calculatePipeSpan({beamMethod:'AVERAGE'});assert.equal(avg.sizingQualification,'EMPIRICAL_SCREENING_ONLY');assert.ok(avg.governingSpanM>0);assert.ok(avg.warnings.some(w=>w.includes('empirical screening only')));
 });

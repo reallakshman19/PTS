@@ -1,0 +1,45 @@
+/* Common workspace chrome: preserve the legacy Iso Draw and PipeSpec mobile states. */
+.mobile-alpha-preview { display:none !important; }
+.app-shell:not([data-active-module="3D Iso Draw"]) .preview-only-label {
+  font-size:12px; padding-inline:8px 12px; font-weight:700;
+}
+@media(max-width:768px) {
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) {
+   grid-template-rows:auto minmax(0,1fr);
+ }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .topbar {
+   gap:3px 6px; padding:4px 8px; z-index:40;
+ }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .brand-lockup {
+   align-items:center; gap:4px; overflow:visible;
+ }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .pipe-brand-mark { width:25px; height:25px; flex:none; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .pipe-brand-text { display:none; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .mobile-module-trigger {
+   display:inline-flex; align-items:center; min-width:0; min-height:34px; font-weight:700;
+   border:1px solid var(--line); background:var(--chip-bg); color:var(--text); border-radius:7px;
+   padding:4px 7px; font-size:12px; white-space:normal; text-align:left; line-height:1.2;
+ }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .mobile-alpha-preview:not([hidden]) {
+   display:inline-block !important; color:var(--amber,#eab308); font-size:10px; padding:2px 4px; white-space:nowrap;
+ }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .status-chips { gap:3px; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .db-health-chip { max-width:42px; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .db-health-details summary { font-size:0; min-height:30px; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .db-health-details summary::after { content:"DB"; color:var(--text); font-size:11px; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .db-health-chip .db-coverage-panel {
+   position:fixed; top:var(--mobile-topbar-h,80px); left:8px; right:8px; min-width:0; max-width:none; max-height:70dvh; overflow:auto; z-index:95;
+ }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .theme-toggle-btn { min-height:30px; font-size:11px; padding:3px 6px; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .search-box { min-height:33px; padding:2px 6px; gap:3px; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .search-go-btn { min-height:28px; min-width:36px; font-size:11px; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .module-nav-row { display:none; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"])[data-mobile-modules-open="true"] .module-nav-row {
+   display:flex; position:fixed; top:var(--mobile-topbar-h,80px); left:8px; right:8px; z-index:92;
+   padding:6px; background:var(--panel); border:1px solid var(--line); border-radius:10px;
+   box-shadow:var(--shadow-panel); max-height:calc(100dvh - var(--mobile-topbar-h,80px) - 12px); overflow:auto;
+ }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .module-nav-row .module-tabs { flex-wrap:wrap; gap:6px; padding:2px; border:0; background:transparent; overflow:visible; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .module-nav-row #module-tabs .tab-btn { flex:1 1 138px; white-space:normal; min-height:40px; order:0; }
+ .app-shell:not([data-active-module="PipeSpec DB"]):not([data-active-module="3D Iso Draw"]) .module-nav-row .preview-only-label { display:none; }
+}

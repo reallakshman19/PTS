@@ -55,7 +55,8 @@ export async function mountAndDrawBundleCanvases(subTab,solved,theme='dark',onCa
  }
  if(subTab==='rack'){
   const sec=mount('canvas-rack-section',classes.RackSectionCanvas),plan=mount('canvas-rack-plan',classes.RackPlanCanvas);
-  const pipes=solved?.pipesForCanvas??[];
+  // Never invent fallback spacing for an incomplete/invalid clearance envelope.
+  const pipes=solved?.clearance?(solved.pipesForCanvas??[]):[];
   if(sec)sec.updatePipes(pipes);
   if(plan)plan.updatePipes(pipes);
   finish(sec,pipes.length>0);finish(plan,pipes.length>0);return;
