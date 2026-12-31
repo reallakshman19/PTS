@@ -21,17 +21,34 @@ try{
 const sides=process.env.ISO_STAGE_URL?['candidate']:['baseline','candidate'];
 for(const side of sides){
  const p=pages[side]=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+ results[side]={phase:'loading'};
+ let materialLoaderUrl=null;
+ p.on('response',response=>{if(new URL(response.url()).pathname.endsWith('/isoMaterialLoader.js')&&response.ok())materialLoaderUrl=response.url();});
  p.on('pageerror',e=>errors.push(side+':'+e.message));await p.goto(process.env.ISO_STAGE_URL??process.env.ISO_VIEWPORT_PAIR_URL+'/'+side+'/pipetools/?fresh=1',{waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>document.querySelectorAll('#table-frame tr[data-row-id]').length>0,null,{timeout:60000});
  await p.locator('[data-module="3D Iso Draw"]').click();
  await p.locator('#iso3d-svg').waitFor();const ch=p.waitForEvent('filechooser');
  await p.locator('[data-iso-action="import-uxml"]').first().click();await (await ch).setFiles(file);
  await p.waitForFunction(n=>document.querySelector('#iso3d-canvas-host')._isoProj?.segProj.length===n,n,{timeout:120000});
+ // The frozen preimage replaces its entire HUD when the imported model's material
+ // shard finishes loading. Wait for the *existing* revision-stamped module to
+ // report READY, then for its render to settle; never retry a lost selection.
+ // The fixture has declared materials and no override, so its only shard is 3.
+ results[side].phase='material-readiness';
+ assert.ok(materialLoaderUrl,side+' material loader was not requested');
+ await p.waitForFunction(async url=>(await import(url)).isoMaterialPackStatus('3')==='READY',materialLoaderUrl,{timeout:60000});
+ await p.waitForFunction(async()=>{
+  const select=document.querySelector('[data-iso-color-mode]');
+  if(!select)return false;
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  return select.isConnected&&select===document.querySelector('[data-iso-color-mode]');
+ },null,{timeout:20000});
+ results[side].phase='pressure-selection';
  await p.locator('[data-iso-color-mode]').selectOption('pressure');
  await p.locator('[data-iso-legend="pressure"]').waitFor({timeout:20000});
  await p.waitForFunction(()=>document.querySelector('#iso3d-svg .iso-base-pipes > [data-seg-id] line')?.getAttribute('stroke')==='#64748b',null,{timeout:20000});
  const read=()=>p.evaluate(()=>{const h=document.querySelector('#iso3d-canvas-host');return{receipt:h._isoCullingReceipt,projected:h._isoProj.segProj.length,nodes:h._isoProj.nodeProj.size,rendered:h.querySelectorAll('.iso-base-pipes > [data-seg-id]').length,view:h._isoProj.view}});
- results[side]={initial:await read(),zoom:[],initialVisibleIds:await p.evaluate(()=>[...document.querySelectorAll('#iso3d-svg .iso-base-pipes > [data-seg-id]')].map(g=>g.dataset.segId))};
+ results[side]={phase:'ready',materialPack:'3 READY',initial:await read(),zoom:[],initialVisibleIds:await p.evaluate(()=>[...document.querySelectorAll('#iso3d-svg .iso-base-pipes > [data-seg-id]')].map(g=>g.dataset.segId))};
  for(let i=0;i<6;i++){
   const t=Date.now();await p.locator('[data-iso-zoom="in"]').click();await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));results[side].zoom.push({...await read(),ms:Date.now()-t});
  }
