@@ -45,6 +45,7 @@ export function editRoute(geometry={},action={}){
 }
 export function routeIssues(g){
  const issues=[],ids=new Set();
+ if((g.nodes?.length??0)<2||(g.segments?.length??0)<1)issues.push('Add at least two nodes and one member before solving the editable route.');
  for(const n of g.nodes??[]){if(!n.id||ids.has(n.id))issues.push('Duplicate or blank node ID: '+n.id);ids.add(n.id);if(![n.x,n.y,n.z].every(finite))issues.push(n.id+': supply all three coordinates.');if(n.meta?.massKg!=null&&(!finite(n.meta.massKg)||n.meta.massKg<0))issues.push(n.id+': nodal mass must be finite and nonnegative.');}
  const nodes=new Map((g.nodes??[]).map(n=>[n.id,n])),seen=new Set();
  for(const s of g.segments??[]){const a=nodes.get(s.startNodeId),b=nodes.get(s.endNodeId);if(seen.has(s.id)||!s.id)issues.push('Duplicate or blank member ID: '+s.id);seen.add(s.id);if(!a||!b||a===b)issues.push(s.id+': select two different endpoints.');else if([a.x,a.y,a.z,b.x,b.y,b.z].every(finite)&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)===0)issues.push(s.id+': member length is zero.');}
@@ -70,16 +71,39 @@ export function switchRouteSource(n3,sourceMode,extra={}){
  for(const key of keys)if(!Object.hasOwn(defaults,key))defaults[key]=undefined;
  return {...defaults,...Object.fromEntries(keys.filter(k=>Object.hasOwn(incoming,k)).map(k=>[k,incoming[k]])),frameSettings:{...(incoming.frameSettings??{}),nodeOverrides:incoming.nodeOverrides??{}},sourceMode,sourceEdits,...extra};
 }
+// A new unsolved route has no inherited project/case/boundary ownership.
+// Retain source-specific history for other sources and the selected execution
+// method; do not silently replace the saved rack/linked geometry.
+export function newBlankRoutePatch(n3={}){
+ const switched=switchRouteSource(n3,'editableRoute');
+ const sourceEdits={...switched.sourceEdits};delete sourceEdits.editableRoute;
+ const cleared=Object.fromEntries(portableFields.filter(k=>!['solverId','executionMode','executionPolicy'].includes(k)).map(k=>[k,undefined]));
+ // Unsaved editable routes share a scope key; clear that key without erasing
+ // separately identified saved-project history or other source edits.
+ const scoped=Object.fromEntries(['stressDrafts','stressResults','stressJobs','calculationHistory','engineeringEdits'].map(k=>[k,Object.fromEntries(Object.entries(n3[k]??{}).filter(([id])=>id!=='editableRoute'))]));
+ return {...switched,...cleared,...scoped,sourceEdits,sourceMode:'editableRoute',
+  editableGeometry:{unit:'mm',nodes:[],segments:[]},frameSettings:{},
+  componentOverrides:{},arcDrafts:{},caseNodeOverrides:{},contacts:[],pressureSurfaces:[],junctionEdits:[],historySteps:[],
+  portableProject:undefined,projectCatalogRows:undefined,selectedBoundaryCaseId:undefined,selectedBoundaryNodeId:null,selectedComponentId:null,
+  displayCaseId:undefined,rackPhysicalOwner:null,executionPolicy:n3.executionPolicy,
+  projectMessage:'New blank editable route; enter geometry, properties and loads. Other source routes retained.'};
+}
 export function renderRouteEditor(n3,view=null){
  const g=n3.editableGeometry??{nodes:[],segments:[]},nodeIds=['',...g.nodes.map(n=>n.id)];
  const nodePage=view?pagedRows('editNodes',g.nodes,view,n=>n):{rows:g.nodes,controls:''},memberPage=view?pagedRows('editMembers',g.segments,view,s=>s):{rows:g.segments,controls:''};
  const nodes=nodePage.rows.map(n=>`<tr data-route-node="${esc(n.id)}"><td>${esc(n.id)}${n.meta?.analysisDatum?' · analysis datum':''}</td>${['x','y','z'].map(k=>`<td>${number('data-route-node-field="'+k+'"',n[k])}</td>`).join('')}<td>${select('data-route-node-field="restraint"',[...SUPPORT_PRESETS,'CUSTOM'],supportKind(n))}</td><td><input data-route-node-field="rackGroup" value="${esc(n.meta?.rackGroup)}" placeholder="Optional bent ID"></td><td data-node-declared-mass="${esc(n.id)}">${number('data-route-node-field="massKg" min="0" aria-label="Declared nodal mass kg for '+esc(n.id)+'"',n.meta?.massKg)}${n3.frameSettings?.nodeOverrides?.[n.id]?.massKg!=null?'<small>Base override: '+esc(n3.frameSettings.nodeOverrides[n.id].massKg)+' kg takes precedence</small>':''}</td><td><button type="button" data-route-remove-node="${esc(n.id)}">Remove node + attached members</button></td></tr>`).join('');
  const sharedEndpoints=view&&nodeIds.length>view.pageSize,endpoint=(key,value)=>sharedEndpoints?'<input list="flex-route-endpoints" data-route-member-field="'+key+'" value="'+esc(value)+'" aria-label="'+key+'">':select('data-route-member-field="'+key+'"',nodeIds,value);
  const members=memberPage.rows.map(s=>`<tr data-route-member="${esc(s.id)}"><td>${esc(s.id)}</td><td>${endpoint('startNodeId',s.startNodeId)}</td><td>${endpoint('endNodeId',s.endNodeId)}</td><td>${select('data-route-member-field="type"',kinds.includes(s.type)?kinds:[...kinds,s.type],s.type)}</td><td>${number('data-route-member-field="diameter"',s.meta?.pipe?.od_mm??s.meta?.od_mm??s.diameter)}</td><td>${number('data-route-member-field="thickness"',s.meta?.pipe?.wall_mm??s.meta?.wall_mm??s.thickness)}</td><td><input data-route-member-field="material" value="${esc(s.material)}"></td><td><button type="button" data-route-remove-member="${esc(s.id)}">Remove</button></td></tr>`).join('');
- return `<details class="bundle-card" data-n3-section="route-editor" open><summary><strong>Editable 3D route — nodes and members</strong></summary><p class="muted">All coordinates and dimensions in mm. Select physical supports; use the existing restraint and load editor for additional directions, springs and forces. Blank values remain blank. Nodal mass is a translational point mass in kg, separate from component mass or rotary inertia. Named case/base mass overrides retain precedence.</p><h4>Nodes</h4><div class="bundle-table-scroll"><table class="bundle-table"><thead><tr><th>ID</th><th>X</th><th>Y</th><th>Z</th><th>Support</th><th>Rack support ID</th><th>Declared nodal mass kg</th><th></th></tr></thead><tbody>${nodes}</tbody></table></div>${nodePage.controls}<button type="button" data-route-add-node>Add node</button><h4>Members</h4>${sharedEndpoints?'<datalist id="flex-route-endpoints">'+nodeIds.map(id=>'<option value="'+esc(id)+'"></option>').join('')+'</datalist>':''}<div class="bundle-table-scroll"><table class="bundle-table"><thead><tr><th>ID</th><th>Start</th><th>End</th><th>Type</th><th>OD</th><th>Wall</th><th>Material</th><th></th></tr></thead><tbody>${members}</tbody></table></div>${memberPage.controls}<button type="button" data-route-add-member>Add member</button>${routeIssues(g).map(w=>'<p class="muted">'+esc(w)+'</p>').join('')}</details>`;
+ return `<details class="bundle-card" data-n3-section="route-editor" open><summary><strong>Editable 3D route — nodes and members</strong></summary>${n3.rackPhysicalOwner?'':'<button type="button" data-route-new-blank>New blank route</button>'}<p class="muted">All coordinates and dimensions in mm. Select physical supports; use the existing restraint and load editor for additional directions, springs and forces. Blank values remain blank. Nodal mass is a translational point mass in kg, separate from component mass or rotary inertia. Named case/base mass overrides retain precedence.</p><h4>Nodes</h4><div class="bundle-table-scroll"><table class="bundle-table"><thead><tr><th>ID</th><th>X</th><th>Y</th><th>Z</th><th>Support</th><th>Rack support ID</th><th>Declared nodal mass kg</th><th></th></tr></thead><tbody>${nodes}</tbody></table></div>${nodePage.controls}<button type="button" data-route-add-node>Add node</button><h4>Members</h4>${sharedEndpoints?'<datalist id="flex-route-endpoints">'+nodeIds.map(id=>'<option value="'+esc(id)+'"></option>').join('')+'</datalist>':''}<div class="bundle-table-scroll"><table class="bundle-table"><thead><tr><th>ID</th><th>Start</th><th>End</th><th>Type</th><th>OD</th><th>Wall</th><th>Material</th><th></th></tr></thead><tbody>${members}</tbody></table></div>${memberPage.controls}<button type="button" data-route-add-member>Add member</button>${routeIssues(g).map(w=>'<p class="muted">'+esc(w)+'</p>').join('')}</details>`;
 }
 export function bindRouteEditor(host,n3,actions){
  const apply=a=>actions.updateNetwork3d?.(routeEditPatch(n3,a)),value=el=>el.type==='number'?(el.value===''?null:Number(el.value)):el.value;
+ host.querySelector('[data-route-new-blank]')?.addEventListener('click',()=>{
+  if(n3.rackPhysicalOwner)return;
+  const g=n3.editableGeometry,occupied=n3.portableProject||(g?.nodes?.length??0)>0||(g?.segments?.length??0)>0;
+  if(occupied&&!globalThis.confirm('Start a new blank editable route? The current editable model will be replaced. Save the project first if you need to retain it.'))return;
+  actions.updateNetwork3d?.(newBlankRoutePatch(n3));
+ });
  for(const kind of ['node','member'])host.querySelectorAll('[data-route-'+kind+'-field]').forEach(el=>el.addEventListener('change',()=>apply({kind,id:el.closest('[data-route-'+kind+']').getAttribute('data-route-'+kind),key:el.getAttribute('data-route-'+kind+'-field'),value:value(el)})));
  for(const [kind,tag] of [['addNode','add-node'],['addMember','add-member']])host.querySelector('[data-route-'+tag+']')?.addEventListener('click',()=>apply({kind}));
  for(const [kind,tag] of [['removeNode','remove-node'],['removeMember','remove-member']])host.querySelectorAll('[data-route-'+tag+']').forEach(el=>el.addEventListener('click',()=>apply({kind,id:el.getAttribute('data-route-'+tag)})));

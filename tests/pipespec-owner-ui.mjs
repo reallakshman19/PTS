@@ -145,12 +145,26 @@ export async function runOwnerUiReview(browser,origin,out){
     const filteredCsv=await csvDownload(page.locator('[data-catalog-export="filtered"]'),'filtered');
     assert.ok(filteredCsv.includes('"'+firstId+'"')&&filteredCsv.includes('"'+currentId+'"'));
    }
-   if(width<=768&&await page.locator('#mobile-module-trigger').isVisible())await page.locator('#mobile-module-trigger').click();
-   await page.locator('[data-module="Pipe Span"]').click();
+   const spanNav=page.locator('[data-module="Pipe Span"]'),trigger=page.locator('#mobile-module-trigger');
+   if(width<=768&&!await spanNav.isVisible())await trigger.click();
+   await spanNav.click();
    await page.locator('.span-title').waitFor();
    assert.equal(await page.locator('.span-title').textContent(),'Pipe Support Span');
-   assert.equal(await page.locator('[data-module="Pipe Span"]').textContent(),'Pipe Support Span');
-   assert.equal(await page.getByRole('tab',{name:'Pipe Support Span',exact:true}).count(),1);
+   assert.equal(await spanNav.getAttribute('aria-current'),'page');
+   // Module navigation uses buttons (not tab roles). Mobile deliberately
+   // collapses the drawer after selection; verify the real active control.
+   if(width<=768){
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+    assert.match(await trigger.textContent(),/Support Span/);
+    assert.equal(await spanNav.isVisible(),false);
+    await trigger.click();
+    assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+    await page.locator('.module-tabs').getByRole('button',{name:'Pipe Support Span',exact:true}).waitFor({state:'visible'});
+    assert.equal(await spanNav.getAttribute('aria-current'),'page');
+    await page.keyboard.press('Escape');
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'mobile-module-trigger');
+   }else await page.locator('.module-tabs').getByRole('button',{name:'Pipe Support Span',exact:true}).waitFor({state:'visible'});
    if(width<=768&&!(await page.locator('[data-module="Settings"]').isVisible()))await page.locator('#mobile-module-trigger').click();
    await page.locator('[data-module="Settings"]').click();
    await page.locator('[data-setting-field="showSourceEngineeringStatus"]').selectOption('false');

@@ -27,10 +27,12 @@ jobs:
       - name: Actual Analysis UI, light/dark and responsive evidence
         env:
           ANALYSIS_SCREENSHOT_DIR: analysis-screenshots
+          NETWORK_EVIDENCE_DIR: analysis-screenshots/network
         run: |
           mkdir -p analysis-screenshots
           node tests/analysis-two-tab-browser.mjs
           node tests/analysis-tab4-walkthrough-browser.mjs
+          node tests/network-tab5-walkthrough-browser.mjs
           node tests/alpha-mobile-nav-browser.mjs
           node tests/alpha-report-scope-browser.mjs
       - uses: actions/upload-artifact@v4
