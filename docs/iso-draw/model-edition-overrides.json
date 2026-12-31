@@ -11,8 +11,8 @@
     {
       "path": "pipetools/js/iso3d/isoCanvasHandlers.js",
       "sharedSha256": "fe913acb5b00720a92194b2eabd4c26ef9bc18547dee9c2ffee1f6b6666bdad8",
-      "modelOnlySha256": "361986b18134e426ce7fd8388b05a31071da93104da4eb7014df817d8a57a8d9",
-      "reason": "PTS-only pointer context anchoring; preserve shared selection, culling, camera/gesture data and model commits. Simplified Analysis remains unchanged."
+      "modelOnlySha256": "b84b1f5564eb50f33b153b2b1d1197204d9d7bfa1c7c23465813b9b4bf689689",
+      "reason": "PTS-only pointer context and explicit user-armed tie to existing native node ID; preserved selection/culling and guarded authoring; Simplified Analysis unchanged."
     },
     {
       "path": "pipetools/js/iso3d/isoSpecPickerDrawer.js",

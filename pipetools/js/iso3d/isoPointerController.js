@@ -2,8 +2,10 @@ import { normalizeIsoGestureSettings } from './isoGestureSettings.js';
 import { screenDeltaToWorldAxis } from '../../../src/iso3d/isoCamera.js';
 import { canDragDrawNode } from '../../../src/iso3d/isoEditGuard.js';
 import { bindIsoDesktopActions } from './isoDesktopActions.js';
-import { hitAtCanvasEvent, viewDims } from './isoCanvasHit.js';
+import { hitAtCanvasEvent, viewDims, clientToViewCoords } from './isoCanvasHit.js';
 import { isoCanvasSelection, isoCtrlDragNode } from './isoCanvasGestureActions.js';
+
+import { previewIsoExplicitTie } from './isoExplicitTie.js';
 
 const DOUBLE_TAP_PX = 18;
 const hitKey = hit => `${hit.kind}:${hit.seg?.id ?? hit.node?.id ?? ''}:${hit.role ?? ''}`;
@@ -123,6 +125,11 @@ export function bindIsoPointerController(host, getCtx, handlers) {
       }
       const node = pointer.routeNode ?? pointer.hit.node;
       const from = [node.x,node.y,node.z];
+      if(pointer.mode==='extend'&&iso.tieExisting&&iso.toolMode==='DRAW'&&iso.drawType==='PIPE'){
+        const result=iso.overlay.nts?{ok:false,error:'Turn off NTS before tying endpoints.'}:previewIsoExplicitTie(iso.doc,proj,node,clientToViewCoords(svg,proj,event.clientX,event.clientY),iso.lockedAxis,pointer.type==='touch',iso.draftPlane??'3D',iso.draftElevationMm??0);
+        pointer.preview=handlers.onDragPreview({kind:'extend',tie:true,fromNodeId:node.id,from,to:from,axis:snap?.axis??iso.lockedAxis,lengthMm:0,...result});
+        return;
+      }
       const preview = snap && { kind:pointer.mode, continuous:Boolean(pointer.routeNode) || pointer.hit.kind==='extend', fromNodeId:node.id, from, to:from.map((v,i) => v+snap.delta3d[i]), axis:snap.axis, lengthMm:snap.lengthMm };
       pointer.preview = handlers.onDragPreview(preview);
       return;
@@ -146,9 +153,14 @@ export function bindIsoPointerController(host, getCtx, handlers) {
       if(current.button===2&&!current.moved)handlers.onContext(current.hit,{x:event.clientX,y:event.clientY});
       return;
     }
-    const { iso } = getCtx();
+    const { iso,proj } = getCtx();
     if (current.moved) {
       if (current.preview && iso.editMode && iso.doc.nodes === current.nodes && iso.doc.segments === current.segments) {
+        if(current.preview.tie&&current.preview.ok){
+          const svg=host.querySelector('#iso3d-svg'),node=current.routeNode??current.hit.node;
+          const release=previewIsoExplicitTie(iso.doc,proj,node,clientToViewCoords(svg,proj,event.clientX,event.clientY),iso.lockedAxis,current.type==='touch',iso.draftPlane??'3D',iso.draftElevationMm??0);
+          if(!release.ok||release.connectToNodeId!==current.preview.connectToNodeId)current.preview={...current.preview,ok:false,error:'Tie target changed before release; try again.'};
+        }
         handlers.onCommitDrag(current.preview);
       } else handlers.onDragPreview(null);
       return;

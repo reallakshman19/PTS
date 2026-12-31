@@ -24,6 +24,7 @@ function renderIsoCanvasHudHtml(iso,tableOpen=false) {
       <button type="button" class="iso-hud-btn" data-iso-zoom="out" aria-label="Zoom out">−</button>
       <button type="button" class="iso-hud-btn" data-iso-zoom="in" aria-label="Zoom in">+</button>
       <button type="button" class="iso-hud-btn" data-iso-action="fit">Fit</button>
+      ${iso.editMode&&iso.toolMode==='DRAW'&&iso.drawType==='PIPE'? `<button type="button" class="iso-hud-btn ${iso.tieExisting?'is-on':''}" data-iso-tie-existing aria-pressed="${Boolean(iso.tieExisting)}" title="Tie only to an explicit existing cardinal-axis node" ${iso.overlay.nts?'disabled':''}>Tie ${iso.tieExisting?'on':'off'}</button>`:''}
       <select class="iso-hud-select iso-view-angle" data-iso-view aria-label="3D view angle" title="Camera angle">
         <option value="">Custom angle</option>
         ${Object.entries(ISO_VIEW_PRESETS).map(([key, p]) => `<option value="${key}" ${viewPreset===key?'selected':''}>${esc(p.label.replace(/(XY|XZ|YZ)$/, plane => drawingPlane(plane, iso.drawingUpAxis)))}</option>`).join('')}
@@ -72,6 +73,13 @@ export function bindIsoStageControls(host, state, rerender, persistView) {
   // event handlers on its persistent controls.
   const bind=(element,event,handler)=>{if(element)element['on'+event]=handler;};
   const viewSize = () => getIsoCanvasViewport(host.querySelector('#iso3d-canvas-host'));
+  bind(host.querySelector('[data-iso-tie-existing]'),'click', () => {
+    const iso=state.iso3d;
+    if(!iso.editMode||iso.overlay.nts||iso.toolMode!=='DRAW'||iso.drawType!=='PIPE')return;
+    state.iso3d={...iso,tieExisting:!iso.tieExisting,dragPreview:null,
+      infoBanner:iso.tieExisting?'Normal routing restored.':'Tie enabled: drag to one existing node. No new endpoint is created.'};
+    rerender();
+  });
   bind(host.querySelector('[data-iso-action="fit"]'),'click', () => {
     const pts = (host.querySelector('#iso3d-canvas-host')?._isoRenderNodes ?? state.iso3d.doc.nodes).map((n) => [n.x, n.y, n.z]);
     state.iso3d = { ...state.iso3d, camera: fitCameraToPoints(pts, state.iso3d.camera, viewSize()) };
@@ -84,7 +92,7 @@ export function bindIsoStageControls(host, state, rerender, persistView) {
   }));
   host.querySelectorAll('[data-iso-overlay-btn]').forEach((b) => bind(b,'click', () => {
     const k = b.dataset.isoOverlayBtn;
-    state.iso3d = { ...state.iso3d, overlay: { ...state.iso3d.overlay, [k]: !state.iso3d.overlay[k] } };
+    state.iso3d = { ...state.iso3d, overlay: { ...state.iso3d.overlay, [k]: !state.iso3d.overlay[k] }, ...(k==='nts'?{tieExisting:false}: {}) };
     rerender();
   }));
   bind(host.querySelector('[data-iso-color-mode]'),'change', (e) => {

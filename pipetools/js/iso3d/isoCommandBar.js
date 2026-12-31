@@ -16,7 +16,7 @@ import { clearIsoCanvasAction, deleteIsoAction } from './isoCanvasGestureActions
 
 export function toggleIsoEditing(iso) {
   if (!allowIsoExitEdit(iso)) return iso;
-  const next = { ...clearIsoCanvasAction(iso), processDraft:null, tableEditDraft:null, caseProfileDraft:null, sourceRestDraft:null, bulkFixDraft:null, editMode:!iso.editMode, toolMode:'PICK', errorBanner:null, infoBanner:null };
+  const next = { ...clearIsoCanvasAction(iso), processDraft:null, tableEditDraft:null, caseProfileDraft:null, sourceRestDraft:null, bulkFixDraft:null, editMode:!iso.editMode, toolMode:'PICK', tieExisting:false, errorBanner:null, infoBanner:null };
   return next.editMode && !next.doc.segments.length ? chooseIsoDrawTool(next,'PIPE') : next;
 }
 
@@ -120,7 +120,7 @@ export function bindIso3dStrip(host, state, onMutateDoc, rerender, onLoadDoc = o
   host.querySelectorAll('[data-iso-mode]').forEach(button => button.addEventListener('click', () => {
     const iso = state.iso3d, mode = button.dataset.isoMode;
     if (!iso.editMode || mode === iso.toolMode && (mode !== 'DRAW' || iso.drawToolArmed)) return;
-    state.iso3d = mode === 'DRAW' ? chooseIsoDrawTool(iso,'PIPE') : { ...clearIsoCanvasAction(iso), toolMode:mode, errorBanner:null, infoBanner:null };
+    state.iso3d = mode === 'DRAW' ? chooseIsoDrawTool(iso,'PIPE') : { ...clearIsoCanvasAction(iso), toolMode:mode, tieExisting:false, errorBanner:null, infoBanner:null };
     rerender();
   }));
   host.querySelectorAll('[data-iso-action]:not([data-iso-action="undo"])').forEach((btn) => btn.addEventListener('click', () => {
