@@ -3,6 +3,7 @@ import {isoDocToUxmlGraph,isoDocToPipingAdapterGraph,serializeIsoUxmlGraph,toIso
 import {ISO_CASE_ALLOWABLE_FIELDS} from '../../../src/iso3d/isoCaseAllowables.js';
 import {ISO_CORNER_REVIEW_LOSS} from '../../../src/iso3d/isoCornerReviewExchange.js';
 import {ISO_BRANCH_REVIEW_LOSS} from '../../../src/iso3d/isoBranchReview.js';
+import {ISO_CONTACT_EXCHANGE_REVIEW} from '../../../src/iso3d/isoSupportExchange.js';
 export const hasIsoCaseInputs = doc=>Boolean(doc.caseInputs||doc.segments.some(seg=>
  ISO_CASE_ALLOWABLE_FIELDS.some(key=>seg.meta?.[key]!=null)||seg.meta?.scMaterialId)||doc.nodes.some(node=>node.meta?.isoCornerDecision)||doc.branchReviews?.length);
 export function buildIsoExchange(doc) {
@@ -10,6 +11,14 @@ export function buildIsoExchange(doc) {
  let graph;
  try { graph=isoDocToPipingAdapterGraph(doc); }
  catch(error) {
+   if(error.message.startsWith(ISO_CONTACT_EXCHANGE_REVIEW+':')){
+     const project=isoDocToUxmlGraph(doc);
+     const warning='Downloaded native Iso Draw review project, not WT01 adapter exchange. Signed bearing and contact stiffness are preserved. '+error.message;
+     project.header.purpose='geometry-review-only';
+     if(doc.sourceMap?.graph)project.sources.push({id:'original-exchange',role:'REFERENCE',format:'UXML',sourceText:serializeIsoUxmlGraph(doc.sourceMap.graph)});
+     project.diagnostics.push({severity:'warning',code:ISO_CONTACT_EXCHANGE_REVIEW,message:warning});
+     return {xml:serializeIsoUxmlGraph(project),warning,project:true};
+   }
    if(!doc.sourceMap?.graph || !/^UXML_(SUPPORT_UNRESOLVED|TOPOLOGY_UNRESOLVED|SOURCE_TOPOLOGY):/.test(error.message))throw error;
    // Preserve current edits in native UXML and archive the original graph separately.
    const project=isoDocToUxmlGraph(doc);

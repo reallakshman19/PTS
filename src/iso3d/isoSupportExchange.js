@@ -1,6 +1,7 @@
 import { isoVerticalSupport } from './isoVerticalSupport.js';
 
 const GAP_ATTRIBUTE = 'PIPETOOLS-SUPPORT-CLEARANCES';
+export const ISO_CONTACT_EXCHANGE_REVIEW = 'UXML_CONTACT_UNSUPPORTED';
 
 export function supportGapAttributes(node) {
   const { clearances, unconfirmedGaps, sourceSupportId } = node.meta?.isoSupport ?? {};
@@ -49,10 +50,18 @@ export function resolveSupportSpec(node) {
     return restraint('GUIDE','LATERAL', additionalRestraints.length ? { additionalRestraints } : {});
   }
   if (assigned.preset === 'STOP' || kind.startsWith('STOP')) return restraint('LINESTOP','AXIAL');
-  if (contact || assigned.preset === 'FRICTION_SHOE') return restraint('FRICTION_SHOE', 'Z', {
-    unilateral:true, gap:contact?.gapMm ?? assigned.gapMm ?? 0, frictionCoefficient:contact?.frictionCoefficient ?? assigned.frictionCoefficient ?? 0.3,
-    normalStiffness:contact?.normalStiffnessNPerMm ?? 50000,
-  });
+  if (contact || assigned.preset === 'FRICTION_SHOE') {
+    // The supported WT01 friction shoe is the explicit below-pipe +Z law.
+    // A top contact or unresolved sign cannot be represented as that shoe.
+    if (contact && contact.sign !== 1) throw Error(ISO_CONTACT_EXCHANGE_REVIEW+': '+node.id+' bearing direction is not +Z. Preserve the signed contact in the native Iso Draw project.');
+    const kt=contact?.tangentialStiffnessNPerMm;
+    if (kt != null && (!Number.isFinite(kt) || kt <= 0)) throw Error(ISO_CONTACT_EXCHANGE_REVIEW+': '+node.id+' tangential stiffness is invalid; retain the native project.');
+    return restraint('FRICTION_SHOE', 'Z', {
+      unilateral:true, gap:contact?.gapMm ?? assigned.gapMm ?? 0, frictionCoefficient:contact?.frictionCoefficient ?? assigned.frictionCoefficient ?? 0.3,
+      normalStiffness:contact?.normalStiffnessNPerMm ?? 50000,
+      ...(kt != null ? {tangentialStiffnessNPerMm:kt} : {}),
+    });
+  }
   if (springZ > 0) return restraint('SPRING','Z',{ stiffness:springZ });
   if (kind === 'ANCHOR' || kind === 'PIN') return restraint(kind, null);
   return null;
