@@ -8,3 +8,5 @@ test('sample-control selector is unique and committed drawing metadata has a dis
 
 // Alpha release: enforce the Network nominal-screen and displacement presentation controls in hosted verification.
 import "./network-alpha-screen.test.mjs";
+
+import "./network-projection.test.mjs";

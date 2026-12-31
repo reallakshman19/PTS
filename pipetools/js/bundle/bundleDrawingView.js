@@ -14,6 +14,15 @@ export function loopDrawing(LoopCanvas) {
         const value = this.metricUnits ? feet * MM_PER_FT / 1000 : feet;
         text = `${Number(value.toPrecision(8))} ${this.metricUnits ? 'm' : 'ft'} · ${name}`;
       }
+      // Reserve an outer dimension lane: the narrow loop's height label must
+      // not erase its leg or overlap the width annotation.
+      if (name === 'H' && this.route) {
+        const lane = this.canvas.width - 53;
+        this.drawLine(x1, y1, lane, y1, color ?? this.colors.dim, 1);
+        this.drawLine(x2, y2, lane, y2, color ?? this.colors.dim, 1);
+        x1 = x2 = lane;
+      }
+      if (x1 === x2 && y1 === y2) return;
       super.drawDim(x1, y1, x2, y2, text, this.allowDimensionEdit ? id : null, offset, color);
     }
 

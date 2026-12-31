@@ -70,7 +70,7 @@ export function renderBundleMain(state, actions = {}, host = document.getElement
   const lineRecords=tab==='rack'&&!wholeRack&&!reviewMode?(solved.rows??[]).flatMap(r=>['COMBINED','AUTHORED'].map(mode=>bundleLineEngineeringRecord(bState,r,mode)).filter(Boolean)):[];
   if(!wholeRack&&!(basic?.reused||run?.reused||run?.pending))pushDiagnostic(state.bundleState, tabMeta.label, solved);
 
-  const hasDrawing = Boolean(linked) || ['loop', 'rack', 'simp'].includes(tab) && !wholeRack;
+  const hasDrawing = Boolean(linked) || ['loop', 'rack', 'simp', 'screening2d'].includes(tab) && !wholeRack;
   const links = toolNames[tab] && !reviewMode ? renderSolverLinks('Calculation sections', [
     ['solver-inputs', 'Inputs'], ['solver-results', 'Results'], ...(hasDrawing ? [['solver-drawing', 'Drawing']] : []), ...(wholeRack ? [['rack-study', 'Alternatives']] : []), ...(run ? [['solver-execution', 'Run settings']] : []),
   ]) : '';
@@ -172,6 +172,10 @@ function renderSubViewBody(tab, bState, solved, sdState,assets,linked) {
 }
 
 function bindBundleEvents(host, bState, actions, sdState,assets,linked,owner) {
+ // The full native choice remains available even when a long catalog label
+ // exceeds a narrow field's display width.
+ for(const select of host.querySelectorAll('.bundle-form-grid select'))if(!select.title)select.title=select.selectedOptions[0]?.textContent??'';
+
  if(linked?.output)bindEngineeringOutput(host,()=>({details:{workspace:bState.screening2d?.mode===COMPONENT_TABLE?'COMPONENT_ROUTE':'LINKED_SIMPLIFIED',sourceId:linked.id,selectedCaseId:linked.caseId,geometry:linked.geometry,inputs:{...linked.spec,rackResultBasis:linked.resultBasis,rackCoupling:linked.couplingRecords},result:linked.result,warnings:linked.warnings},output:linked.output,projectSpec:linked.spec}),actions);
   host.querySelector('[data-bundle-sync-line]')?.addEventListener('change', (e) => {
     const line = (sdState?.lines || []).find((l) => l.id === e.target.value);

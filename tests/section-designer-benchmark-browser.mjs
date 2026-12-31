@@ -7,7 +7,7 @@ import {verifyRackPreset,verifyPresetDuringCatalogRefresh} from './section-desig
 
 const { server, port } = await startStaticServer();
 const origin = `http://127.0.0.1:${port}`;
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.PIPETOOLS_BROWSER_PATH ? { executablePath: process.env.PIPETOOLS_BROWSER_PATH, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] } : {}) });
 const context = await browser.newContext({ viewport: { width: 1440, height: 920 } });
 const page = await context.newPage();
 const errors = [];
@@ -16,7 +16,12 @@ page.setDefaultTimeout(15_000);
 await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
 
 const at = selector => page.locator(selector).first();
-const click = selector => at(selector).click();
+const click = async selector => {
+  if (selector.startsWith('[data-sd-bottom-tab=') && !(await at(selector).isVisible())) {
+    await at('.sd-lower-panel > summary').click();
+  }
+  return at(selector).click();
+};
 const persist = () => page.evaluate(() => JSON.parse(localStorage.getItem('pipetools.session.v1')).engineering.sectionDesigner);
 const section = '#sd-section-svg';
 const plan = '#sd-loop-plan-svg';
@@ -163,6 +168,17 @@ try {
   await setField('[data-sd-preset]', 'mixed3Tier', true);
   console.log('R72 Section Designer owner/layout/SVG',JSON.stringify(await verifyRackPreset(page,'mixed3Tier')));
   await assertCanvasFits(section);
+  // New viewport-first navigation: the canvas fully occupies its own viewport even when editing.
+  for (const [width, minimum] of [[1024, 250], [1366, 300]]) {
+    await page.setViewportSize({width, height:768});
+    const visible = () => at(section).evaluate(el => {const b=el.getBoundingClientRect(); return Math.max(0,Math.min(innerHeight,b.bottom)-Math.max(0,b.top));});
+    assert.ok(await visible() >= minimum, `Initial canvas at ${width} needs ${minimum} visible pixels`);
+    if (!(await at('[data-sd-tier-elev="3"]').isVisible())) await click('[data-sd-toggle="tierConfig"]');
+    await at('[data-sd-tier-elev="3"]').scrollIntoViewIfNeeded();
+    assert.ok(await visible() >= minimum, `Canvas at ${width} must remain visible during tier editing`);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+  }
+  await page.setViewportSize({width:1440,height:920});
   assert.equal(await page.locator(`${section} [data-pipe-drag-id]`).count(), 3);
   await click('[data-sd-bottom-tab="spacing"]');
   near(+(await at(`${spacing} [data-sd-spacing-actual]`).getAttribute('data-sd-spacing-actual')), 900);

@@ -1,3 +1,4 @@
+import { captureSectionScroll, restoreSectionScroll, sectionMobileNav } from './viewportLayout.js';
 import {renderDesignNavigation,bindDesignNavigation,navigateDesignSource} from '../common/designNavigation.js';
 import {bindSolverLinks,focusSolverTarget,renderSolverLinks} from '../common/solverNavigation.js';
 import {renderSolverDiagnostics} from '../common/solverDiagnostics.js';
@@ -152,8 +153,9 @@ export function renderSectionDesignerMain(state, actions) {
     ? `<button type="button" class="detail-icon-btn ${measureActive ? 'primary-tool' : ''}" data-sd-action="toggle-measure">${measureActive ? 'Exit Measure' : 'Measure'}</button>`
     : '';
 
+  const savedScroll=captureSectionScroll(target);
   target.innerHTML = `${renderSectionCatalogStatus(state)}<div class="sd-workbench" data-measure-mode-active="${measureActive || ''}" data-section-pipe-count="${dbOptions.pipeRows?.length ?? 0}" data-section-layout-solves="${layoutCalc?.solves??''}" data-section-loop-solves="${loopCalc?.solves??''}">
-    ${renderLeftDock(sd, dbOptions.pipeRows, layoutResult, preview)}
+    ${sectionMobileNav()}${renderLeftDock(sd, dbOptions.pipeRows, layoutResult, preview)}
     <div class="sd-center-pane">
       <div class="sd-toolbar" id="sd-preview" tabindex="-1">
         <div class="sd-center-tabs" role="tablist" aria-label="Rack canvas views">
@@ -168,17 +170,17 @@ export function renderSectionDesignerMain(state, actions) {
       </div>
       ${subBar}
       <div id="sd-canvas-stage" class="sd-canvas-stage ${measureActive ? 'measure-cursor' : ''}">${canvasSvg}</div>
-      ${planStatus?`<p class="sd-plan-status" role="status">${esc(planStatus)}</p>`:''}
+      <details class="sd-lower-panel" data-n3-section="section-results"><summary>Results, diagnostics &amp; linked studies · ${esc(diagStatus)}</summary><div class="sd-lower-scroll">${planStatus?`<p class="sd-plan-status" role="status">${esc(planStatus)}</p>`:''}
       ${diagBanner}${actualBanner}
       ${renderBottomSplit(viewState, layoutResult)}
       ${selectedFact ? `<div class="section-handoffs">${selectedFact}</div>` : ''}
-      <details class="sd-struct-card solver-disclosure" data-n3-section="section-handoff"><summary>Linked studies and design proposals</summary>${renderDesignNavigation(state,sd.selectedLineId,'BASE')}</details>
+      <details class="sd-struct-card solver-disclosure" data-n3-section="section-handoff"><summary>Linked studies and design proposals</summary>${renderDesignNavigation(state,sd.selectedLineId,'BASE')}</details></div></details>
     </div>
     ${renderPlanViewDock(viewState, layoutResult, preview)}
   </div>`;
 
   displayedSections.set(state, { owner:sd, viewState, layoutResult, preview });
-  bindSectionCatalogRetry(target, actions.retrySectionCatalog);
+  bindSectionCatalogRetry(target, actions.retrySectionCatalog);restoreSectionScroll(target,savedScroll);
   const workbench = target.querySelector?.('.sd-workbench');
   if (workbench) {
     bindDockEvents(workbench, sd, dbOptions, actions, layoutResult);
@@ -207,7 +209,6 @@ export function renderSectionDesignerMain(state, actions) {
     }
   }
 }
-
 function selectedLineFactBar(selectedId, layoutResult) {
   const item = (layoutResult?.layout || []).find((l) => l.id === selectedId && !l.isFutureSlot);
   if (!item) return '';
@@ -238,7 +239,6 @@ function bindStripEvents(host, state, actions) {
     dispatch({ type: 'RUN_LOOP_NESTING' });
     requestAnimationFrame(() => focusSolverTarget(document.getElementById('module-stage'), 'sd-preview'));
   });
-
 }
 
 function bindDockEvents(root, sd, dbOptions, actions) {

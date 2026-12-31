@@ -89,3 +89,17 @@ test('invalid frequency limit or factor cannot promote a rack screen',()=>{
  for(const rackMinFrequencyHz of [-1,0,null]){const r=solveRack({...b,globals:{...b.globals,rackMinFrequencyHz}});assert.equal(r.globalStatus,'PARTIAL');assert.equal(r.rows[0].freq,base.rows[0].freq);assert.ok(r.rows[0].errors.some(e=>e.includes('Minimum estimated frequency')));}
  for(const freqFactorC of [-1,0,null]){const r=solveRack({...b,globals:{...b.globals,freqFactorC}});assert.equal(r.globalStatus,'PARTIAL');assert.equal(r.rows[0].freq,null);assert.ok(r.rows[0].errors.some(e=>e.includes('Natural frequency factor')));}
 });
+
+import {screeningSchematic} from '../pipetools/js/bundle/screeningSchematic.js';
+test('screening drawing follows entered geometry, units, signed loads and restraint policy',()=>{
+ const base={legA_ft:10,legB_ft:20,load_lbf:-100,w_lbf_ft:25,restraintPolicy:'FREE_EXPANSION'};
+ const cant=screeningSchematic(base,'SI','CANTILEVER_END_LOAD',true);
+ assert.match(cant,/Fixed–free cantilever/);assert.match(cant,/Span L = 6.096 m/);assert.match(cant,/P = -444.82 N/);
+ assert.match(cant,/M278,122v-28/); // negative force reverses the displayed arrow, not the result
+ const simple=screeningSchematic(base,'Imperial','SIMPLE_SPAN_DISTRIBUTED',true);
+ assert.match(simple,/Uniform load w = 25 lbf\/ft/);assert.match(simple,/Roller \(ideal\)/);
+ const z=screeningSchematic(base,'SI','Z_SHAPE',true);
+ assert.match(z,/M40,139H166V66H272/);assert.match(z,/start datum only/);assert.doesNotMatch(z,/Both ends anchored/);
+ const invalid=screeningSchematic({...base,legB_ft:-1},'SI','L_SHAPE',true);
+ assert.match(invalid,/Geometry unavailable/);assert.doesNotMatch(invalid,/class="model-line"/);
+});

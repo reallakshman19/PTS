@@ -68,6 +68,7 @@ export function bindSpanLayout(host,view,analysis,renderCases,renderVibration=()
   const root=host.querySelector?.('[data-span-workstation]');if(!root)return;
   const $=sel=>root.querySelector(sel),all=sel=>[...root.querySelectorAll(sel)],on=(sel,event,fn)=>$(sel)?.addEventListener(event,fn);
   const mobile=()=>typeof matchMedia==='function'&&matchMedia('(max-width: 760px)').matches;
+  const compact=()=>typeof matchMedia==='function'&&matchMedia('(max-height: 820px), (max-width: 1100px)').matches;
   const allowed=(kind,id)=>view.mode!=='sizing'||kind==='mode'||(kind==='editor'?['pipe','advanced']:['formula','diagnostics']).includes(id);
   const toggle=(kind,id,items)=>{
     if(!valid(items,id)||!allowed(kind,id))return;
@@ -97,13 +98,20 @@ export function bindSpanLayout(host,view,analysis,renderCases,renderVibration=()
   }
   const syncDrawers=()=>{
     root.dataset.inputCollapsed=String(view.inputCollapsed);
-    root.dataset.mobileInputs=String(view.mobileInputs);root.dataset.mobileResults=String(view.mobileResults);root.dataset.resultsCollapsed=String(!!view.resultsCollapsed);
-    for(const [id,open] of [['input',mobile()?view.mobileInputs:!view.inputCollapsed],['results',mobile()?view.mobileResults:!view.resultsCollapsed]]){
+    const collapsed=view.resultsCollapsed??compact();
+    root.dataset.mobileInputs=String(view.mobileInputs);root.dataset.mobileResults=String(view.mobileResults);root.dataset.resultsCollapsed=String(collapsed);
+    for(const [id,open] of [['input',mobile()?view.mobileInputs:!view.inputCollapsed],['results',mobile()?view.mobileResults:!collapsed]]){
       const b=$('#span-'+id+'-toggle');b.setAttribute('aria-expanded',String(open));b.textContent=open?'Collapse':'Expand';
     }
   };
+  const syncGoverning=()=>{
+    const collapsed=view.governingCollapsed??(mobile()||compact()),button=$('#span-governing-toggle'),grid=$('#span-governing-metrics');
+    if(button&&grid){grid.hidden=collapsed;button.setAttribute('aria-expanded',String(!collapsed));button.textContent=collapsed?'Show metrics':'Collapse';}
+  };
+  syncGoverning();on('#span-governing-toggle','click',()=>{view.governingCollapsed=!(view.governingCollapsed??(mobile()||compact()));syncGoverning();});
+  on('#span-governing-evaluate','click',()=>{view.governingCollapsed=false;syncGoverning();});
   syncDrawers();on('#span-input-toggle','click',()=>{if(mobile())view.mobileInputs=!view.mobileInputs;else view.inputCollapsed=!view.inputCollapsed;syncDrawers();});
-  on('#span-results-toggle','click',()=>{if(mobile())view.mobileResults=!view.mobileResults;else view.resultsCollapsed=!view.resultsCollapsed;syncDrawers();});
+  on('#span-results-toggle','click',()=>{if(mobile())view.mobileResults=!view.mobileResults;else view.resultsCollapsed=!(view.resultsCollapsed??compact());syncDrawers();if(compact()&&!mobile()&&!view.resultsCollapsed)$('#span-results-toggle')?.scrollIntoView({block:'nearest'});});
   const reveal=(kind,id,items)=>{if(kind==='editor'){view.inputCollapsed=false;view.mobileInputs=true;}else{view.resultsCollapsed=false;view.mobileResults=true;}syncDrawers();toggle(kind,id,items);};
   const diagnostic=()=>{reveal('result','diagnostics',results);$('#span-result-diagnostics')?.scrollIntoView({block:'nearest'});};
   on('#span-diagnostic-shortcut','click',diagnostic);all('[data-span-open-diagnostics]').forEach(b=>b.addEventListener('click',diagnostic));
@@ -160,7 +168,7 @@ export function bindSpanLayout(host,view,analysis,renderCases,renderVibration=()
   }
   // Preserve expanded input sections and scroll on engineering rerenders; no solver invocation for UI-only navigation.
   all('.span-optional').forEach((el,i)=>{const key=el.closest('[data-span-editor-panel]')?.dataset.spanEditorPanel+':'+i;el.open=view.details.has(key);el.addEventListener('toggle',()=>{el.open?view.details.add(key):view.details.delete(key);});});
-  let wasMobile=mobile();const responsive=()=>{const next=mobile();if(next===wasMobile)return;wasMobile=next;syncDrawers();if(!view.diagramExplicit)chooseDiagram('momentNmm');};
+  let wasMobile=mobile(),wasCompact=compact();const responsive=()=>{const next=mobile(),nextCompact=compact();if(next===wasMobile&&nextCompact===wasCompact)return;wasMobile=next;wasCompact=nextCompact;syncDrawers();syncGoverning();if(!view.diagramExplicit)chooseDiagram('momentNmm');};
   if(typeof ResizeObserver==='function'){view.resizeObserver?.disconnect();const observer=new ResizeObserver(()=>{if(!root.isConnected){observer.disconnect();return;}responsive();applyFit();});view.resizeObserver=observer;observer.observe(root);if(viewport)observer.observe(viewport);}
   for(const [key,sel] of [['main','.span-scroll'],['input','.span-input-body'],['results','.span-result-body']]){const sc=$(sel);if(sc){sc.scrollTop=view.scroll[key]??0;sc.addEventListener('scroll',()=>{view.scroll[key]=sc.scrollTop;},{passive:true});}}
   for(const frame of all('[data-formula-trace-frame]')){for(const evt of ['selectstart','copy','cut'])frame.addEventListener(evt,e=>e.preventDefault());}

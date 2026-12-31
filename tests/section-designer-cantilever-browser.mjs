@@ -18,7 +18,10 @@ page.on('pageerror', error => errors.push(error.message));
 const expected = cantileverReference();
 const section = '#sd-section-svg', plan = '#sd-loop-plan-svg';
 const at = selector => page.locator(selector).first();
-const click = selector => at(selector).click();
+const click = async selector => {
+  if (selector.startsWith('[data-sd-bottom-tab=') && !(await at(selector).isVisible())) await at('.sd-lower-panel > summary').click();
+  return at(selector).click();
+};
 const near = (actual, value, tolerance = 0.005) =>
   assert.ok(Number.isFinite(actual) && Math.abs(actual - value) < tolerance, `Expected ${value}, received ${actual}`);
 const number = async (selector, attr) => {

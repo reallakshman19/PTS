@@ -6,6 +6,7 @@ import {materialList,materialProblems} from './bundleProperties.js';
 import {fieldIssue} from './bundlePropertyOptions.js';
 import {renderLinkedRackStatic} from './linkedRackStatic.js';
 import {screeningMethodOptions} from './screeningMethodOptions.js';
+import {screeningSchematic} from './screeningSchematic.js';
 import { resolveRackLineSection } from '../../../src/engine/props/catalogBridge.js';
 import { toBundleHandoff } from '../handoff/pipeHandoff.js';
 import { circularSection } from '../../../src/engine/props/sectionProps.js';
@@ -155,7 +156,7 @@ export function renderScreening2dSubView(bState, sdState = {},assets={},linked=n
     return `<label>${label} (${unit})<input id="screening-${field}" type="number" step="any" data-scr-field="${field}" value="${esc(value)}" placeholder="${esc(placeholder)}"></label>`;
   };
   const loadField = mode === 'CANTILEVER_END_LOAD' ? numberField('load_lbf', 'Point load') : numberField('w_lbf_ft', 'Distributed load');
-  return `<div class="solver-split">
+  return `<div class="solver-split analysis-model-grid">
     <section class="bundle-card" id="solver-inputs" tabindex="-1">
       <div class="bundle-card-head"><h3>Screening inputs</h3></div>
       <div class="bundle-form-grid"><label>Calculation method<select data-scr-field="mode">${screeningMethodOptions(mode,sdState.lines?.length)}</select></label></div>
@@ -175,6 +176,7 @@ export function renderScreening2dSubView(bState, sdState = {},assets={},linked=n
       </details>
     </section>
     <div class="solver-stack">
+      ${screeningSchematic(scr,units,mode,knownMode)}
       <section class="bundle-card solver-result" id="solver-results" tabindex="-1">
         <div class="bundle-card-head"><h3>Screening results</h3><span role="status" class="bundle-status-pill ${status === 'PASSED' ? 'pass' : status === 'FAILED' || !calculated ? 'fail' : ''}">${esc(status)}</span></div>
         ${calculated ? `<p class="solver-result-basis">Method used · ${esc(methods)}</p><p class="solver-result-basis">Stress assessment · ${assessment}</p>${metrics(output.filter(([key]) => principal.has(key)).map(readout))}` : ''}

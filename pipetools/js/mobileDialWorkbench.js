@@ -39,6 +39,8 @@ export function syncMobileDialWorkbench(state, actions, root = document) {
   if (!shell) return;
   const isDb = state?.activeModule === 'PipeSpec DB';
   shell.dataset.mobileDialUi = isDb ? 'true' : 'false';
+  const previousModule=shell.dataset.mobileModuleOwner;
+  shell.dataset.mobileModuleOwner=state?.activeModule??'';
   latestCtx = { state, actions, root };
   watchMobileBreakpoint(shell, () => {
     const { state, actions, root } = latestCtx;
@@ -48,7 +50,7 @@ export function syncMobileDialWorkbench(state, actions, root = document) {
     if (state.activeModule === 'PipeSpec DB' || state.activeModule === '3D Iso Draw') actions?.rerender?.(true);
   });
   syncStageBar(state, root, shell);
-  if (!isDb && state?.activeModule !== '3D Iso Draw') shell.dataset.mobileModulesOpen = 'false';
+  if (!isDb && state?.activeModule !== '3D Iso Draw' && previousModule!==state?.activeModule) shell.dataset.mobileModulesOpen = 'false';
   syncModuleTrigger(state, root, shell);
   if (!isDb || !isMobile()) return;
   const comp = String(state?.filters?.component ?? 'VALVE').toUpperCase();
@@ -63,7 +65,8 @@ export function syncMobileDialWorkbench(state, actions, root = document) {
 function syncModuleTrigger(state, root, shell) {
   const btn = root.getElementById?.('mobile-module-trigger');
   if (!btn) return;
-  const label = state?.activeModule === 'PipeSpec DB' ? 'Spec DB' : (state?.activeModule ?? 'Spec DB');
+  const display={'PipeSpec DB':'Spec DB','Pipe Span':'Support Span','2D Bundle Calc':'Analysis','3D Stress & Network':'3D Network'};
+  const label = display[state?.activeModule] ?? state?.activeModule ?? 'Spec DB';
   const open = shell.dataset.mobileModulesOpen === 'true';
   btn.textContent = `${label} ${open ? '▴' : '▾'}`;
   btn.setAttribute('aria-expanded', String(open));

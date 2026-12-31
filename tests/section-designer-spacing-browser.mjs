@@ -16,7 +16,10 @@ page.on('pageerror', error => errors.push(error.message));
 
 const section = '#sd-section-svg', svgPlan = '#sd-loop-plan-svg';
 const at = selector => page.locator(selector).first();
-const click = selector => at(selector).click();
+const click = async selector => {
+  if (selector.startsWith('[data-sd-bottom-tab=') && !(await at(selector).isVisible())) await at('.sd-lower-panel > summary').click();
+  return at(selector).click();
+};
 const near = (actual, value, tolerance = 0.005) =>
   assert.ok(Number.isFinite(actual) && Math.abs(actual - value) < tolerance, `Expected ${value}, received ${actual}`);
 const pair = rows => rows.find(r => (r.leftId ?? r.a) === 'L1' && (r.rightId ?? r.b) === 'L2');

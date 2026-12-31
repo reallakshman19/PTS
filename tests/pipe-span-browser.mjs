@@ -1,3 +1,4 @@
+import {exerciseCompactSpanLayout} from './pipe-span-compact-layout-browser.mjs';
 import {captureProfessionalBenchmarks} from './pipe-span-benchmark-browser.mjs';
 import {exerciseRevisionComparison} from './pipe-span-revision-browser.mjs';
 import {exerciseSpanWorker} from './pipe-span-worker-browser.mjs';
@@ -39,6 +40,7 @@ const openMenu=async id=>{const el=page.locator('#span-'+id+'-menu');if(!(await 
 try{
   console.log('Browser profile:',profile);
   await page.goto('http://127.0.0.1:'+server.address().port+'/pipetools/index.html?fresh=1');
+  await exerciseCompactSpanLayout(page,workspace);
   await page.locator('[data-module="Pipe Span"]').click();
   await drawing.waitFor({state:'visible',timeout:30000});
   await page.waitForFunction(()=>Number(document.querySelector('#span-geometrySource')?.dataset.catalogCount)>0,null,{timeout:30000});

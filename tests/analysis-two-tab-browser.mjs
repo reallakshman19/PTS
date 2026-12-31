@@ -16,8 +16,9 @@ const close=page.getByRole('button',{name:'Close Batch Rack'});
 const summary=page.locator('.analysis-rack-summary tbody tr');
 const shot=async(name)=>{if(process.env.ANALYSIS_SCREENSHOT_DIR)await page.screenshot({path:process.env.ANALYSIS_SCREENSHOT_DIR+'/'+name+'.png'});};
 const checkModelGrid=async()=>{
- const inputs=await page.locator('#solver-inputs').boundingBox(),drawing=await page.locator('#solver-drawing').boundingBox(),results=await page.locator('#solver-results').boundingBox();
- assert.ok(inputs.x<drawing.x&&drawing.x<results.x,'desktop input / drawing / result columns');
+ await page.waitForFunction(()=>['solver-inputs','solver-drawing','solver-results'].every(id=>document.getElementById(id)?.getBoundingClientRect().width>0));
+ const [inputs,drawing,results]=await page.evaluate(()=>['solver-inputs','solver-drawing','solver-results'].map(id=>document.getElementById(id).getBoundingClientRect().toJSON()));
+ assert.ok(inputs.x<drawing.x&&Math.abs(drawing.x-results.x)<2&&drawing.y<results.y,'desktop inputs beside a wide drawing with results directly below');
  assert.ok(drawing.width>=300&&drawing.height>=300,'drawing must be a primary workspace panel');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'no document overflow');
 };
@@ -29,6 +30,12 @@ try{
  await page.locator('#canvas-loop[data-bundle-canvas-ready="true"]').waitFor();
  await checkModelGrid();await shot('modern-2d-dark');
  await page.getByLabel('2D calculation',{exact:true}).selectOption('screening2d');await active('screening2d');
+ const calc=page.locator('[data-scr-field="mode"]');
+ for(const [mode,phrase] of [['L_SHAPE','thermal centerline'],['Z_SHAPE','thermal centerline'],['CANTILEVER_END_LOAD','Fixed–free cantilever'],['SIMPLE_SPAN_DISTRIBUTED','Simply supported beam']]){
+  await calc.selectOption(mode);await page.waitForFunction(phrase=>document.querySelector('.screening-schematic')?.getAttribute('aria-label').includes(phrase),phrase);
+  await checkModelGrid();
+ }
+ await calc.selectOption('L_SHAPE');
  await launch.click();await popup.waitFor();
  await page.locator('#canvas-rack-section[data-bundle-canvas-ready="true"]').waitFor();
  await page.locator('#canvas-rack-plan[data-bundle-canvas-ready="true"]').waitFor();
