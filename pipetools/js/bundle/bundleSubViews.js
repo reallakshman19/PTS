@@ -6,7 +6,8 @@ import { parseNps } from '../../../src/engine/props/catalogBridge.js';
 import { materialList, sortedNpsList, unitLabels, rackAllowableDisplay, windMagnitudeIssue } from './bundleMath.js';
 import { esc, fieldset, intFmt, kv, metrics, num, opts } from './bundleForm.js';
 import { renderRackEditors } from './rackInputView.js';
-import { renderSimpleLegEditor, simpleHeaderFields, simpleNodeFields } from './simpleInputView.js';
+import { renderSimpleLegTabs, simpleHeaderFields, simpleNodeFields } from './simpleInputView.js';
+import {activeSimpleLegId,simpleLegDescriptors} from './simpleLegPresentation.js';
 import { solverLink } from '../common/solverNavigation.js';
 import { renderSolverDiagnostics } from '../common/solverDiagnostics.js';
 import { bundleMaterialChoices, bundleScheduleChoices, fieldIssue } from './bundlePropertyOptions.js';
@@ -168,10 +169,10 @@ export function renderSimpSubView(state, solved) {
   const assessment=legResults.some(row=>row.status==='FAIL')?'exceeds allowable'
     :legResults.length&&legResults.every(row=>row.status==='PASS')?'within allowable':'unassessed';
   const tone = solved.valid && solved.pass ? 'pass' : ['INVALID', 'SCREEN EXCEEDS LIMIT', 'UNAVAILABLE'].includes(status) ? 'fail' : '';
-  const legs = state.simpSegments.map((seg, index) => renderSimpleLegEditor(seg, h, state.pipeCatalogRows, u.lenLg, solved.rows?.[index], u, index, state.simpSegments.length));
-  return `<div class="solver-split analysis-model-grid">
+  const activeLeg=simpleLegDescriptors(state).find(leg=>leg.id===activeSimpleLegId(state));
+  return `<div class="solver-split analysis-model-grid simp-model-grid">
     <section class="bundle-card" id="solver-inputs" tabindex="-1">
-      <div class="bundle-card-head"><h3>Route legs</h3><button class="solver-primary" type="button" id="simp_btn_add_seg">Add leg</button></div>
+      <div class="bundle-card-head"><h3>Route settings</h3><a href="#simple-route-legs" data-solver-target="simple-route-legs">Edit legs</a></div>
       ${renderBundleInputReview(state,'simp')}
       <details class="solver-disclosure" data-n3-section="simple-pipe-defaults"><summary>Route settings · NPS ${esc(h.nps || '—')} · Sch ${esc(h.sch || '—')}</summary>
         ${fieldset('Pipe and thermal inputs', `
@@ -188,10 +189,12 @@ export function renderSimpSubView(state, solved) {
         <details class="solver-disclosure" data-n3-section="simple-loads" id="simple-terminal-loads" tabindex="-1"><summary>Loads, mass and equipment movement</summary>${simpleHeaderFields(h)}${simpleNodeFields(h,'start')}${simpleNodeFields(h,'end')}</details>
         <label>Static method<select data-simp-field="staticAnalysisMethod">${staticMethodOptions(h.staticAnalysisMethod,state.advancedMethods)}</select></label>
       </details>
-      ${legs.join('') || '<p>Add a leg with a direction and length to start the route.</p>'}
     </section>
+    <div class="simp-route-workbench">
+      <section class="bundle-canvas-wrap" id="solver-drawing" tabindex="-1"><div class="bundle-canvas-bar"><h3>Isometric route</h3><span class="simp-active-route" role="status" data-simple-leg-selection>${activeLeg?esc(activeLeg.tag+' · '+activeLeg.axis+' · '+activeLeg.len+' '+activeLeg.unit):'No leg selected'}</span><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-simp-3d">Reset view</button></div></div><canvas id="canvas-simp-3d" aria-label="Isometric route; click a leg to select its corresponding editor"></canvas></section>
+      ${renderSimpleLegTabs(state,solved,u)}
+    </div>
     <div class="solver-stack">
-      <section class="bundle-canvas-wrap" id="solver-drawing" tabindex="-1"><div class="bundle-canvas-bar"><h3>Isometric route</h3><div class="source-svg-tools"><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="detail-icon-btn" type="button" data-rack-zoom="zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-out" title="Decrease text size" aria-label="Decrease text size">F−</button><button class="detail-icon-btn" type="button" data-rack-zoom="font-in" title="Increase text size" aria-label="Increase text size">F+</button><button class="detail-icon-btn" type="button" data-canvas-reset="canvas-simp-3d">Reset view</button></div></div><canvas id="canvas-simp-3d" aria-label="Isometric view of connected route"></canvas></section>
       <section class="bundle-card solver-result" id="solver-results" tabindex="-1">
         <div class="bundle-card-head"><h3>Route screening results</h3><span class="bundle-status-pill ${tone}" id="simp_out_status" role="status">${esc(status)}</span></div>
         ${solved.valid?`<p class="solver-result-basis">Connected Frame · Method used · ${esc(staticMethodLabel(solved.methodId))} · Stress ${assessment}</p>`:''}

@@ -10,6 +10,7 @@ const browser=await chromium.launch({headless:true,...(local?{executablePath:loc
 const page=await browser.newPage({viewport:{width:1440,height:900}}),receipts=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
 const near=(a,b)=>assert.ok(Math.abs(a-b)<Math.max(1,Math.abs(b))*1e-8,`${a} != ${b}`);
 async function check(label,id,d,t,imperial=false){
+ const review=page.locator('details[data-n3-section^="bundle-input-review-"]').first();await review.waitFor();if(!(await review.evaluate(el=>el.open)))await review.locator(':scope > summary').click();
  const loc=page.locator('[data-resolved-section]').filter({hasText:label}).first();await loc.waitFor({state:'visible'});
  await page.waitForFunction(({label,imperial})=>Array.from(document.querySelectorAll('[data-resolved-section]')).some(el=>el.dataset.resolvedSection.includes(label)&&el.textContent.includes(imperial?'in⁴':'mm⁴')),{label,imperial});
  const text=await loc.innerText();assert.ok(text.includes(id),text);
@@ -38,7 +39,7 @@ try{
  assert.ok(opt);await sel.selectOption(opt);await page.waitForFunction(()=>document.querySelector('[data-resolved-section="Loop"]')?.textContent.includes('Wall 10.97 mm'));
  await check('Loop','PIPE|NPS6|SCH80',168.3,10.97);assert.match(await page.locator('.handoff-banner').innerText(),/transfer history/);
  await page.locator('[data-bundle-unit-toggle]').click();await check('Loop','PIPE|NPS6|SCH80',168.3,10.97,true);await page.locator('[data-bundle-unit-toggle]').click();await check('Loop','PIPE|NPS6|SCH80',168.3,10.97);
- await page.reload();await page.locator('[data-resolved-section="Loop"]').waitFor();await check('Loop','PIPE|NPS6|SCH80',168.3,10.97);
+ await page.reload();await page.locator('[data-resolved-section="Loop"]').waitFor({state:'attached'});await check('Loop','PIPE|NPS6|SCH80',168.3,10.97);
  await selectAnalysisTool(page,'rack');await page.locator('[data-bundle-active="rack"]').waitFor();await check('Rack line','PIPE|NPS6|SCH40',168.3,7.11);
  await page.locator('[data-bundle-resolved-sections]').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,'rack-preserved.png')});
  await page.locator('[data-bundle-clear-handoff]').click();await page.locator('.handoff-banner').waitFor({state:'detached'});await check('Rack line','PIPE|NPS6|SCH40',168.3,7.11);
