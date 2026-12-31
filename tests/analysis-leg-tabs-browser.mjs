@@ -9,7 +9,7 @@ const {server,port}=await startStaticServer(process.env.ANALYSIS_SITE_ROOT);
 const browser=await chromium.launch({headless:true,...(process.env.ANALYSIS_CHROMIUM_PATH?{executablePath:process.env.ANALYSIS_CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']}: {})});
 const results=[];
 try {
- for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+ for(const viewport of [{width:1440,height:900},{width:1280,height:800},{width:390,height:844}]){
   const p=await browser.newPage({viewport,hasTouch:viewport.width<500});
   p.setDefaultTimeout(30000);const errors=[];p.on('pageerror',e=>errors.push(e.message));
   const shot=n=>p.screenshot({path:path.join(evidence,`leg-tabs-${viewport.width}-${n}.png`)});

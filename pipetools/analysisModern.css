@@ -227,3 +227,10 @@
 [data-solver-workspace] [data-bundle-active="simp"] .simp-leg-tabs button[aria-selected="true"] {
   background:var(--solver-accent);color:var(--solver-on-accent);border-color:var(--solver-accent);
 }
+/* Retain the established desktop drawing footprint when the leg editor moves
+   under it. Compact/mobile keeps its separate height rule. */
+@media(min-width:920px) {
+ [data-bundle-active="simp"] .simp-route-workbench #solver-drawing {
+   grid-template-rows:auto clamp(270px,30vh,300px);
+ }
+}
