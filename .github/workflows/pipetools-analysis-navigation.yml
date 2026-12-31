@@ -29,6 +29,7 @@ jobs:
           ANALYSIS_SCREENSHOT_DIR: analysis-screenshots
           NETWORK_EVIDENCE_DIR: analysis-screenshots/network
           REPORT_EVIDENCE_DIR: analysis-screenshots/reports
+          SETTINGS_EVIDENCE_DIR: analysis-screenshots/settings
         run: |
           mkdir -p analysis-screenshots
           node tests/analysis-two-tab-browser.mjs
@@ -37,6 +38,7 @@ jobs:
           node tests/alpha-mobile-nav-browser.mjs
           node tests/alpha-report-scope-browser.mjs
           node tests/report-tab6-walkthrough-browser.mjs
+          node tests/settings-tab7-walkthrough-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

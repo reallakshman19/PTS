@@ -26,7 +26,7 @@ export function renderSettingsMain(state, actions = {}, host = document.getEleme
       ${appearanceCard(settings)}
       ${bundleDefaultsCard(settings)}
       ${pipeSpanDefaultsCard(settings)}
-      ${svgAndDbCard(offsetEntries, dbSummary)}
+      ${svgAndDbCard(offsetEntries, dbSummary, host.dataset.offsetStatus)}
     </div>
   </div>`;
 
@@ -92,7 +92,7 @@ function pipeSpanDefaultsCard(settings) {
   </section>`;
 }
 
-function svgAndDbCard(offsetEntries, dbSummary) {
+function svgAndDbCard(offsetEntries, dbSummary, status) {
   const offsetRows = offsetEntries.length
     ? offsetEntries.map(([code, off]) => `<div class="bundle-kv-row"><span>${esc(code)}</span><strong>zoom ${Math.round((off.scale || 1) * 100)}% · pan ${esc(off.panX)},${esc(off.panY)}</strong></div>`).join('')
     : '<p class="muted">No local Fix Offset overrides saved in browser storage.</p>';
@@ -109,7 +109,7 @@ function svgAndDbCard(offsetEntries, dbSummary) {
       </div>
     </div>
     <div>${offsetRows}</div>
-    <p class="muted" id="settings-status-msg" role="status" aria-live="polite">Drawing views are stored locally in browser.</p>
+    <p class="muted" id="settings-status-msg" role="status" aria-live="polite">${esc(status??"Drawing views are stored locally in browser.")}</p>
   </section>`;
 }
 
@@ -140,6 +140,7 @@ function bindSettingsEvents(host, actions, offsetsPayload, settings) {
     actions.updateSettings?.(patch);
   });
   host.querySelector('#settings-reset-btn')?.addEventListener('click', () => {
+    if(!globalThis.confirm('Restore factory preferences and numeric defaults? Existing engineering inputs will be retained.'+(dirty()?' Unsaved defaults will be discarded.':'')))return;
     notice('Factory preferences restored; existing engineering inputs retained.');
     actions.resetSettings?.();
   });
@@ -160,8 +161,10 @@ function bindSettingsEvents(host, actions, offsetsPayload, settings) {
   });
   host.querySelector('#settings-download-offsets')?.addEventListener('click',()=>{if(triggerFileDownload('pipetools-svg-offsets.json',JSON.stringify(offsetsPayload,null,2),'application/json'))setMsg(host,'Local SVG offset overrides JSON downloaded.');});
   host.querySelector('#settings-clear-offsets')?.addEventListener('click', () => {
-    globalThis.localStorage?.removeItem?.('pipetools.dxf.sourceSvgOffsets.v1');
-    actions.rerender?.();
+    const count=Object.keys(offsetsPayload.offsets??{}).length;
+    if(!count||!globalThis.confirm('Clear '+count+' locally saved drawing calibration override(s)? Committed defaults and engineering inputs are retained. Download the offsets JSON first if you need a backup.'))return;
+    try{globalThis.localStorage.removeItem('pipetools.dxf.sourceSvgOffsets.v1');host.dataset.offsetStatus='Cleared '+count+' local calibration override(s).';actions.rerender?.();}
+    catch{setMsg(host,'Unable to clear local calibration overrides. No deletion confirmed.');}
   });
 }
 
