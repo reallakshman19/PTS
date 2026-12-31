@@ -77,7 +77,7 @@ const actions = {
   },
   setFilter(key, value) {
     searchController.cancelPending();
-    if (key === 'component') { if(value!=='SUPPORT')void setComponent(value); return; }
+    if (key === 'component') { void setComponent(value); return; }
     if (!state.loadingComponent) ++loadToken;
     if (pipeSpecState.searchQuery) {
       pipeSpecState = reducePipeSpecState(pipeSpecState, { type: 'CLEAR_SEARCH' });
@@ -285,7 +285,7 @@ function applyFilters() {
 }
 function syncStateFromPipeSpec() {
   state.filters = { ...pipeSpecState.filters, valveType: pipeSpecState.filters.subtype };
-  state.search = pipeSpecState.searchQuery ? { query: pipeSpecState.searchQuery, chips: pipeSpecState.searchChips, facets: pipeSpecState.searchFacets, globalCount: pipeSpecState.globalCount, matchType: pipeSpecState.matchType ?? 'none', warnings: pipeSpecState.parsedSearch?.warnings ?? [] } : null;
+  state.search = pipeSpecState.searchQuery ? { query: pipeSpecState.searchQuery, chips: pipeSpecState.searchChips, facets: pipeSpecState.searchFacets, globalCount: pipeSpecState.globalCount, matchType: pipeSpecState.matchType ?? 'none', warnings: pipeSpecState.parsedSearch?.warnings ?? [], unsupportedFamily:pipeSpecState.parsedSearch?.unsupportedFamily??null } : null;
   state.selectedId = pipeSpecState.selectedRowId;
   state.selectedRow = selectedRowForId(state.rows, pipeSpecState.selectedRowId);
 }

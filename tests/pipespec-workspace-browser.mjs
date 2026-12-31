@@ -144,7 +144,7 @@ try{
  }
  await verifyIdentity(['RETURN 180 LR','NPS 1/2','SCH 10','BUTTWELD']);
  assert.ok((await page.locator('#inspector-body').textContent()).includes('RETURN_180_LR'));
- assert.match(await page.locator('#db-health-chip').textContent(),/DXF 14633\/14967/);
+ assert.match(await page.locator('#db-health-chip').textContent(),/DXF 14734\/15068/);
  assert.ok((await page.locator('[data-db-coverage-scope]').textContent()).includes('not all original source combinations or engineering completeness'));
  if(await page.locator('#inspector-body .detail-provenance').getAttribute('open')===null)await page.locator('#inspector-body .detail-provenance summary').click();
  const overlaps=await page.locator('#inspector-body .detail-row').evaluateAll(nodes=>{const visible=nodes.filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height>0);return visible.slice(1).filter((n,i)=>n.getBoundingClientRect().top<visible[i].getBoundingClientRect().bottom-1).length;});
@@ -270,8 +270,8 @@ try{
  await page.screenshot({path:path.join(out,'WN-RF-callout-stable.png')});
  await page.locator('[data-clear-filters]').click();
 
- assert.ok(await page.locator('#dashboard-zone .card-btn[data-card="SUPPORT"]').isDisabled());
- assert.ok(await page.locator('#db-health-chip [data-card="SUPPORT"]').isDisabled());
+ assert.ok(await page.locator('#dashboard-zone .card-btn[data-card="SUPPORT"]').isEnabled());
+ assert.ok(await page.locator('#db-health-chip [data-card="SUPPORT"]').isEnabled());
  const families=['PIPE','VALVE','FLANGE','FITTING','GASKET','LINE_BLANK','REDUCER','OLET'];
  for(const family of families){
   await page.locator('.card-btn[data-group="component"][data-card="'+family+'"]').click();

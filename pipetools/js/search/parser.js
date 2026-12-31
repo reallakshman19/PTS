@@ -10,6 +10,13 @@ const CLASS_VALUES = new Set(['150','300','400','600','900','1500','2500','2000'
 export function parseEngineeringSearch(query) {
   const normalized = normalizeQuery(query);
   let parsed = { raw: String(query ?? ''), normalized, filters: {}, tokens: tokenizeQuery(query), warnings: [], unmatched: [] };
+  // No standalone boltset master exists. Do not return valve/flange candidates
+  // as exact boltsets. Flange records expose connection bolting fields only.
+  if(/\b(?:BOLT\s*SETS?|BOLTING|STUD\s*BOLTS?)\b/.test(normalized)){
+    parsed.unsupportedFamily='BOLTSET';
+    parsed.warnings.push('Standalone boltset catalogue unavailable. Browse FLANGE by size, class and facing for source bolt count, PCD and nominal bolt size; this is not a boltset code or assembly.');
+    return parsed;
+  }
   let remaining = normalized;
   const consume = (re, fn) => { remaining = remaining.replace(re, (...args) => { fn(...args); return ' '; }).replace(/\s+/g,' ').trim(); };
   const set = (key, value) => {

@@ -28,8 +28,7 @@ export function syncMobileComponentRibbon(state, familyList = [], actions, root 
   host.innerHTML = familyList.map((item) => {
     const key = String(item.family ?? '').toUpperCase();
     const isCurrent = key === active;
-    const disabled = key === 'SUPPORT' ? 'disabled aria-disabled="true" title="Support tab disabled"' : '';
-    return `<button type="button" class="mobile-ribbon-btn ${isCurrent ? 'active' : ''}" data-group="component" data-card="${esc(key)}" ${disabled}>${iconSvg(key)}<span>${esc(item.label)}</span><small>${esc(item.rowCount ?? 0)}</small></button>`;
+    return `<button type="button" class="mobile-ribbon-btn ${isCurrent ? 'active' : ''}" data-group="component" data-card="${esc(key)}">${iconSvg(key)}<span>${esc(item.label)}</span><small>${esc(item.rowCount ?? 0)}</small></button>`;
   }).join('');
   host.querySelectorAll('[data-card]').forEach((b) => { b.onclick = () => actions?.setFilter?.(b.dataset.group, b.dataset.card); });
 }

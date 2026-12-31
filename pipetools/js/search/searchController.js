@@ -52,7 +52,7 @@ export function removeFacetFromQuery(currentQuery, facetKey) {
 }
 
 export function createSearchController(ctx) {
-  let timer, previousBrowsableFamily;
+  let timer;
   const { state, getPipeSpecState, setPipeSpecState, getLoadToken, bumpLoadToken, runPipeSpecSearch, applySearchResultToState, reducePipeSpecState, applyFilters, loadFamilyRows, syncStateFromPipeSpec, requestRender, persistSession } = ctx;
 
   async function executeSearch(rawQuery, switchTab = false) {
@@ -63,8 +63,7 @@ export function createSearchController(ctx) {
     if (input && input.value.trim() !== query) input.value = query;
 
     if (!query) {
-      let component = getPipeSpecState().filters.component;
-      if(component==='SUPPORT'&&previousBrowsableFamily){component=previousBrowsableFamily;setPipeSpecState(reducePipeSpecState(getPipeSpecState(),{type:'SET_COMPONENT',value:component}));}
+      const component = getPipeSpecState().filters.component;
       if(component && (state.loadingComponent || state.loadedComponent !== component)) {
         const rows = await loadFamilyRows(component);
         if(token !== getLoadToken())return;
@@ -87,7 +86,6 @@ export function createSearchController(ctx) {
     const pool = indexRows.length ? indexRows : state.allRows;
     const globalRes = runPipeSpecSearch(query, pool, { disableFallback: indexRows.length > 0 });
     const currentFamily=getPipeSpecState().filters.component;
-    if(currentFamily&&currentFamily!=='SUPPORT')previousBrowsableFamily=currentFamily;
     const targetComp = pickTargetComponent(globalRes, state.loadedComponent || currentFamily);
 
     if (targetComp && (targetComp !== state.loadedComponent || state.loadingComponent)) {

@@ -60,6 +60,7 @@ function detailMetadata(row, svgRow, svgKey, settings) {
     ${kv('Source', shortSource(row.source??row.provenance?.source))}
     ${kv('Source row', row.sourceRowNumber??row.sourceRow??row.provenance?.sourceRowNumber??row.provenance?.sourceRow??'—')}
     ${kv('Status', row.dataStatus ?? row.provenance?.dataStatus ?? '—')}
+    ${row.componentType==='SUPPORT'?kv('Engineering scope','PROJECT_DEFAULT only · conceptual dimensions, not manufacturer geometry or qualified capacity.'):''}
     ${settings.showSourceEngineeringStatus===true||showPartial?`<details class="detail-provenance" ${showPartial?'open':''}><summary>Source and engineering status</summary>${engineeringReviewRows(row)}${row.provenance?.notes?kv('Source note',row.provenance.notes):''}</details>`:''}
     ${(row.diagnostics??[]).filter(d=>d.code==='SOURCE_RECONCILIATION').map(d=>kv('Source warning',d.message)).join('')}
     ${facts.filter(f=>f.sourceIssue).map(f=>kv('Source issue',f.label+': '+f.sourceIssue+' (raw '+(f.sourceCell??'—')+')')).join('')}

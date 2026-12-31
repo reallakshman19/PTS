@@ -3,8 +3,8 @@
   "policy": "Direct canonical runtime row provenance; case-only and legacy Database/ aliases resolved; a referenced file is not evidence of complete cell coverage; unit name hints are not proof of equivalence.",
   "summary": {
     "csvFiles": 914,
-    "runtimeRows": 14967,
-    "linkedRows": 14150,
+    "runtimeRows": 15068,
+    "linkedRows": 14251,
     "externalRows": 815,
     "unresolvedRows": 2,
     "projectDefaultRows": 2,
@@ -48,7 +48,7 @@
       "alternateUnitCandidates": 7,
       "unreferencedAuxiliary": 0,
       "unreferencedComponent": 0,
-      "runtimeRows": 586
+      "runtimeRows": 687
     },
     "Flap": {
       "sourceFamily": "FLANGE",
@@ -971,10 +971,10 @@
     {
       "path": "docs/Pipedata/Database/Flan/Flg150.csv",
       "folder": "Flan",
-      "runtimeRows": 82,
+      "runtimeRows": 102,
       "caseAliasRows": 0,
       "families": {
-        "FLANGE": 82
+        "FLANGE": 102
       },
       "sourceFamily": "FLANGE",
       "sourceSubfamily": "ASME_B16_5",
@@ -984,10 +984,10 @@
     {
       "path": "docs/Pipedata/Database/Flan/Flg1500.csv",
       "folder": "Flan",
-      "runtimeRows": 84,
+      "runtimeRows": 91,
       "caseAliasRows": 0,
       "families": {
-        "FLANGE": 84
+        "FLANGE": 91
       },
       "sourceFamily": "FLANGE",
       "sourceSubfamily": "ASME_B16_5",
@@ -1010,10 +1010,10 @@
     {
       "path": "docs/Pipedata/Database/Flan/Flg300.csv",
       "folder": "Flan",
-      "runtimeRows": 86,
+      "runtimeRows": 106,
       "caseAliasRows": 0,
       "families": {
-        "FLANGE": 86
+        "FLANGE": 106
       },
       "sourceFamily": "FLANGE",
       "sourceSubfamily": "ASME_B16_5",
@@ -1023,10 +1023,10 @@
     {
       "path": "docs/Pipedata/Database/Flan/Flg400.csv",
       "folder": "Flan",
-      "runtimeRows": 80,
+      "runtimeRows": 100,
       "caseAliasRows": 0,
       "families": {
-        "FLANGE": 80
+        "FLANGE": 100
       },
       "sourceFamily": "FLANGE",
       "sourceSubfamily": "ASME_B16_5",
@@ -1036,10 +1036,10 @@
     {
       "path": "docs/Pipedata/Database/Flan/Flg600.csv",
       "folder": "Flan",
-      "runtimeRows": 96,
+      "runtimeRows": 111,
       "caseAliasRows": 0,
       "families": {
-        "FLANGE": 96
+        "FLANGE": 111
       },
       "sourceFamily": "FLANGE",
       "sourceSubfamily": "ASME_B16_5",
@@ -1049,10 +1049,10 @@
     {
       "path": "docs/Pipedata/Database/Flan/Flg900.csv",
       "folder": "Flan",
-      "runtimeRows": 84,
+      "runtimeRows": 103,
       "caseAliasRows": 0,
       "families": {
-        "FLANGE": 84
+        "FLANGE": 103
       },
       "sourceFamily": "FLANGE",
       "sourceSubfamily": "ASME_B16_5",

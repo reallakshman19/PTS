@@ -101,7 +101,7 @@ export async function runOwnerUiReview(browser,origin,out){
       await refs.locator(':scope > summary').click();
       if(width<=768)await page.locator('[data-mobile-stage-btn="drawing"]').click();
      }
-     assert.ok(await page.locator((width<=768?'#mobile-component-ribbon':'#dashboard-zone')+' [data-card="SUPPORT"]').isDisabled());
+     assert.ok(await page.locator((width<=768?'#mobile-component-ribbon':'#dashboard-zone')+' [data-card="SUPPORT"]').isEnabled());
      await page.locator('#theme-toggle-btn').click();await page.waitForFunction(()=>document.querySelector('#source-svg-body [data-selected-drawing-identity]'));
      const themed=await measure(page);assert.deepEqual(themed.overlap,[]);assert.deepEqual(themed.textOverflow,[]);
      await page.locator('#theme-toggle-btn').click();

@@ -17,7 +17,7 @@ export function applySearchToRows(query, rows, options = {}) {
   }
   const hasFilters = Object.keys(parsed.filters).length > 0;
   const meaningful = hasFilters || Boolean(parsed.ambiguousComponents?.length) || !parsed.normalized;
-  let strictRows = meaningful && (!parsed.conflicting || parsed.reviewConflict) ? rows.filter((row) => rowMatchesFilters(row, parsed.filters)) : [];
+  let strictRows = !parsed.unsupportedFamily && meaningful && (!parsed.conflicting || parsed.reviewConflict) ? rows.filter((row) => rowMatchesFilters(row, parsed.filters)) : [];
   if (parsed.ambiguousComponents?.length) {
     strictRows = strictRows.filter((row) => {
       const comp = String(row.componentType ?? row.component ?? '').toUpperCase();
@@ -28,7 +28,7 @@ export function applySearchToRows(query, rows, options = {}) {
     .map((row) => ({ row, score: scoreRow(row, parsed.filters), matchType: parsed.conflicting ? 'conflicting-query' : parsed.unmatched.length || parsed.warnings.length ? 'partial-query' : 'structured' }))
     .sort((a, b) => b.score - a.score || String(a.row.id).localeCompare(String(b.row.id)));
 
-  const allowFuzzy = !meaningful && options.allowFuzzy === true && !options.disableFallback;
+  const allowFuzzy = !parsed.unsupportedFamily && !meaningful && options.allowFuzzy === true && !options.disableFallback;
   const results = strict.length || !allowFuzzy ? strict : fuzzyFallback(query, rows);
   const matchedRows = results.map((item) => item.row);
   const facets = buildDynamicSearchFacets(matchedRows, parsed.filters, options);

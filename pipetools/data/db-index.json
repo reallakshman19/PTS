@@ -183,6 +183,7 @@
         "data/normalized/flanges-expanded.json",
         "data/normalized/flanges-large-expanded.json",
         "data/normalized/flanges-rtj-expanded.json",
+        "data/normalized/flanges-so-expanded.json",
         "data/normalized/flanges-specialty-source-expanded.json",
         "data/normalized/flanges.json"
       ],
@@ -196,15 +197,16 @@
         "../data/normalized/flanges-expanded.json",
         "../data/normalized/flanges-large-expanded.json",
         "../data/normalized/flanges-rtj-expanded.json",
+        "../data/normalized/flanges-so-expanded.json",
         "../data/normalized/flanges-specialty-source-expanded.json",
         "../data/normalized/flanges.json"
       ],
       "repositoryPath": "data/normalized/flanges-cl1500-expanded.json",
       "runtimeUrl": "../data/normalized/flanges-cl1500-expanded.json",
-      "rowCount": 1388,
-      "sourceRowCount": 1388,
+      "rowCount": 1489,
+      "sourceRowCount": 1489,
       "sourceFileCount": 35,
-      "sourcePackCount": 11,
+      "sourcePackCount": 12,
       "keyFields": [
         "componentType",
         "subtype",
@@ -234,10 +236,10 @@
         "dataStatus"
       ],
       "svgSupported": true,
-      "nativeDrawingRows": 1388,
+      "nativeDrawingRows": 1489,
       "referenceDrawingRows": 490,
       "notes": [
-        "Generated from 11 committed normalized pack(s); rowCount/sourceRowCount count normalized runtime rows only."
+        "Generated from 12 committed normalized pack(s); rowCount/sourceRowCount count normalized runtime rows only."
       ]
     },
     {

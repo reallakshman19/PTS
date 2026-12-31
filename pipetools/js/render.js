@@ -80,7 +80,7 @@ export function renderDashboards(state, actions) {
   renderDbCoverageStrip(state.dbIndex);
   const issues=state.catalogIssuesByFamily?.[family?.family]??[];
   const notice=issues.length?`<div class="sd-alert-banner" role="status">Catalog incomplete: available records remain usable; source precedence may be incomplete. ${issues.map(i=>esc(i.context?.url??i.message)).join('; ')}</div>`:'';
-  host.innerHTML = `${notice}${state.handoffWarning?`<p class="warn" role="status">${esc(state.handoffWarning)}</p>`:''}${pipeSpecFilterBar(state)}${renderSearchStrip(state)}${state.filters.component==='SUPPORT'?'<p class="muted" role="status">Support records are available through search; original drawing coverage varies.</p>':''}${componentTypeStrip(state, family)}${configStrip(state, family)}`;
+  host.innerHTML = `${notice}${state.handoffWarning?`<p class="warn" role="status">${esc(state.handoffWarning)}</p>`:''}${pipeSpecFilterBar(state)}${renderSearchStrip(state)}${state.filters.component==='SUPPORT'?'<p class="muted" role="status">Two project-default support records only; no original catalogue dimensions or certified support capacity. Original support drawings are unavailable.</p>':''}${componentTypeStrip(state, family)}${configStrip(state, family)}`;
   if(refs){const key=family?.family??'';if(refs.dataset.family!==key){refs.dataset.family=key;refs.innerHTML=sourceReferenceMarkup(key);bindSourceReferenceView(refs);}refs.hidden=!refs.firstElementChild;}
   bindSearchStripActions(host, actions);
   bindPipeSpecFilterBar(host);
@@ -185,7 +185,7 @@ function filterGroup(state, label, key, items) {
 
 function card(key, label, count, active, group, svgSupported = true) {
   const badge = svgSupported ? '' : '<em class="partial-dot" title="SVG pending"></em>';
-  return `<button class="card-btn ${active ? 'active' : ''}" data-group="${group}" data-card="${esc(key)}" ${group==='component'&&key==='SUPPORT'?'disabled aria-disabled="true" title="Support tab disabled"':''}>${iconSvg(key)}<strong>${esc(label)}${badge}</strong><small>${esc(count)}</small></button>`;
+  return `<button class="card-btn ${active ? 'active' : ''}" data-group="${group}" data-card="${esc(key)}" >${iconSvg(key)}<strong>${esc(label)}${badge}</strong><small>${esc(count)}</small></button>`;
 }
 
 function subtypeChip(key, label, active) {
