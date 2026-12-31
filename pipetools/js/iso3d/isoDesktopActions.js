@@ -69,6 +69,10 @@ export function bindIsoDesktopActions(canvasHost, getCtx, handlers) {
       setTip(formatHoverReadout(h.ctx.iso, h.hit), lastEv.clientX, lastEv.clientY);
     });
   });
+  // A mousemove immediately preceding a click can queue a hover frame. Do not
+  // resolve it against freshly repainted geometry or force tooltip layout
+  // during the selection transaction. The next real movement restores hover.
+  canvasHost.addEventListener('pointerdown', () => { lastEv = null; setTip(null); }, {capture:true,passive:true});
   canvasHost.addEventListener('mouseleave', () => { lastEv = null; setTip(null); });
 
   canvasHost.addEventListener('contextmenu', (e) => {

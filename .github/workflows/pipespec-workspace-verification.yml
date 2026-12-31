@@ -155,6 +155,11 @@ jobs:
           PIPESPEC_SITE_ROOT: '_site'
           ISO_STAGE_EVIDENCE: 'D:/pipespec-workspace/iso-context-group'
         run: node tests/iso-context-group-browser.mjs
+      - name: Hover ownership during native pointer selection
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+        run: node tests/iso-hover-selection-browser.mjs
       - name: Source graphic fidelity and real WT01 symbol audit
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
