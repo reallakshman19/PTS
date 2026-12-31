@@ -56,7 +56,7 @@ export function renderSectionDesignerStrip(host, state, actions) {
       <button type="button" class="solver-primary" data-sd-action="run-loops" ${sd.lines.length?'':'disabled title="Add at least one pipe"'}>Run Loop Nesting</button>
       <details data-sd-files class="solver-disclosure section-file-menu" ${filesOpen ? 'open' : ''}><summary>Files</summary>
         <div class="solver-actions">
-          <button type="button" class="detail-icon-btn" data-sd-action="export-json">Export JSON</button>
+          <button type="button" class="detail-icon-btn" data-sd-action="export-json" title="Full editable project snapshot; retains calculation evidence">Export project JSON</button>
           <button type="button" class="detail-icon-btn" data-sd-action="export-md">Export Markdown</button>
           <button type="button" class="detail-icon-btn" data-sd-action="export-svg">Export drawing SVG</button>
           <button type="button" class="detail-icon-btn" data-sd-open-import>Import JSON</button><input type="file" accept=".json,application/json" data-sd-import hidden>

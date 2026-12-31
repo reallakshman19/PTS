@@ -1,3 +1,4 @@
+import {traceMode,projectResultReceipt} from '../common/formulaTracePolicy.js';
 import {supportDisplayLabel} from './supportDisplay.js';
 import {GRAVITY_SCOPE,gravityCaseLabel} from './caseDisplay.js';
 import {escapeSvgText as esc} from '../svg/safe.js';
@@ -56,7 +57,7 @@ export function bindDesignPanels(host,state,view,analysis,assets,actions){
   }catch(e){if(panel.isConnected&&!invalidated&&designSnapshot){designReceipt=runCoverage({kind:'DESIGN',plan:designPlan,results,terminal:'FAILED',error:e.message,requestedAlternativeLimit:Number(usedSettings?.maxAlternatives)});status.textContent='Failed. Partial run — '+results.length+' / '+(designReceipt.requestedCount??'unknown')+' layouts. '+e.message;out.innerHTML=resultsHtml(rankSupportDesigns(results,usedSettings?.objective),usedSettings);exporter.disabled=false;}}
   finally{designJob=null;running=false;run.disabled=false;cancel.disabled=true;idle();}
  });
- exporter.addEventListener('click',async()=>{if(!designReceipt||!designSnapshot)return;const value={...designSnapshot,...designReceipt,executionMode:designMode,warning:designWarning,scope:selectedTargets(usedSettings),results:rankSupportDesigns(results,usedSettings.objective)};value.contentDigests=await runContentDigests(value);download('pipe-span-alternatives.json',value);});
+ exporter.addEventListener('click',async()=>{if(!designReceipt||!designSnapshot)return;const value={...designSnapshot,...designReceipt,executionMode:designMode,warning:designWarning,scope:selectedTargets(usedSettings),results:rankSupportDesigns(results,usedSettings.objective)};value.contentDigests=await runContentDigests(value);const mode=traceMode();download('pipe-span-alternatives.json',{...value,formulaTraceVisibility:mode,results:projectResultReceipt(value.results,mode)});});
  const batch=$('.span-batch-sizing'),bs=$('#span-batch-status'),br=$('#span-batch-run'),bc=$('#span-batch-cancel'),bd=$('#span-batch-download'),bo=$('#span-batch-results');
  if(!batch)return;
  let stopBatch=false,busy=false,rows=[],sourceUsed='',batchInvalidated=false,batchJob=null,batchMode='WORKER',batchWarning=null,batchAssets=null,batchPlan=null,batchReceipt=null,batchSnapshot=null;
@@ -79,5 +80,5 @@ export function bindDesignPanels(host,state,view,analysis,assets,actions){
    bs.textContent=(batchReceipt.complete?'Complete. ':'Stopped. Partial run — ')+rows.length+' / '+batchReceipt.requestedCount+' rows evaluated. '+batchMode+(batchWarning?' · '+batchWarning:'');bd.disabled=false;
   }catch(e){if(batch.isConnected&&!batchInvalidated&&batchSnapshot){batchReceipt=runCoverage({kind:'BATCH',plan:batchPlan,results:rows,terminal:'FAILED',error:e.message});bs.textContent='Failed. Partial run — '+rows.length+' / '+(batchReceipt.requestedCount??'unknown')+' rows. '+e.message;bd.disabled=false;}}finally{batchJob=null;busy=false;br.disabled=false;bc.disabled=true;idle();}
  });
- bd.addEventListener('click',async()=>{if(!batchReceipt||!batchSnapshot)return;const value={...batchSnapshot,...batchReceipt,source:sourceUsed,submittedRows:batchSnapshot.settings.rows.split(/\n/).filter(x=>x.trim()).map((raw,index)=>({index,raw})),executionMode:batchMode,warning:batchWarning,rows:[...rows]};value.contentDigests=await runContentDigests(value);download('pipe-span-batch.json',value);});
+ bd.addEventListener('click',async()=>{if(!batchReceipt||!batchSnapshot)return;const value={...batchSnapshot,...batchReceipt,source:sourceUsed,submittedRows:batchSnapshot.settings.rows.split(/\n/).filter(x=>x.trim()).map((raw,index)=>({index,raw})),executionMode:batchMode,warning:batchWarning,rows:[...rows]};value.contentDigests=await runContentDigests(value);const mode=traceMode();download('pipe-span-batch.json',{...value,formulaTraceVisibility:mode,rows:projectResultReceipt(value.rows,mode)});});
 }

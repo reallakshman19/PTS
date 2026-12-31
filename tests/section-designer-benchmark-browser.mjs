@@ -164,6 +164,8 @@ async function checkSpacingAllowances() {
 try {
   console.log('R74 rack catalogue race',JSON.stringify(await verifyPresetDuringCatalogRefresh(browser,origin,1440,'mixed3Tier')));
   await page.goto(`${origin}/pipetools/index.html?fresh=1`);
+  await click('[data-module="Settings"]');
+  await page.locator('[data-formula-trace-mode]').selectOption('full');
   await click('[data-module="Section Designer"]');
   await setField('[data-sd-preset]', 'mixed3Tier', true);
   console.log('R72 Section Designer owner/layout/SVG',JSON.stringify(await verifyRackPreset(page,'mixed3Tier')));

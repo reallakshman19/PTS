@@ -1,3 +1,4 @@
+import {traceMode} from '../common/formulaTracePolicy.js';
 import { rackLineInputDiagnostics } from '../../../src/engine/rack/lineIdentity.js';
 import { buildRackJsonSnapshot, buildRackMarkdownReport, triggerFileDownload } from './exports.js';
 
@@ -14,7 +15,7 @@ export function bindSectionFileActions(host,state,dispatch,exportReadouts,resetV
   });
   host.querySelector('[data-sd-action="export-md"]')?.addEventListener('click', () => {
     const { viewState, layoutResult, preview } = exportReadouts();
-    triggerFileDownload('pipe-rack-report.md', buildRackMarkdownReport(viewState, layoutResult, preview?.stationHardware, preview?.cantileverSupports), 'text/markdown');
+    triggerFileDownload('pipe-rack-report.md', buildRackMarkdownReport(viewState, layoutResult, preview?.stationHardware, preview?.cantileverSupports,traceMode()), 'text/markdown');
   });
   host.querySelector('[data-sd-action="export-svg"]')?.addEventListener('click', () => {
     const root=document.getElementById('module-stage')?.querySelector('.sd-workbench');

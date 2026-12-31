@@ -1,3 +1,4 @@
+import {traceMode,traceFull,traceMasked,tracePlaceholder} from './common/formulaTracePolicy.js';
 import {teeSizeRoles} from './search/teeQuery.js';
 import {catalogNominalSection,nominalSectionValues,nominalSectionFormula,sectionNumber} from './pipeSectionReceipt.js';
 import { primaryDimensionFact, primaryWeightFact, formatFact } from './dimensionDisplay.js';
@@ -133,5 +134,5 @@ function nominalSectionRows(row){
  return '<div class="detail-row detail-section"><span>Derived nominal section</span><strong>Calculated from OD / wall</strong></div>'+
   '<div data-catalog-nominal-section="true">'+(raw?.available?kv(raw.label,formatFact(raw)):'')+nominalSectionValues(section).map(([label,value,unit])=>kv(label,sectionNumber(value)+' '+unit)).join('')+
   kv('Bending I (cm⁴)',sectionNumber(section.inertia/1e4)+' cm⁴')+
-  kv('Basis','DERIVED_VALUE · '+nominalSectionFormula+' · nominal, no corrosion or mill tolerance. Raw source inertia is not used.')+'</div>';
+  kv('Basis','DERIVED_VALUE · nominal, no corrosion or mill tolerance. Raw source inertia is not used.')+(traceFull()?kv('Formula',nominalSectionFormula):traceMasked()?'<div class="detail-row" data-formula-trace-frame><span>Formula</span>'+tracePlaceholder()+'</div>':'')+'</div>';
 }

@@ -65,7 +65,7 @@
     "db:test": "npm run db:gate36",
     "db:test:all": "node --test gates/db-phase-*.gate.test.js",
     "ui:smoke": "node --test gates/ui-browser-smoke.gate.test.js",
-    "ui:gate": "node --test gates/ui-component-studio.gate.test.js gates/ui-browser-smoke.gate.test.js gates/ui-iso3d-placement.gate.test.js",
+    "ui:gate": "node --test gates/ui-formula-trace-policy.gate.test.js gates/ui-component-studio.gate.test.js gates/ui-browser-smoke.gate.test.js gates/ui-iso3d-placement.gate.test.js",
     "serve:ui": "npx -y serve ui -l 5174",
     "serve:studio": "npx -y serve studio -l 5173",
     "section:benchmark": "node --test gates/pipetools-section-designer-benchmark.gate.test.js gates/pipetools-mixed-rack.gate.test.js gates/pipetools-rack-minimap.gate.test.js gates/pipetools-section-loop-summary.gate.test.js gates/pipetools-smart-tier.gate.test.js gates/pipetools-rack-spacing.gate.test.js gates/pipetools-rack-station-clearance.gate.test.js gates/pipetools-rack-cantilever.gate.test.js",

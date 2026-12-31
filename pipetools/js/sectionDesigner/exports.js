@@ -17,7 +17,7 @@ export function buildRackJsonSnapshot(state, layoutResult, hardware, cantilevers
   };
 }
 
-export function buildRackMarkdownReport(state, layoutResult, hardware, cantilevers) {
+export function buildRackMarkdownReport(state, layoutResult, hardware, cantilevers,mode='full') {
   const unit = state.globalSettings.unitSystem || 'metric';
   const lenU = getUnitLabel(unit, 'length');
   const shortU = getUnitLabel(unit, 'shortLength');
@@ -38,7 +38,7 @@ export function buildRackMarkdownReport(state, layoutResult, hardware, cantileve
   for (const item of (layoutResult?.layout || []).filter((l) => !l.isFutureSlot)) {
     linesOut.push(`| ${item.id} | ${item.sizeNps} | ${item.schedule} | T${item.tier} | ${Math.round(item.x_mm)} | ${Math.round(item.y_mm)} | ${item.insulationThk ?? '—'} | ${item.flangeOdMmResolved ?? '—'} | ${item.pipeDataSource || '—'} |`);
   }
-  linesOut.push(...spacingMarkdown(spacingCalculation(layoutResult)), ...hardwareMarkdown(hardware));
+  linesOut.push(...spacingMarkdown(spacingCalculation(layoutResult),mode), ...hardwareMarkdown(hardware));
   if (cantilevers?.brackets.length || cantilevers?.diagnostics.length) {
     const cell = value => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
     linesOut.push('', '## Cantilever supports', '', 'Steel capacity **Unassessed**.', '',

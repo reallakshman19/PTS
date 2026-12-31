@@ -1,3 +1,4 @@
+import {reportReceipt} from '../common/formulaTracePolicy.js';
 import {benchmarkUnlocked,requestBenchmarkAccess} from './benchmarkAccess.js';
 import {openProfessionalBenchmarks} from './professionalBenchmarkLibrary.js';
 import { createDefaultEngine } from '../../../src/engine/index.js';
@@ -85,7 +86,7 @@ function drawReports(state,target,rerun,actions) {
   target.querySelector('#rep-professional-library')?.addEventListener('click',()=>openProfessionalBenchmarks(target,{openProject:actions?patch=>{actions.updateNetwork3d(patch);actions.setModule('3D Stress & Network');}:undefined}));
   target.querySelector('#rep-run-validation')?.addEventListener('click',()=>renderReportsMain(state,target,true,actions));
   const download=(full)=>triggerFileDownload(full?'pipetools-unified-report.json':'pipetools-validation-summary.json',
-    JSON.stringify(buildReportReceipt({bench:bench||null,summary,report:active?.report??null,stale:Boolean(active&&active.key!==activeProjectKey(state)),rackLines:sd?.lines||[],globalSettings:sd?.globalSettings||{},full}),null,2),'application/json');
+    JSON.stringify(reportReceipt(buildReportReceipt({bench:bench||null,summary,report:active?.report??null,stale:Boolean(active&&active.key!==activeProjectKey(state)),rackLines:sd?.lines||[],globalSettings:sd?.globalSettings||{},full})),null,2),'application/json');
   target.querySelector('#rep-dl-summary')?.addEventListener('click',()=>download(false));
   target.querySelector('#rep-dl-json')?.addEventListener('click',()=>download(true));
 }

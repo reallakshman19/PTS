@@ -33,6 +33,7 @@ export const DEFAULT_BUNDLE_DEFAULTS = Object.freeze({
 
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'dark',
+  formulaTraceMode: 'masked',
   tableCompact: true,
   tableShowAllColumns: false,
   pipeSpecLayout: 'split',
@@ -59,6 +60,7 @@ export function sanitizeSettings(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
   return {
     theme: THEMES.has(raw.theme) ? raw.theme : base.theme,
+    formulaTraceMode: ['masked','compact','full'].includes(raw.formulaTraceMode)?raw.formulaTraceMode:base.formulaTraceMode,
     tableCompact: typeof raw.tableCompact === 'boolean' ? raw.tableCompact : base.tableCompact,
     tableShowAllColumns: typeof raw.tableShowAllColumns === 'boolean' ? raw.tableShowAllColumns : base.tableShowAllColumns,
     pipeSpecLayout: LAYOUTS.has(raw.pipeSpecLayout) ? raw.pipeSpecLayout : base.pipeSpecLayout,

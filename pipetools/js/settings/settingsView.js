@@ -38,7 +38,7 @@ function appearanceCard(settings) {
   return `<section class="bundle-card">
     <div class="bundle-card-head"><h4>Appearance & Pipe and Fitting data</h4></div>
     <div class="bundle-form-grid">
-      <label>Color Theme<select data-setting-field="theme">
+      <label>Formula trace visibility<select data-formula-trace-mode data-setting-field="formulaTraceMode"><option value="masked" ${settings.formulaTraceMode==='masked'?'selected':''}>Masked (default)</option><option value="compact" ${settings.formulaTraceMode==='compact'?'selected':''}>Compact</option><option value="full" ${settings.formulaTraceMode==='full'?'selected':''}>Engineering review (full)</option></select><small>Controls displayed traces and report exports. Engineering results and warnings stay visible. Not IP security: local calculation code, editable project files, benchmark fixtures and lossless archives may contain full detail.</small></label><label>Color Theme<select data-setting-field="theme">
         <option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>Dark Engineering</option>
         <option value="light" ${settings.theme === 'light' ? 'selected' : ''}>Light Daylight</option>
       </select></label>

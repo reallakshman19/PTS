@@ -1,3 +1,4 @@
+import {projectResultReceipt} from '../common/formulaTracePolicy.js';
 import {loopDecision,renderDesignDecision} from '../common/designDecision.js';
 import {staticMethodOptions,staticMethodLabel} from '../common/analysisMethodView.js';
 import { SPL2_DB } from '../../../spl2-bundle/js/spl2/spl2_database.js';
@@ -255,7 +256,7 @@ export function renderConfigSubView(state) {
 
 export function renderDebugSubView(state) {
   const entries = state.diagnosticsLog.length
-    ? state.diagnosticsLog.map((item) => `<article class="bundle-diag-entry"><div class="bundle-card-head"><strong>${esc(item.title)}</strong><span>${esc(item.time)}</span></div><pre>${esc(JSON.stringify(item.payload, null, 2))}</pre></article>`).join('')
+    ? state.diagnosticsLog.map((item) => `<article class="bundle-diag-entry"><div class="bundle-card-head"><strong>${esc(item.title)}</strong><span>${esc(item.time)}</span></div><pre>${esc(JSON.stringify(projectResultReceipt(item.payload), null, 2))}</pre></article>`).join('')
     : '<p class="muted">Run any Loop, Pipe Rack, or Simplified calculation to capture trace telemetry.</p>';
   return `<section class="bundle-card">
     <div class="bundle-card-head"><h4>Calculation Diagnostics & Native State</h4><button class="detail-icon-btn" type="button" data-bundle-clear-diag="true">Clear Log</button></div>

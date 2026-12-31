@@ -1,3 +1,4 @@
+import {reportReceipt,traceMode} from '../common/formulaTracePolicy.js';
 import {gravityCaseLabel,GRAVITY_SCOPE} from './caseDisplay.js';
 import {supportDisplayId} from './supportDisplay.js';
 import {validationAsset} from '../reports/benchmarkAssets.js';
@@ -42,7 +43,7 @@ export function bindSpanWorkbench(host,state,actions,analysis,assets,getCases=()
   const root=host.querySelector('[data-span-workstation]');
   const owns=()=>Boolean(root?.isConnected&&host.querySelector('[data-span-workstation]')===root);
   const project=()=>createSpanProject(state.spanInput,assets,meta());
-  const report=()=>spanReportData(project(),analysis,getCases());
+  const report=()=>reportReceipt(spanReportData(project(),analysis,getCases()),traceMode());
   const on=(id,fn)=>get(id)?.addEventListener('click',async e=>{const menu=e.currentTarget.closest('details');try{await fn();}catch(err){message.textContent=err.message;}finally{if(menu)menu.open=false;}});
   on('span-send-rack',()=>{const id=state.spanInput.linkedSectionLineId,line=(state.sectionDesigner?.lines??[]).find(l=>l.id===id);if(!line)throw Error('Select an existing Section Designer line.');const study=createRackSpanStudy(state.spanInput,assets,meta(),getCases(),analysis.model);actions.updateSectionDesigner({type:'UPDATE_LINE',id,key:'pipeSpanStudy',value:study});actions.setModule('Section Designer');});
   on('span-new-project',()=>actions.newSpanProject?.());

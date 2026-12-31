@@ -1,3 +1,4 @@
+import {traceMode,traceFull,traceMasked,traceDetail,traceNotice} from '../common/formulaTracePolicy.js';
 import {displaySourceText} from '../engineeringProperty.js';
 import {renderRevisionPanel,bindRevisionPanel} from './revisionView.js';
 import {renderGoverningPanel,bindGoverningPanel} from './governingPanel.js';
@@ -167,7 +168,8 @@ function resultTable(result) {
 }
 
 function traceTable(trace) {
-  return `<table class="pipe-span-trace"><thead><tr><th>Step</th><th>Formula</th><th>Inputs</th><th>Result</th></tr></thead><tbody>${trace.map((step) => `<tr><td>${esc(step.label)}</td><td>${esc(step.formula)}</td><td>${esc(JSON.stringify(step.inputs))}</td><td>${fmt(step.result, step.unit)}</td></tr>`).join('')}</tbody></table>`;
+  const mode=traceMode(),details=traceFull(mode)||traceMasked(mode);
+  return traceNotice(mode)+`<table class="pipe-span-trace"><thead><tr><th>Step</th>${details?'<th>Formula</th><th>Inputs</th>':''}<th>Result</th></tr></thead><tbody>${trace.map(step=>`<tr><td>${esc(step.label)}</td>${details?`<td>${traceDetail(step.formula,mode)}</td><td>${traceDetail(JSON.stringify(step.inputs),mode)}</td>`:''}<td>${fmt(step.result,step.unit)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function bindPipeSpanInputs(host, actions, input,row,assets) {

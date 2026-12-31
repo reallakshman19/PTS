@@ -27,7 +27,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const profile=path.join(workspace,'chromium-profile');
-const ctx=await chromium.launchPersistentContext(profile,{headless:true,viewport:{width:1500,height:1050},acceptDownloads:true});
+const ctx=await chromium.launchPersistentContext(profile,{headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,viewport:{width:1500,height:1050},acceptDownloads:true});
 const page=ctx.pages()[0]??await ctx.newPage(),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 const drawing=page.locator('.pipe-span-physical-drawing svg');
@@ -41,6 +41,9 @@ try{
   console.log('Browser profile:',profile);
   await page.goto('http://127.0.0.1:'+server.address().port+'/pipetools/index.html?fresh=1');
   await exerciseCompactSpanLayout(page,workspace);
+  // The benchmark is a full engineering-review receipt, not the default presentation export.
+  await page.locator('[data-module="Settings"]').click();
+  await page.locator('[data-formula-trace-mode]').selectOption('full');
   await page.locator('[data-module="Pipe Span"]').click();
   await drawing.waitFor({state:'visible',timeout:30000});
   await page.waitForFunction(()=>Number(document.querySelector('#span-geometrySource')?.dataset.catalogCount)>0,null,{timeout:30000});

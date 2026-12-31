@@ -142,6 +142,8 @@ async function checkCrossTierAndReserve() {
 
 try {
   await page.goto(origin + '/pipetools/index.html?fresh=1');
+  await click('[data-module="Settings"]');
+  await page.locator('[data-formula-trace-mode]').selectOption('full');
   await click('[data-module="Section Designer"]');
   await field('[data-sd-preset]','mixed3TierSupported',true);
   await click('[data-sd-bottom-tab="spacing"]');

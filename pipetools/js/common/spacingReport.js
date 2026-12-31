@@ -1,3 +1,4 @@
+import {traceFull,TRACE_NOTICE} from './formulaTracePolicy.js';
 import { spacingRuleFields } from '../../../src/engine/rack/spacingRules.js';
 
 const cell = value => String(value ?? 'Unavailable').replaceAll('|', '\\|').replace(/[\r\n]+/g,' ');
@@ -10,7 +11,7 @@ export function spacingCalculation(layout) {
     pairs: layout.spacingBreakdowns, diagnostics: layout.diagnostics } : null;
 }
 
-export function spacingMarkdown(calculation) {
+export function spacingMarkdown(calculation,mode='full') {
   if (!calculation) return [];
   const { revisions, pairs, widthMm, preset, status } = calculation;
   const lines = ['', '## Layout spacing calculation', '',
@@ -21,6 +22,7 @@ export function spacingMarkdown(calculation) {
   for (const p of pairs ?? []) {
     const a = p.audit;
     if (!a) continue;
+    if(!traceFull(mode)){lines.push('', `### ${cell(p.leftId)} / ${cell(p.rightId)}`, '', 'Formula detail '+mode+'. '+TRACE_NOTICE, '', ...table(['Input','Value','Source'],Object.entries(a.rules.values).map(([key,value])=>[spacingRuleFields[key].label,spacingRuleFields[key].options?.[value]??value,a.rules.sources[key]])));if(a.missing.length)lines.push('', 'Incomplete inputs · '+a.missing.map(x=>cell(x.lineId+' '+x.field)).join(', '));continue;}
     const t = a.terms;
     lines.push('', `### ${cell(p.leftId)} / ${cell(p.rightId)}`, '', a.formula, '',
       `Unit mm · ${t.pipeRadiiMm} + ${t.insulationMm} + ${t.flangeMm} + ${t.baseMm} + ${t.guideIncreaseMm} + ${t.bracketMm} + ${t.movementMm} = ${p.spacing}`,

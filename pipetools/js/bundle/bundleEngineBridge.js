@@ -1,3 +1,4 @@
+import {traceMode,traceFull,traceMasked,traceDetail,traceNotice} from '../common/formulaTracePolicy.js';
 import { fieldset, kv, metrics } from './bundleForm.js';
 import {rackLineMethod} from '../../../src/engine/project/analysisMethod.js';
 import {staticMethodOptions,staticMethodLabel} from '../common/analysisMethodView.js';
@@ -143,7 +144,8 @@ export function renderScreening2dSubView(bState, sdState = {},assets={},linked=n
   };
   const principal = new Set(beam ? ['stress', 'delta', 'moment'] : ['Scalc', 'Lreq', 'ratio']);
   const output = Object.entries(stats);
-  const traceHtml = (res.formulaTrace ?? []).map(t => `<tr><td>${esc(t.name)}</td><td class="mono">${esc(t.expression)}</td><td class="mono">${esc(JSON.stringify(t.values || {}))}</td></tr>`).join('');
+  const visibility=traceMode(),detail=traceFull(visibility)||traceMasked(visibility);
+  const traceHtml = (res.formulaTrace ?? []).map(t => `<tr><td>${esc(t.name)}</td>${detail?`<td class="mono">${traceDetail(t.expression,visibility)}</td><td class="mono">${traceDetail(JSON.stringify(t.values||{}),visibility)}</td>`:''}</tr>`).join('');
   const status = calculated && !Number.isFinite(stats.ratio) && !(scr.allowablePsi > 0) ? 'UNASSESSED' : res.status;
   const assessment = stats.ratio == null ? 'Unassessed' : stats.ratio > 1 ? 'Exceeds allowable' : 'Within allowable';
   const materialIssues=materialProblems(mat,scr.tOperateF,scr.tInstallF,!beam);
@@ -185,7 +187,7 @@ export function renderScreening2dSubView(bState, sdState = {},assets={},linked=n
         ${output.filter(([key]) => !principal.has(key)).map(item => kv(...readout(item))).join('')}
         ${renderSolverDiagnostics({errors:calculated?[]:materialIssues,diagnostics:res.diagnostics,warnings:[...(res.warnings??[]),...(beam?mat.warnings:[])],assumptions:res.assumptions},{targets:{mat:'screening-material',temp:'screening-tOperateF',installTemp:'screening-tInstallF'}})}
       </section>
-      ${traceHtml ? `<details class="bundle-card solver-disclosure" data-n3-section="screening-formula"><summary>Formula trace (solver units)</summary><div class="formula-trace-frame" data-formula-trace-frame><div class="bundle-table-scroll" tabindex="0" aria-label="Formula trace"><table class="bundle-table"><thead><tr><th>Step</th><th>Expression</th><th>Values</th></tr></thead><tbody>${traceHtml}</tbody></table></div><div class="formula-trace-watermark" aria-hidden="true">Preview only</div></div></details>` : ''}
+      ${traceHtml ? `<details class="bundle-card solver-disclosure" data-n3-section="screening-formula"><summary>Formula trace (solver units)</summary><div class="formula-trace-frame" data-formula-trace-frame>${traceNotice(visibility)}<div class="bundle-table-scroll" tabindex="0" aria-label="Formula trace"><table class="bundle-table"><thead><tr><th>Step</th>${detail?'<th>Expression</th><th>Values</th>':''}</tr></thead><tbody>${traceHtml}</tbody></table></div></div></details>` : ''}
     </div>
   </div>`;
 }

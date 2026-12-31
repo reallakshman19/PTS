@@ -1,11 +1,13 @@
+import {traceMode,traceFull,traceMasked,traceDetail} from '../common/formulaTracePolicy.js';
 import { planSmartTierFix, SMART_TIER_DIVISORS } from '../../../src/engine/rack/smartTier.js';
 import { esc } from './units.js';
 
 export function renderSmartTierControls(state) {
   const open = Boolean(state.ui?.smartTierPreviewOpen);
   const { size, temperatureC } = SMART_TIER_DIVISORS;
+  const mode=traceMode();
   const policy = `<p>Process and liquid → Tier 1. Gas and utilities → Tier 2. Flare → Tier 3.</p>
-    <div class="sd-formula-box">Placement score = (NPS / ${size}) × (max(0, operating °C) / ${temperatureC})</div>`;
+    ${traceFull(mode)||traceMasked(mode)?'<div class="sd-formula-box" data-formula-trace-frame>'+traceDetail(`Placement score = (NPS / ${size}) × (max(0, operating °C) / ${temperatureC})`,mode)+'</div>':''}`;
   const toggle = `<button type="button" class="sd-mini-btn" data-sd-action="smart-tier-fix" aria-expanded="${open}">${open ? 'Hide tier preview' : 'Preview Smart Tier Fix'}</button>`;
   if (!open) return `<div class="sd-kv-list">${policy}${toggle}</div>`;
 
