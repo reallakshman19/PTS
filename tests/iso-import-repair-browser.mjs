@@ -105,8 +105,8 @@ async function reviewCii14Native(browser,origin,out){
     await section.getByText(/1 reviewed dry rigid weights/).waitFor();
     await press('[data-iso-topology-preview="exact-elbows"]');await preview.getByText(/exact source R 100 mm/).waitFor();await press('[data-iso-topology-apply]');await section.getByText(/1 exact elbow port reviews/).waitFor();
     await page.screenshot({path:path.join(out,'iso-cii14-reviewed-custody-1440.png')});
-    await press('[data-iso-drawer-tabs] [data-iso-open="solver"]');
-    const blockers=page.locator('summary',{hasText:/issues block solving/});await blockers.waitFor();
+    await press('[data-iso-drawer-tabs] [data-iso-open="review"]');
+    const blockers=page.locator('summary',{hasText:/handover input issues/});await blockers.waitFor();
     assert.match(await blockers.evaluate(s=>s.parentElement.textContent),/Original CII14 geometry review source/);
     const [download]=await Promise.all([page.waitForEvent('download'),press('[data-iso-action="export-uxml"]')]);
     const bytes=await readFile(await download.path(),'utf8'),saved=fromIsoUxmlXml(bytes);
@@ -174,20 +174,20 @@ async function reviewBulkFixes(browser,origin,out,width) {
   });
   const {context,page,press}=await open(browser,origin,width,serializeIsoUxmlGraph(graph));
   try {
-    await press('[data-iso-drawer-tabs] [data-iso-open="solver"]');
-    const blockers=page.locator('summary',{hasText:/issues block solving/});
+    await press('[data-iso-drawer-tabs] [data-iso-open="review"]');
+    const blockers=page.locator('summary',{hasText:/handover input issues/});
     const preview=page.locator('[data-iso-bulk-review]');
     const submit='[data-iso-bulk-form] button[type="submit"]';
     await press('[data-iso-bulk-open]');
-    assert.match(await blockers.textContent(),/3 issues/);
+    assert.match(await blockers.textContent(),/3 handover input issues/);
     await press(submit);
     assert.match(await preview.textContent(),/2 ready · 1 skipped · 2 preflight blockers/);
-    assert.match(await blockers.textContent(),/3 issues/);
+    assert.match(await blockers.textContent(),/3 handover input issues/);
     await press('[data-iso-bulk-apply]');
-    assert.match(await blockers.textContent(),/2 issues/);
+    assert.match(await blockers.textContent(),/2 handover input issues/);
     assert.match(await blockers.evaluate(summary=>summary.parentElement.textContent),/Only 2 of 6 independent rigid-body directions/);
     await press('[data-iso-action="undo"]');
-    assert.match(await blockers.textContent(),/3 issues/);
+    assert.match(await blockers.textContent(),/3 handover input issues/);
     await press('[data-iso-bulk-open]');
     await press('[data-iso-bulk-tab="process"]');
     const group=page.locator('[name="groupKey"]');

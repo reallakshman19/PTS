@@ -55,10 +55,25 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
           npx playwright install chromium
+      - name: Pinned full analysis recipient source
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/Simplified_Analysis
+          ref: ca142491f2c6f61906fd4fa1cd7c41ba9524d512
+          path: full-analysis-source
+          sparse-checkout: |
+            scripts
+            vendor/iso-draw
+            vendor/iso-draw-adaptations
+      - name: Reconstruct and verify exact released analysis runtime
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        run: node scripts/stage-iso-analysis-runtime.mjs full-analysis-source D:/pipespec-workspace/full-analysis-runtime
       - name: Exercise packaged PipeSpec workspace at project URL
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
           PIPESPEC_SITE_ROOT: '_site'
+          ISO_ANALYSIS_RUNTIME_ROOT: 'D:/pipespec-workspace/full-analysis-runtime'
         run: node tests/pipespec-workspace-browser.mjs
       - name: Tab 1 material and reducer search user walkthrough
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
@@ -90,20 +105,6 @@ jobs:
           PIPESPEC_SITE_ROOT: '_site'
           T1_EXPORT_EVIDENCE: 'D:/pipespec-workspace/t1-export'
         run: node tests/pipetools-t1-export-layout-browser.mjs
-      - name: Pinned full analysis recipient source
-        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
-        uses: actions/checkout@v4
-        with:
-          repository: reallakshman19/Simplified_Analysis
-          ref: ca142491f2c6f61906fd4fa1cd7c41ba9524d512
-          path: full-analysis-source
-          sparse-checkout: |
-            scripts
-            vendor/iso-draw
-            vendor/iso-draw-adaptations
-      - name: Reconstruct and verify exact released analysis runtime
-        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
-        run: node scripts/stage-iso-analysis-runtime.mjs full-analysis-source D:/pipespec-workspace/full-analysis-runtime
       - name: Model-only edition desktop and mobile (signed support, native exchange, no solver dispatch)
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
