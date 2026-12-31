@@ -24,6 +24,8 @@ try {
    const viewportCanvas=p.locator('#canvas-simp-3d');
    await p.locator('#canvas-simp-3d[data-bundle-canvas-ready="true"]').waitFor();
    await viewportCanvas.scrollIntoViewIfNeeded();
+   const physicalHeight=await viewportCanvas.evaluate(c=>c.getBoundingClientRect().height);
+   if(viewport.width>=920)assert.ok(physicalHeight>=359,'physical desktop canvas must retain 360px at these viewports, actual '+physicalHeight);
    const pickId=await tabs.nth(2).getAttribute('data-simp-leg-tab');
    const pick=await viewportCanvas.evaluate((c,id)=>{const xy=JSON.parse(c.dataset.simpleLegPickPoints)[id],r=c.getBoundingClientRect();return {x:r.left+xy[0]*r.width/c.width,y:r.top+xy[1]*r.height/c.height};},pickId);
    if(viewport.width<500)await p.touchscreen.tap(pick.x,pick.y);else await p.mouse.click(pick.x,pick.y);
@@ -58,8 +60,17 @@ try {
    assert.equal(await length.inputValue(),String(Number(original)+2));
    assert.equal(await length.evaluate(e=>document.activeElement===e),true);
    assert.equal(await review.evaluate(x=>x.open),false);
-   const geometry=await p.evaluate(()=>{const c=document.querySelector('#solver-drawing'),t=document.querySelector('.simp-leg-editor'),f=document.activeElement,rect=e=>e.getBoundingClientRect().toJSON();return {canvas:rect(c),editor:rect(t),field:rect(f),width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth}});
+   const geometry=await p.evaluate(()=>{const c=document.querySelector('#solver-drawing'),t=document.querySelector('.simp-leg-editor'),f=document.activeElement,rect=e=>e.getBoundingClientRect().toJSON();return {canvas:rect(c),physicalCanvas:rect(document.querySelector('#canvas-simp-3d')),editor:rect(t),field:rect(f),drawingPosition:getComputedStyle(c).position,width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth}});
    assert.ok(geometry.canvas.y<geometry.editor.y,'canvas before tabbed leg editor');
+   assert.notEqual(geometry.drawingPosition,'sticky','drawing must not obscure the route editor');
+   assert.ok(geometry.canvas.bottom<=geometry.editor.top+1,'drawing/editor must not overlap');
+   const fieldHittable=await length.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return hit===el||el.contains(hit);});
+   assert.ok(fieldHittable,'active field must be physically hittable');
+   if(viewport.width<920){
+    const add=p.locator('#simp_btn_add_seg');await add.scrollIntoViewIfNeeded();
+    const hittable=await add.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return hit===el||el.contains(hit);});
+    assert.ok(hittable,'mobile Add leg button must be physically hittable');
+   }
    assert.ok(geometry.canvas.bottom>0&&geometry.canvas.top<geometry.height&&geometry.field.bottom>0&&geometry.field.top<geometry.height,'geometry and active field visible simultaneously');
    assert.ok(geometry.scrollWidth<=viewport.width+2,'no horizontal document scrolling');await shot('editing');
    await p.locator('#simp_btn_add_seg').click();
