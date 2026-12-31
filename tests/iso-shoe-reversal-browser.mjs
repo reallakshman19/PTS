@@ -4,7 +4,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {startStaticServer} from './browserHarness.mjs';
-import {parseIsoUxmlGraph,fromIsoUxmlXml} from '../src/iso3d/isoUxmlCodec.js';
+import {parseIsoUxmlGraph,fromIsoUxmlXml,serializeIsoUxmlGraph} from '../src/iso3d/isoUxmlCodec.js';
 const baseline=process.env.PTS_SHOE_BASELINE==='1';
 const lift=process.env.ISO_CONTACT_CASE==='lift',budget=process.env.ISO_CONTACT_CASE==='budget',out=process.env.ISO_STAGE_EVIDENCE||path.join(tmpdir(),'iso-shoe-reversal');const local=process.env.ISO_STAGE_URL?null:await startStaticServer(path.resolve(process.env.PIPESPEC_SITE_ROOT||'_site'));const url=process.env.ISO_STAGE_URL||'http://127.0.0.1:'+local.port+'/pipetools/index.html';await mkdir(out,{recursive:true});
 const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});const p=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true}),errors=[],failed=[];
@@ -34,6 +34,17 @@ try{
   const xml=await readFile(out+'/positive-shoe.uxml','utf8'),g=parseIsoUxmlGraph(xml),row=g.supports.find(x=>x.restraint?.kind==='FRICTION_SHOE');
   assert.equal(row.restraint.direction,'Z');assert.equal(row.restraint.tangentialStiffnessNPerMm,1000);
   assert.equal(fromIsoUxmlXml(xml).nodes.find(x=>x.meta?.contacts?.length).meta.contacts[0].tangentialStiffnessNPerMm,1000);
+  const conflict=structuredClone(g);delete conflict.header.axes;
+  const shoe=conflict.supports.find(x=>x.restraint?.kind==='FRICTION_SHOE');
+  conflict.components.find(c=>c.id===shoe.componentId).rawAttributes['PIPETOOLS-SUPPORT-PRESET']='FRICTION_SHOE';
+  shoe.restraint.direction='Z-';const file=out+'/no-axes-conflict.uxml';await writeFile(file,serializeIsoUxmlGraph(conflict));
+  const review=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true});review.on('pageerror',err=>errors.push(err.message));
+  await review.goto(url);await review.locator('[data-module="3D Iso Draw"]').click();await review.locator('#iso3d-svg').waitFor();
+  const choice=review.waitForEvent('filechooser');await review.locator('[data-iso-action="import-uxml"]').first().click();await (await choice).setFiles(file);
+  await review.locator('.iso-banner').filter({hasText:'Imported UXML'}).waitFor();
+  await review.locator('[data-iso-open="solver"]').click();const hold=review.locator('.iso-warn-box').filter({hasText:'issues block solving'}).first();await hold.locator('summary').click();
+  await hold.getByText(/Conflicting editor support marker and UXML restraint/).waitFor();assert.equal(await review.locator('[data-iso-run-solve]').isDisabled(),true);
+  await review.screenshot({path:out+'/no-axes-conflict-held.png'});await review.close();
  }
  const member=model.doc.segments[0].meta;assert.deepEqual([member.modulusMPa,member.poisson,member.densityKgM3,member.explicitModulusOverride,member.thermalStrain,member.explicitStrainOverride],[200000,.3,7850,true,.001,true]);
  await l('[data-iso-open="solver"]').click();await l('[data-analysis-mode="spatial-frame-3d"]').click();await l('[data-spatial-path]').selectOption('CYCLE');

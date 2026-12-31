@@ -31,6 +31,12 @@ test('standard authored shoe UXML imports +Z; conflicting legacy source directio
  const unreviewed=read(old);assert.ok(!unreviewed.nodes.some(n=>n.meta?.contacts?.length));
  assert.match(unreviewed.exchangeRestraintIssues[0],/Friction shoe source bearing direction/);
  assert.equal(unreviewed.sourceMap.graph.supports[0].restraint.direction,'X');
+ const conflict=structuredClone(g);delete conflict.header.axes;const sup=conflict.supports[0];
+ conflict.components.find(c=>c.id===sup.componentId).rawAttributes['PIPETOOLS-SUPPORT-PRESET']='FRICTION_SHOE';
+ sup.restraint.direction='Z-';const held=read(conflict);
+ assert.ok(!held.nodes.some(n=>n.meta?.contacts?.length));
+ assert.match(held.exchangeRestraintIssues.join(' '),/Conflicting editor support marker/);
+ assert.equal(held.sourceMap.graph.supports[0].restraint.direction,'Z-');
 });
 
 test('signed shoe and tangential stiffness exchange never silently rewrites the physical contact',async()=>{

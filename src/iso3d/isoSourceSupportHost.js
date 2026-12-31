@@ -111,7 +111,14 @@ export function importIsoSourceSupports(doc, g, { anchorById, compById, explicit
     const guideStop = editorPreset === 'GUIDE_STOP' && mapped === 'GUIDE' && r.frame === 'PIPE' && r.direction === 'LATERAL'
       && additional.length === 1 && additional[0].kind === 'LINESTOP' && additional[0].frame === 'PIPE' && additional[0].direction === 'AXIAL';
     const validMark = guideStop || mapped === 'VERTICAL' && matchingCombo && r.unilateral === marked.liftOff;
-    if (editorPreset && !validMark && !axesStated) { warn('Conflicting editor support marker and UXML restraint. No restraint was applied.'); continue; }
+    if (editorPreset && !validMark && !axesStated) {
+      const message='Conflicting editor support marker and UXML restraint. No restraint was applied.';
+      warn(message);
+      // A withheld named shoe is a missing engineering restraint, not merely
+      // a display notice, even when an older source omitted the axes header.
+      if(editorPreset==='FRICTION_SHOE')(doc.exchangeRestraintIssues??=[]).push(id+': '+message);
+      continue;
+    }
     const gapData = readSupportGapAttributes(source?.rawAttributes);
     if (gapData?.invalid) { skip('Invalid PipeTools clearance data. Source retained without an inferred restraint.'); continue; }
     const unconfirmedGaps = gapData?.unconfirmedGaps ?? (gapData?.clearances ? [] : unconfirmedDirectionalGaps([r, ...additional]));
