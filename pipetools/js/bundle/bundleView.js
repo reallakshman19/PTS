@@ -23,6 +23,7 @@ import {
 } from './bundleMath.js';
 import {bundleReviewKey,markBundleInputReview} from './bundleInputReview.js';
 import { createRackRow, createSimpSegment } from './bundleState.js';
+import {activeSimpleLegId,simpleLegDescriptors} from './simpleLegPresentation.js';
 export { renderBundleInfo } from './analysisNavigationView.js';
 import { rackPopupMarkup, bindRackPopup } from './analysisRackPopup.js';
 import { analysisNavigation } from './analysisNavigationModel.js';
@@ -144,7 +145,7 @@ export function renderBundleMain(state, actions = {}, host = document.getElement
   if(!review&&!wholeRack)void mountAndDrawBundleCanvases(tab, solved, state.settings?.theme ?? 'dark', physicalLoop ? (id, val) => {
     if (id === 'loop_inp_w') actions.updateBundleState?.((prev) => ({ ...prev, loop: { ...prev.loop, w: val } }));
     if (id === 'loop_inp_h') actions.updateBundleState?.((prev) => ({ ...prev, loop: { ...prev.loop, h: val } }));
-  } : null, bState.units,host).catch(error=>{
+  } : null, bState.units,host,tab==='simp'?{descriptors:simpleLegDescriptors(bState),activeId:activeSimpleLegId(bState)}:null).catch(error=>{
     if(host.querySelector('[data-bundle-active]')?.dataset.bundleActive!==tab)return;
     const message=document.createElement('p');message.setAttribute('role','status');message.textContent='Drawing unavailable: '+String(error.message??error);
     host.querySelector('.bundle-viewport')?.prepend(message);
@@ -275,6 +276,14 @@ function bindSimpInputs(host, actions) {
       activate(Number(tabs[next].dataset.simpLegTab));
     });
   }
+  const canvas=host.querySelector('#canvas-simp-3d');
+  canvas?.addEventListener('simple-leg-pick',event=>{
+    const tab=tabs.find(t=>t.dataset.simpLegTab===String(event.detail.id));
+    if(tab&&tab.getAttribute('aria-selected')!=='true')actions.updateBundleState?.(prev=>({...prev,simpActiveLegId:Number(event.detail.id)}));
+  });
+  canvas?.addEventListener('simple-leg-ambiguous',()=>{
+    const label=host.querySelector('[data-simple-leg-selection]');if(label)label.textContent='Overlapping legs: choose a leg tab';
+  });
   if (host.dataset.simpTabFocus) {
     const requested = tabs.find(tab=>tab.dataset.simpLegTab===host.dataset.simpTabFocus);
     delete host.dataset.simpTabFocus;

@@ -1,5 +1,6 @@
 import { getThemeCanvasPalette } from '../settings/settingsStore.js';
 import { loopDrawing, rackSectionDrawing, rackPlanDrawing } from './bundleDrawingView.js';
+import {simpleLegDrawing} from './simpleLegDrawing.js';
 
 let classesPromise = null;
 const activeCanvases = new Map();
@@ -16,7 +17,7 @@ async function loadCanvasClasses() {
       LoopCanvas: loopDrawing(loopMod.LoopCanvas),
       RackSectionCanvas: rackSectionDrawing(rackMod.RackSectionCanvas),
       RackPlanCanvas: rackPlanDrawing(rackMod.RackPlanCanvas),
-      SimplifiedCanvas: simpMod.SimplifiedCanvas,
+      SimplifiedCanvas: simpleLegDrawing(simpMod.SimplifiedCanvas),
     }));
   }
   return classesPromise;
@@ -36,7 +37,7 @@ export function clearBundleCanvases(){
  viewMemory.clear();
 }
 
-export async function mountAndDrawBundleCanvases(subTab,solved,theme='dark',onCanvasEdit=null,units='SI',host=document){
+export async function mountAndDrawBundleCanvases(subTab,solved,theme='dark',onCanvasEdit=null,units='SI',host=document,legPresentation=null){
  const generation=++renderGeneration;
  const classes=await loadCanvasClasses();
  if(generation!==renderGeneration)return;
@@ -63,6 +64,7 @@ export async function mountAndDrawBundleCanvases(subTab,solved,theme='dark',onCa
  }
  if(subTab==='simp'){
   const inst=mount('canvas-simp-3d',classes.SimplifiedCanvas);
+  if(inst&&legPresentation)inst.configureLegs(legPresentation.descriptors,legPresentation.activeId);
   if(inst&&solved?.valid)inst.updateRouting(solved.canvasSegments??[],solved.rawDx,solved.rawDy,solved.rawDz,solved.isSI,solved.geometry);
   else if(inst)inst.updateRouting([],null,null,null,units==='SI',null);
   finish(inst,Boolean(solved?.valid));return;

@@ -20,14 +20,34 @@ try {
    const review=p.locator('details[data-n3-section="bundle-input-review-simp"]');
    assert.equal(await review.evaluate(x=>x.open),false);assert.equal(await tabs.count(),3);
    assert.equal(await tabs.first().getAttribute('aria-selected'),'true');assert.equal(await panel.count(),1);
-   await tabs.nth(1).click();await p.waitForFunction(()=>document.querySelector('[data-simp-leg-tab][aria-selected="true"]').textContent==='Leg 2');
-   await tabs.nth(1).press('ArrowRight');await p.waitForFunction(()=>document.querySelector('[data-simp-leg-tab][aria-selected="true"]').textContent==='Leg 3');
+   assert.match(await tabs.first().getAttribute('aria-label'),/Leg 1, \+X, 3\.048 m/);
+   const viewportCanvas=p.locator('#canvas-simp-3d');
+   await p.locator('#canvas-simp-3d[data-bundle-canvas-ready="true"]').waitFor();
+   await viewportCanvas.scrollIntoViewIfNeeded();
+   const pickId=await tabs.nth(2).getAttribute('data-simp-leg-tab');
+   const pick=await viewportCanvas.evaluate((c,id)=>{const xy=JSON.parse(c.dataset.simpleLegPickPoints)[id],r=c.getBoundingClientRect();return {x:r.left+xy[0]*r.width/c.width,y:r.top+xy[1]*r.height/c.height};},pickId);
+   if(viewport.width<500)await p.touchscreen.tap(pick.x,pick.y);else await p.mouse.click(pick.x,pick.y);
+   await p.waitForFunction(id=>document.querySelector('[data-simp-leg-tab][aria-selected="true"]')?.dataset.simpLegTab===id,pickId);
+   await p.waitForFunction(id=>document.querySelector('#canvas-simp-3d')?.dataset.simpleActiveLeg===id,pickId);
+   assert.match(await p.locator('[data-simple-leg-selection]').innerText(),/^L3 · \+Z/);
+   await shot('canvas-selection');
+   await p.locator('#solver-drawing [data-rack-zoom="zoom-in"]').click();
+   const zoomId=await tabs.first().getAttribute('data-simp-leg-tab');
+   const zoomPick=await viewportCanvas.evaluate((c,id)=>{const xy=JSON.parse(c.dataset.simpleLegPickPoints)[id],r=c.getBoundingClientRect();return {x:r.left+xy[0]*r.width/c.width,y:r.top+xy[1]*r.height/c.height};},zoomId);
+   if(viewport.width<500)await p.touchscreen.tap(zoomPick.x,zoomPick.y);else await p.mouse.click(zoomPick.x,zoomPick.y);
+   await p.waitForFunction(id=>document.querySelector('#canvas-simp-3d')?.dataset.simpleActiveLeg===id,zoomId);
+   assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
+   await p.locator('#solver-drawing [data-canvas-reset]').click();
+
+
+   await tabs.nth(1).click();await p.waitForFunction(()=>document.querySelector('[data-simp-leg-tab][aria-selected="true"]').getAttribute('aria-label').startsWith('Leg 2,'));
+   await tabs.nth(1).press('ArrowRight');await p.waitForFunction(()=>document.querySelector('[data-simp-leg-tab][aria-selected="true"]').getAttribute('aria-label').startsWith('Leg 3,'));
    assert.equal(await p.locator('[data-simp-leg-tab][aria-selected="true"]').evaluate(e=>document.activeElement===e),true);
    await p.locator('[data-bundle-review-inputs="simp"]').click();
    await p.locator('[data-bundle-input-review-status="reviewed"]').waitFor();
    assert.equal(await review.evaluate(x=>x.open),false);
    await review.locator(':scope > summary').click();assert.equal(await review.evaluate(x=>x.open),true);await review.locator(':scope > summary').click();
-   await tabs.nth(1).click();await p.waitForFunction(()=>document.querySelector('[data-simp-leg-tab][aria-selected="true"]').textContent==='Leg 2');
+   await tabs.nth(1).click();await p.waitForFunction(()=>document.querySelector('[data-simp-leg-tab][aria-selected="true"]').getAttribute('aria-label').startsWith('Leg 2,'));
    const length=panel.locator('[data-simp-seg-field="len"]'),canvas=p.locator('#canvas-simp-3d');
    await canvas.locator('xpath=..').waitFor();await p.locator('#canvas-simp-3d[data-bundle-canvas-ready="true"]').waitFor();
    const original=await length.inputValue(),image=await canvas.evaluate(c=>c.toDataURL());
