@@ -31,9 +31,27 @@ export async function runOwnerUiReview(browser,origin,out){
    if(width<=768)await page.locator('#mobile-module-trigger').click();
    await page.locator('[data-module="Settings"]').click();
    await page.locator('[data-setting-field="showSourceEngineeringStatus"]').selectOption('true');
-   await page.reload();
-   if(width<=768&&await page.locator('#mobile-module-trigger').isVisible()&&!(await page.locator('[data-module="PipeSpec DB"]').isVisible()))await page.locator('#mobile-module-trigger').click();
-   await page.locator('[data-module="PipeSpec DB"]').click();
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pipetools.ui.settings.v1')||'{}').showSourceEngineeringStatus===true);
+   // A reload's load event precedes the asynchronous catalog/session restore.
+   // Force a slow catalog response at the narrowest touch viewport so this
+   // regression tests an actual restored, interactive navigation drawer.
+   const catalogRoute='**/pipetools/data/db-index.json';
+   const delayedCatalog=async route=>{await new Promise(resolve=>setTimeout(resolve,1000));await route.continue();};
+   if(width===320)await page.route(catalogRoute,delayedCatalog);
+   try {
+    await page.reload();
+    await page.locator('[data-setting-field="showSourceEngineeringStatus"]').waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelector('[data-module="Settings"]')?.getAttribute('aria-current')==='page'&&document.querySelector('[data-setting-field="showSourceEngineeringStatus"]')?.value==='true');
+    if(width<=768){
+     const trigger=page.locator('#mobile-module-trigger');
+     await trigger.waitFor({state:'visible'});
+     assert.match(await trigger.textContent(),/Settings/);
+     if(!await page.locator('[data-module="PipeSpec DB"]').isVisible())await trigger.click();
+     assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+    }
+    await page.locator('[data-module="PipeSpec DB"]').waitFor({state:'visible'});
+    await page.locator('[data-module="PipeSpec DB"]').click();
+   } finally { if(width===320)await page.unroute(catalogRoute,delayedCatalog); }
    if(width<=768)await page.locator('#mobile-module-trigger').click();
    assert.equal(await page.locator('[data-module="Pipe Span"]').textContent(),'Pipe Support Span');
    if(width<=768)await page.keyboard.press('Escape');
