@@ -28,9 +28,11 @@ try{
   await p.goto('http://127.0.0.1:'+port+'/pipetools/index.html?fresh=1',{waitUntil:'domcontentloaded'});
   await selectBrowserModule(p,'2D Bundle Calc');await selectAnalysisTool(p,'simp');
   const tabs=p.getByRole('tablist',{name:'Route legs'}).getByRole('tab');
-  await tabs.nth(1).click();
   const canvas=p.locator('#canvas-simp-3d[data-bundle-drawing-state="ready"]');
   await canvas.waitFor();await p.waitForFunction(()=>window.readLegStrokeFrame()?.length===3);
+  const legId=await tabs.nth(1).getAttribute('data-simp-leg-tab');
+  await tabs.nth(1).click();
+  await p.waitForFunction(id=>document.querySelector('[data-simp-leg-tab][aria-selected="true"]')?.dataset.simpLegTab===id&&document.querySelector('#canvas-simp-3d[data-bundle-drawing-state="ready"]')?.dataset.simpleActiveLeg===id&&window.readLegStrokeFrame()?.[1]?.width===6,legId);
   const read=async()=>p.evaluate(()=>({strokes:window.readLegStrokeFrame(),state:document.querySelector('#canvas-simp-3d').dataset.bundleDrawingState}));
   const before=await read();
   const lens=[3.048,6.096,1.524],dirs=[[Math.sqrt(3)/2,.5],[0,-1],[-Math.sqrt(3)/2,.5]];
