@@ -55,8 +55,10 @@ export async function runAuditRemainderReview(browser,origin,out){
     await copy.click();await page.waitForFunction(id=>navigator.clipboard.readText().then(v=>{try{return JSON.parse(v).id===id;}catch{return false;}}),id);
     await page.waitForFunction(()=>document.querySelector('#inspector-panel [data-detail-status]')?.textContent==='Copied row JSON');
     await page.locator('[data-clear-search]').click();
+    await page.waitForFunction(()=>document.querySelector('#table-frame tr[data-row-id]')?.dataset.rowId.startsWith('SUPPORT|')&&!document.querySelector('[data-search-strip]'));
+    await page.locator('#dashboard-zone [data-group="component"][data-card="FLANGE"]').click();
     await page.waitForFunction(()=>document.querySelector('#table-frame tr[data-row-id]')?.dataset.rowId.startsWith('FLANGE|'));
-    return {rowId:id,returnedFamily:'FLANGE'};
+    return {rowId:id,retainedFamily:'SUPPORT',explicitReturn:'FLANGE'};
    });
    if(width===390)await check('UI-18 mobile Span containment',async()=>{
     await page.locator('#mobile-module-trigger').click();
