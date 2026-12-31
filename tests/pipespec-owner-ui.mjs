@@ -1,3 +1,4 @@
+import {assertSourceReviewDefault} from './pipespec-source-review-contract.mjs';
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -26,7 +27,7 @@ export async function runOwnerUiReview(browser,origin,out){
    await page.goto(origin+'/pipetools/index.html');
    await page.locator('#table-frame tr[data-row-id]').first().waitFor({state:'attached'});
    if(width<=768){assert.ok(await page.locator('#source-svg-panel').isVisible());assert.ok(await page.locator('#mobile-dial-deck').isVisible());}
-   assert.equal(await page.locator('#inspector-body .detail-provenance').count(),0,'source review hidden by default');
+   await assertSourceReviewDefault(page);
    if(width<=768)await page.locator('#mobile-module-trigger').click();
    await page.locator('[data-module="Settings"]').click();
    await page.locator('[data-setting-field="showSourceEngineeringStatus"]').selectOption('true');
@@ -150,10 +151,12 @@ export async function runOwnerUiReview(browser,origin,out){
    assert.equal(await page.locator('.span-title').textContent(),'Pipe Support Span');
    assert.equal(await page.locator('[data-module="Pipe Span"]').textContent(),'Pipe Support Span');
    assert.equal(await page.getByRole('tab',{name:'Pipe Support Span',exact:true}).count(),1);
+   if(width<=768&&!(await page.locator('[data-module="Settings"]').isVisible()))await page.locator('#mobile-module-trigger').click();
    await page.locator('[data-module="Settings"]').click();
    await page.locator('[data-setting-field="showSourceEngineeringStatus"]').selectOption('false');
+   if(width<=768&&!(await page.locator('[data-module="PipeSpec DB"]').isVisible()))await page.locator('#mobile-module-trigger').click();
    await page.locator('[data-module="PipeSpec DB"]').click();
-   assert.equal(await page.locator('#inspector-body .detail-provenance').count(),0);
+   await assertSourceReviewDefault(page);
   }catch(e){failures.push({width,error:String(e)});}finally{await ctx.close();}
  }
  await writeFile(path.join(out,'R05-owner-ui.json'),JSON.stringify({evidence,failures},null,2));

@@ -16,16 +16,24 @@ export async function runPreviewOnlyReview(browser,origin,out){
     await tab.click();
     await page.waitForFunction(name=>document.querySelector('[data-module='+JSON.stringify(name)+']')?.getAttribute('aria-current')==='page',name);
     assert.equal(await label.count(),1);
-    if(name==='PipeSpec DB'){assert.equal(await label.isVisible(),false);return {width,name,hidden:true};}
-    assert.equal(await label.isVisible(),true);
-    assert.equal(await label.textContent(),'Preview only');
-    const layout=await label.evaluate(n=>{
-     const b=n.getBoundingClientRect(),r=n.parentElement.getBoundingClientRect(),nav=n.previousElementSibling.getBoundingClientRect(),style=getComputedStyle(n);
-     return {font:style.fontSize,color:style.color,pointer:style.pointerEvents,left:b.left,right:b.right,navRight:nav.right,rowRight:r.right,top:b.top,bottom:b.bottom,viewport:innerWidth,theme:document.documentElement.dataset.theme,overflow:document.documentElement.scrollWidth>innerWidth+2};
+    const mobile=page.locator('#mobile-alpha-preview');
+    if(name==='PipeSpec DB'){assert.equal(await label.isVisible(),false);assert.equal(await mobile.isVisible(),false);return {width,name,hidden:true};}
+    const compact=width<768&&name!=='3D Iso Draw';
+    assert.equal(await label.isVisible(),!compact);
+    assert.equal(await mobile.isVisible(),compact);
+    const shown=compact?mobile:label;
+    assert.equal(await shown.textContent(),compact?'Preview':'Preview only');
+    const layout=await shown.evaluate(n=>{
+     const b=n.getBoundingClientRect(),r=n.parentElement.getBoundingClientRect(),nav=n.previousElementSibling?.getBoundingClientRect(),style=getComputedStyle(n);
+     return {font:style.fontSize,color:style.color,pointer:style.pointerEvents,left:b.left,right:b.right,navRight:nav?.right,rowRight:r.right,top:b.top,bottom:b.bottom,viewport:innerWidth,theme:document.documentElement.dataset.theme,overflow:document.documentElement.scrollWidth>innerWidth+2};
     });
-    assert.equal(layout.font,name==='3D Iso Draw'?'12px':'24px');assert.equal(layout.pointer,'none');
-    assert.ok(layout.right<=layout.viewport+1&&Math.abs(layout.right-layout.rowRight)<2&&layout.left>=layout.navRight-1&&!layout.overflow);
-    assert.equal(layout.color,layout.theme==='light'?'rgb(146, 91, 0)':'rgb(234, 179, 8)');
+    assert.equal(layout.font,compact?'10px':'12px');
+    assert.ok(layout.left>=-1&&layout.right<=layout.viewport+1&&!layout.overflow);
+    if(!compact){
+     assert.equal(layout.pointer,'none');
+     assert.ok(Math.abs(layout.right-layout.rowRight)<2&&layout.left>=layout.navRight-1);
+     assert.equal(layout.color,layout.theme==='light'?'rgb(146, 91, 0)':'rgb(234, 179, 8)');
+    }
     assert.equal(await page.locator('#module-stage #preview-only-label').count(),0);
     return {width,name,...layout};
    };
@@ -39,7 +47,7 @@ export async function runPreviewOnlyReview(browser,origin,out){
    await visit('Settings');
    const advanced=page.locator('[data-setting-field="showAdvanced3d"]');
    await advanced.selectOption('true');
-   await page.locator('[data-module="3D Stress & Network"]').waitFor();
+   await page.locator('[data-module="3D Stress & Network"]').waitFor({state:'attached'});
    receipts.push(await visit('3D Stress & Network'));
    await visit('2D Bundle Calc');
    await page.screenshot({path:path.join(out,'preview-only-'+width+'.png')});

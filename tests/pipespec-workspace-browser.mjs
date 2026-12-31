@@ -1,3 +1,4 @@
+import {assertSourceReviewDefault} from './pipespec-source-review-contract.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
@@ -77,7 +78,7 @@ try{
   }
  }
  await page.locator('[data-pipespec-source-svg-host]').waitFor();
- assert.equal(await page.locator('#inspector-body .detail-provenance').count(),0,'default hidden');
+ await assertSourceReviewDefault(page);
  await page.locator('[data-module="Settings"]').click();
  await page.locator('[data-setting-field="showSourceEngineeringStatus"]').selectOption('true');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pipetools.ui.settings.v1'))?.showSourceEngineeringStatus===true);
@@ -145,7 +146,7 @@ try{
  assert.ok((await page.locator('#inspector-body').textContent()).includes('RETURN_180_LR'));
  assert.match(await page.locator('#db-health-chip').textContent(),/DXF 14633\/14967/);
  assert.ok((await page.locator('[data-db-coverage-scope]').textContent()).includes('not all original source combinations or engineering completeness'));
- await page.locator('#inspector-body .detail-provenance summary').click();
+ if(await page.locator('#inspector-body .detail-provenance').getAttribute('open')===null)await page.locator('#inspector-body .detail-provenance summary').click();
  const overlaps=await page.locator('#inspector-body .detail-row').evaluateAll(nodes=>{const visible=nodes.filter(n=>n.getClientRects().length&&n.getBoundingClientRect().height>0);return visible.slice(1).filter((n,i)=>n.getBoundingClientRect().top<visible[i].getBoundingClientRect().bottom-1).length;});
  assert.equal(overlaps,0,'inspector warning rows must not overlap');
  await page.locator('#inspector-body .detail-provenance summary').click();
