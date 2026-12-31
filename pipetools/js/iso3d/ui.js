@@ -114,7 +114,12 @@ export function renderIso3dMain(state, actions) {
   syncIsoHudDetails(host);
   const notice=hud.querySelector('[data-iso-hud-notices]'), noticeMarkup=renderIsoHudNotice(iso);
   if (notice._isoMarkup!==noticeMarkup) { notice._isoMarkup=noticeMarkup; notice.innerHTML=noticeMarkup; }
-  const topo = validateIsoTopology(iso.doc);
+  // Same verified geometry arrays during a successful selection-only paint
+  // cannot change topology. All other render paths refresh the audit.
+  const priorTopo=canvasHost._isoTopologyReceipt;
+  const topo=canvasHost._isoLastFastSelection&&priorTopo?.nodes===iso.doc.nodes&&priorTopo.segments===iso.doc.segments
+    ? priorTopo.topo : validateIsoTopology(iso.doc);
+  canvasHost._isoTopologyReceipt={nodes:iso.doc.nodes,segments:iso.doc.segments,topo};
   const panelShown=!iso.sidePanelHidden || workbench.dataset.isoDetails==='true';
   const panelLabel=panelShown?'Hide right panel':'Show right panel';
   host.querySelector('[data-iso-panel-controls]').innerHTML = `<button type="button" class="iso-mini-btn" data-iso-side-toggle aria-label="${panelLabel}" aria-controls="iso-inspector-panel" aria-expanded="${panelShown}" title="${panelLabel}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14${iso.sidePanelHidden?'M8 9l3 3-3 3':'M11 9l-3 3 3 3'}"/></svg></button>`;
@@ -133,8 +138,22 @@ export function renderIso3dMain(state, actions) {
   const prevDrawerMarkup = Boolean(drawerHost.firstElementChild);
   const openedMatches = drawerHost.querySelector('[data-iso-catalog-more][open]')?.dataset.isoCatalogMore;
   const openDetails = new Set([...drawerHost.querySelectorAll('details[open]')].map(el=>el.dataset.isoCaseDetail??(el.hasAttribute('data-iso-stress-list')?'legacy-stress':null)));
+  // Support disclosures are transient UI choices, not authored restraint data.
+  // A catalogue/material async refresh rebuilds this drawer. Retain expansion
+  // only for the same selected support node and these two semantic controls.
+  const supportOwner=drawerHost.querySelector('[data-iso-support-sheet]')?.dataset.isoSupportSheet;
+  const supportPreset=drawerHost.querySelector('[data-iso-support-preset][aria-pressed="true"]')?.dataset.isoSupportPreset;
+  const supportControls=['[data-iso-support-preset="REST_GUIDE"]','[data-iso-apply-split]'];
+  const supportOpen=supportControls.map(selector=>drawerHost.querySelector(selector)?.closest('details')?.open);
   drawerHost.hidden = !drawer;
   drawerHost.innerHTML = drawerHtml(viewIso);
+  if(supportOwner && drawerHost.querySelector('[data-iso-support-sheet]')?.dataset.isoSupportSheet===supportOwner){
+    for(const [i,selector] of supportControls.entries()){
+      const detail=drawerHost.querySelector(selector)?.closest('details');
+      const samePreset=supportPreset===drawerHost.querySelector('[data-iso-support-preset][aria-pressed="true"]')?.dataset.isoSupportPreset;
+      if(detail && supportOpen[i]!==undefined && (i!==0||samePreset))detail.open=supportOpen[i];
+    }
+  }
   const matches = drawerHost.querySelector('[data-iso-catalog-more]');
   if (matches && matches.dataset.isoCatalogMore===openedMatches) matches.open = true;
   for (const detail of drawerHost.querySelectorAll('[data-iso-case-detail],[data-iso-stress-list]')) detail.open=openDetails.has(detail.dataset.isoCaseDetail??'legacy-stress') ||

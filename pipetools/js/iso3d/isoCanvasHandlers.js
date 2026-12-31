@@ -15,6 +15,8 @@ import { clearIsoCanvasAction, deleteIsoAction, isoCanvasSelection, primaryIsoAc
 import { updateIsoHudDrag } from './isoBottomHud.js';
 import { bindIsoKeyboardViewport } from './isoKeyboardViewport.js';
 import { bindIsoSplitHud } from './isoSplitHud.js';
+import {primeCachedIsoPipeSelection} from './isoCatalogLoader.js';
+import {visibleIsoDrawer} from './isoPresentation.js';
 import { currentIsoProcessPick, pickIsoProcessInputs } from './isoProcessPainter.js';
 
 export function scheduleIsoCanvasRedraw(canvasHost, getIso) {
@@ -116,10 +118,27 @@ export function bindIsoCanvasStage(canvasHost, state, onMutate, rerender) {
       if (['result','nodeResult'].includes(hit.kind) || !hit.node && !hit.seg) return;
       const current = isoCanvasSelection(state.iso3d);
       if (!state.iso3d.gestureReadout?.mode && hit.seg?.id === current.seg?.id && hit.node?.id === current.node?.id) return;
-      state.iso3d = selectIsoCanvasTarget(state.iso3d,hit);
-      rerender();
+      const before=state.iso3d;
+      state.iso3d=selectIsoCanvasTarget(before,hit);
+      if(!before.editMode&&hit.kind==='segment'&&hit.seg?.type==='PIPE'&&
+         before.doc.segments.length>=128&&visibleIsoDrawer(state.iso3d)==='spec')primeCachedIsoPipeSelection(state);
+      const after=state.iso3d;
+      // Synchronous one-shot selection receipt; no asynchronous callback can
+      // reuse the projection when another operation has changed the state.
+      canvasHost._isoSelectionTransition={before,after,hit};
+      try{rerender();}
+      finally{canvasHost._isoSelectionTransition=null;}
+      canvasHost._isoLastPointerInspect={hit,after};
     },
-    onSingle: hit => dispatch(hit,primaryIsoAction(state.iso3d,hit)),
+    onSingle: hit => {
+      const action=primaryIsoAction(state.iso3d,hit), last=canvasHost._isoLastPointerInspect;
+      canvasHost._isoLastPointerInspect=null;
+      // onSelect already applied this identical view-mode inspect. Do not
+      // repeat the entire drawer/scene render after the double-tap timer.
+      if(action==='inspect'&&!state.iso3d.editMode&&last?.hit===hit&&last.after.doc===state.iso3d.doc&&[...new Set([...Object.keys(last.after),...Object.keys(state.iso3d)])].every(k=>k==='catalog'||Object.is(last.after[k],state.iso3d[k]))&&
+        hit.kind==='segment'&&hit.seg?.type==='PIPE'&&!hit.seg.meta?.arc)return;
+      dispatch(hit,action);
+    },
     onDouble: hit => dispatch(hit,secondaryIsoAction(state.iso3d,hit)),
     onContext: hit => { if (!currentIsoProcessPick(state.iso3d)) dispatch(hit,'context'); },
   });

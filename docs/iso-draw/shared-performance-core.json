@@ -1,0 +1,55 @@
+{
+  "schema": "iso-draw/shared-performance-core-v1",
+  "version": "2026.12.31-1",
+  "sourceRepository": "Simplified_Analysis",
+  "sourceCommit": "0db155b934cb086c86df722f02313c6e03c8c9f9",
+  "pipingToolsPreimage": "911c3109693507bf12b63373b51a63151cd3a92d",
+  "scope": "Read-only canvas hit/viewport/label/catalogue traversal and same-node support disclosure state; no solver or default change. Update both repositories with byte-identical versioned modules and requalify; no runtime network dependency.",
+  "files": [
+    {
+      "path": "pipetools/js/iso3d/isoCanvasHandlers.js",
+      "sha256": "fe913acb5b00720a92194b2eabd4c26ef9bc18547dee9c2ffee1f6b6666bdad8",
+      "priorSha256": "c62ea5bd9f07fba5a31207f3caa09436691db303d98aa91f4abfdd4a57da169e"
+    },
+    {
+      "path": "pipetools/js/iso3d/isoCanvasLabels.js",
+      "sha256": "6f846db6a43b91deba051cee51ed66a21130bbb07818ae1c93eff65ed4ff4b34",
+      "priorSha256": "88cb19d46875d2a6fdafecbfcce33abcc5f274b7cc6528036029bb9df668ed14"
+    },
+    {
+      "path": "pipetools/js/iso3d/isoCanvasRenderer.js",
+      "sha256": "952e7adf535bd74169f73cb1490c57aef23a25f9c2d78c28642e0c6579b4bb02",
+      "priorSha256": "4f35a3e2f28b27e15735b5349dcebf03be862cd766cc169295de791a0336ad2f"
+    },
+    {
+      "path": "pipetools/js/iso3d/isoCatalogFilters.js",
+      "sha256": "e5bc8a5cd7d2d8ef02dded40410f1f503ab08f1eee895c4a256f7fefc3034501",
+      "priorSha256": "0297644e3ab41af52e25a3434fac1ea52600142d3afcecd458ef1554b19a1f8c"
+    },
+    {
+      "path": "pipetools/js/iso3d/isoCatalogLoader.js",
+      "sha256": "6190028c389b0979a256b97b0885cc956ebda6753876d97010747ebaf60ecc7c",
+      "priorSha256": "8033e54d1224001c621cbdc956956730895936bfc4a8c793dc49dc61caddcd51"
+    },
+    {
+      "path": "pipetools/js/iso3d/isoSpecPickerDrawer.js",
+      "sha256": "4fedcf2df38ec80309e3f9fdd460a72de72862170b865f00e26cc940b51402ec",
+      "priorSha256": "cb23cdad99c5986702aa9ed72ec85c6d0c619706e9ad1893d0fc0d6cc0643f68"
+    },
+    {
+      "path": "pipetools/js/iso3d/ui.js",
+      "sha256": "b45675bafcf73e193bd2becd65e9f6175ed0335a2fe3b4c6b630d1cd8bf90135",
+      "priorSha256": "8de72f75bb5df1739386b52863e732e1a09b2b0404df3cfbbdbc0174dc89b658"
+    },
+    {
+      "path": "pipetools/js/iso3d/isoSvgDownload.js",
+      "sha256": "7da32ef699fde87b36df05a67f111f8dc0f5cac3c625b185c144a83111a787b4",
+      "priorSha256": "8f235079a364ab53b92afd3bfdf9d0fa2f571ca06a6768de7e6430337965b80a"
+    },
+    {
+      "path": "pipetools/js/iso3d/isoCatalogContext.js",
+      "sha256": "d6abbefa0fcb28734b9940cf54c05564931b3275f9b55a506324fb3aec322c2f",
+      "priorSha256": "7473e27ee975c871c83ca8308ccd98f67317e09f4ea878194a2a111d875517b1"
+    }
+  ]
+}
