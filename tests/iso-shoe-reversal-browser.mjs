@@ -4,6 +4,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {startStaticServer} from './browserHarness.mjs';
+import {parseIsoUxmlGraph,fromIsoUxmlXml} from '../src/iso3d/isoUxmlCodec.js';
 const baseline=process.env.PTS_SHOE_BASELINE==='1';
 const lift=process.env.ISO_CONTACT_CASE==='lift',budget=process.env.ISO_CONTACT_CASE==='budget',out=process.env.ISO_STAGE_EVIDENCE||path.join(tmpdir(),'iso-shoe-reversal');const local=process.env.ISO_STAGE_URL?null:await startStaticServer(path.resolve(process.env.PIPESPEC_SITE_ROOT||'_site'));const url=process.env.ISO_STAGE_URL||'http://127.0.0.1:'+local.port+'/pipetools/index.html';await mkdir(out,{recursive:true});
 const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});const p=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true}),errors=[],failed=[];
@@ -28,6 +29,12 @@ try{
  if(!lift){await e.getByRole('button',{name:/^Supports · /}).click();await e.getByRole('cell',{name:'N2',exact:true}).first().click();await add('tangentialStiffnessNPerMm',1000);await e.getByRole('button',{name:'Stage row',exact:true}).click();}
  await e.getByRole('button',{name:'Apply changes',exact:true}).click();await p.locator('.iso-banner').filter({hasText:'Engineering inputs updated.'}).first().waitFor();
  const model=await save('[data-iso-action="save-project"]','contact-model.json'),contacts=model.doc.nodes.find(n=>n.id==='N2').meta.contacts;console.log('contact',JSON.stringify(contacts));assert.equal(contacts.length,1);assert.equal(contacts[0].sign,baseline?-1:1);assert.equal(contacts[0].normalStiffnessNPerMm,1000);assert.equal(contacts[0].frictionCoefficient,lift?0:.2);if(!lift)assert.equal(contacts[0].tangentialStiffnessNPerMm,1000);
+ if(!baseline&&!lift&&!budget){
+  const d=p.waitForEvent('download');await l('[data-iso-action="export-uxml"]').click();await (await d).saveAs(out+'/positive-shoe.uxml');
+  const xml=await readFile(out+'/positive-shoe.uxml','utf8'),g=parseIsoUxmlGraph(xml),row=g.supports.find(x=>x.restraint?.kind==='FRICTION_SHOE');
+  assert.equal(row.restraint.direction,'Z');assert.equal(row.restraint.tangentialStiffnessNPerMm,1000);
+  assert.equal(fromIsoUxmlXml(xml).nodes.find(x=>x.meta?.contacts?.length).meta.contacts[0].tangentialStiffnessNPerMm,1000);
+ }
  const member=model.doc.segments[0].meta;assert.deepEqual([member.modulusMPa,member.poisson,member.densityKgM3,member.explicitModulusOverride,member.thermalStrain,member.explicitStrainOverride],[200000,.3,7850,true,.001,true]);
  await l('[data-iso-open="solver"]').click();await l('[data-analysis-mode="spatial-frame-3d"]').click();await l('[data-spatial-path]').selectOption('CYCLE');
  if(budget){await l('[data-iso-contact-settings] summary').click();await l('[name="contactMaxIterations"]').fill('1');await p.getByRole('button',{name:'Apply solver settings'}).click();await l('[data-iso-contact-config] output').filter({hasText:'Settings applied'}).waitFor();}
@@ -74,6 +81,32 @@ try{
    const dl=fresh.waitForEvent('download');await fresh.locator('[data-iso-action="save-project"]').first().click();await (await dl).saveAs(out+'/legacy-shoe-held.json');const held=JSON.parse(await readFile(out+'/legacy-shoe-held.json','utf8'));assert.equal(held.doc.nodes.find(n=>n.id==='N2').meta.contacts[0].sign,-1);
 
    await fresh.screenshot({path:out+'/legacy-shoe-held.png'});
+   // A legacy named inverse or legitimate custom top contact must never be emitted as a +Z WT01 shoe.
+   const exportAndReopen=async(page,label,named)=>{
+    const pending=page.waitForEvent('download');await page.locator('[data-iso-action="export-uxml"]').first().click();
+    const file=out+'/'+label+'.uxml';await (await pending).saveAs(file);
+    const xml=await readFile(file,'utf8'),g=parseIsoUxmlGraph(xml);
+    assert.equal(g.adapter.kind,'ISO3D_ROUNDTRIP_ADAPTER');
+    assert.match(await page.locator('.iso-banner').filter({hasText:'Signed bearing and contact stiffness'}).first().innerText(),/native Iso Draw review project/);
+    const reopened=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true});reopened.on('pageerror',err=>errors.push(err.message));
+    await reopened.goto(url);await reopened.locator('[data-module="3D Iso Draw"]').click();await reopened.locator('#iso3d-svg').waitFor();
+    const chooser=reopened.waitForEvent('filechooser');await reopened.locator('[data-iso-action="import-uxml"]').first().click();await (await chooser).setFiles(file);
+    await reopened.locator('.iso-banner').filter({hasText:'Imported UXML (2 nodes, 1 seg)'}).waitFor();
+    const downloaded=reopened.waitForEvent('download');await reopened.locator('[data-iso-action="save-project"]').first().click();await (await downloaded).saveAs(out+'/'+label+'-reopened.json');
+    const saved=JSON.parse(await readFile(out+'/'+label+'-reopened.json','utf8')),n=saved.doc.nodes.find(n=>n.id==='N2'),c=n.meta.contacts[0];
+    assert.deepEqual([c.sign,c.tangentialStiffnessNPerMm],[-1,1000]);assert.equal(n.meta.isoSupport?.preset==='FRICTION_SHOE',named);
+    if(named){await reopened.locator('[data-iso-open="solver"]').click();const block=reopened.locator('.iso-warn-box').filter({hasText:'issues block solving'}).first();await block.locator('summary').click();await block.getByText(/Friction shoe at N2 faces above the pipe/).waitFor();assert.equal(await reopened.locator('[data-iso-run-solve]').isDisabled(),true);}
+    await reopened.close();return {label,named,sign:c.sign,kt:c.tangentialStiffnessNPerMm,native:true};
+   };
+   const legacyReceipt=await exportAndReopen(fresh,'legacy-native',true);
+   const custom=structuredClone(old);delete custom.doc.nodes.find(n=>n.id==='N2').meta.isoSupport;
+   const customFile=out+'/custom-top.json';await writeFile(customFile,JSON.stringify(custom));
+   const customPage=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true});customPage.on('pageerror',err=>errors.push(err.message));
+   await customPage.goto(url);await customPage.locator('[data-module="3D Iso Draw"]').click();await customPage.locator('#iso3d-svg').waitFor();
+   const customChooser=customPage.waitForEvent('filechooser');await customPage.locator('[data-iso-action="import-uxml"]').first().click();await (await customChooser).setFiles(customFile);
+   await customPage.locator('.iso-banner').filter({hasText:'Opened custom-top.json'}).waitFor();
+   const customReceipt=await exportAndReopen(customPage,'custom-native',false);await customPage.close();
+   await writeFile(out+'/signed-uxml-receipt.json',JSON.stringify({positive:{sign:1,kt:1000},legacyReceipt,customReceipt},null,2));
    const fl=sel=>fresh.locator(sel).first();
    await fl('[data-iso-strip] [data-iso-toggle-edit-mode]').click();
    await fl('[data-iso-open="support"]').click();

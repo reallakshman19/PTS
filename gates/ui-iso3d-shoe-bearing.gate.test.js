@@ -32,3 +32,32 @@ test('standard authored shoe UXML imports +Z; conflicting legacy source directio
  assert.match(unreviewed.exchangeRestraintIssues[0],/Friction shoe source bearing direction/);
  assert.equal(unreviewed.sourceMap.graph.supports[0].restraint.direction,'X');
 });
+
+test('signed shoe and tangential stiffness exchange never silently rewrites the physical contact',async()=>{
+ const {buildIsoExchange}=await import('../pipetools/js/iso3d/isoExchangeDownload.js');
+ const doc=extricateRouteFromNode(createEmptyIsoDoc(),{axis:'+X',lengthMm:2000});
+ const input={preset:'FRICTION_SHOE',gapMm:.25,frictionCoefficient:.2,normalStiffnessNPerMm:1000,tangentialStiffnessNPerMm:1200};
+ const positive=applyNodeSupport(doc,'N2',input).doc;
+ const contact=d=>d.nodes.find(n=>n.meta?.contacts?.length).meta.contacts[0];
+ const nativeOrAdapter=buildIsoExchange(positive);assert.equal(nativeOrAdapter.project,undefined);
+ const graph=parseIsoUxmlGraph(nativeOrAdapter.xml);assert.equal(graph.supports[0].restraint.tangentialStiffnessNPerMm,1200);
+ assert.deepEqual(contact(fromIsoUxmlXml(nativeOrAdapter.xml)),contact(positive));
+ for(const named of [true,false]){
+  const inverse=structuredClone(positive);contact(inverse).sign=-1;
+  if(!named)delete inverse.nodes[1].meta.isoSupport;
+  const snapshot=structuredClone(inverse);
+  assert.throws(()=>toIsoPipingAdapterUxmlXml(inverse),/UXML_CONTACT_UNSUPPORTED/);
+  const saved=buildIsoExchange(inverse);assert.equal(saved.project,true);
+  assert.match(saved.warning,/native Iso Draw review project.*Signed bearing and contact stiffness are preserved/);
+  assert.equal(parseIsoUxmlGraph(saved.xml).adapter.kind,'ISO3D_ROUNDTRIP_ADAPTER');
+  const reopened=fromIsoUxmlXml(saved.xml);assert.deepEqual(contact(reopened),contact(inverse));assert.deepEqual(inverse,snapshot);
+  const blockers=isoSupportIssues(reopened.nodes,[],true).blockers;
+  if(named)assert.match(blockers.join(' '),/faces above the pipe/);else assert.deepEqual(blockers,[]);
+ }
+ const invalid=structuredClone(graph);invalid.supports[0].restraint.tangentialStiffnessNPerMm=-1;
+ const unreviewed=fromIsoUxmlXml(serializeIsoUxmlGraph(invalid));
+ assert.ok(!unreviewed.nodes.some(n=>n.meta?.contacts?.length));assert.match(unreviewed.exchangeRestraintIssues.join(' '),/tangential stiffness/);
+ assert.equal(unreviewed.sourceMap.graph.supports[0].restraint.tangentialStiffnessNPerMm,-1);
+ delete graph.supports[0].restraint.tangentialStiffnessNPerMm;
+ assert.equal(contact(fromIsoUxmlXml(serializeIsoUxmlGraph(graph))).tangentialStiffnessNPerMm,undefined);
+});
