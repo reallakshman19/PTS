@@ -47,9 +47,21 @@ try{
  await page.locator('[data-clear-search]').click();await page.waitForFunction(()=>!document.querySelector('[data-search-strip]')&&document.querySelector('#dashboard-zone [data-card="SUPPORT"]')?.classList.contains('active'));
  await page.locator('#dashboard-zone [data-group="subtype"][data-card=""]').click();await page.waitForFunction(()=>document.querySelectorAll('#table-frame tr[data-row-id]').length===2);
  await page.locator('#db-health-chip summary').click();const health=page.locator('#db-health-chip [data-card="SUPPORT"]');assert.equal(await health.isEnabled(),true);await health.click();receipts.push({support:'desktop shelf, exact search, clear and health entry',count:2});
+ // Finish the desktop health action and the breakpoint render before using the live mobile selector.
+ await page.waitForFunction(()=>document.querySelectorAll('#table-frame tr[data-row-id^="SUPPORT|"]').length===2);
  await page.setViewportSize({width:390,height:850});
- await page.locator('[data-mobile-component-select]').selectOption('PIPE');
- await page.locator('[data-mobile-component-select]').selectOption('SUPPORT');await page.waitForFunction(()=>document.querySelector('[data-mobile-component-select]')?.value==='SUPPORT');
+ const mobile=page.locator('[data-mobile-component-select]');
+ await mobile.waitFor({state:'visible'});
+ // Family changes load asynchronously and replace the selector. A select's immediate native value
+ // is not evidence that the new family has loaded; confirm real, selected catalogue rows each time.
+ for(const family of ['PIPE','SUPPORT']){
+  const previous=await mobile.elementHandle();
+  await mobile.selectOption(family);
+  await page.waitForFunction(el=>!el.isConnected,previous);await previous.dispose();
+  await page.waitForFunction(f=>document.querySelector('[data-mobile-component-select]')?.value===f&&document.querySelector('#table-frame tr.selected')?.dataset.rowId?.startsWith(f+'|')&&document.querySelectorAll('#table-frame tr[data-row-id]').length>0,family);
+  assert.equal(await mobile.inputValue(),family);
+ }
+ assert.equal(await page.locator('#table-frame tr[data-row-id^="SUPPORT|"]').count(),2);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));await page.screenshot({path:path.join(out,'support-mobile.png')});
  receipts.push({support:'mobile shelf',width:390});
  assert.deepEqual(errors,[]);console.log('T1_FLANGE_BROWSER',JSON.stringify({receipts:receipts.length,errors}));

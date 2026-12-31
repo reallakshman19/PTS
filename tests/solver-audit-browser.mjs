@@ -200,7 +200,11 @@ try {
   try{await page.waitForFunction(count => document.querySelectorAll('[data-simp-seg-id]').length === count, witness.legs + 1);}catch(error){console.error('EB20_ADD_LEG_WITNESS '+JSON.stringify({before:witness,after:await page.evaluate(()=>({events:window.__addLegEvents,active:document.querySelector('.bundle-shell')?.dataset.bundleActive,legs:document.querySelectorAll('[data-simp-seg-id]').length,addButton:document.querySelector('#simp_btn_add_seg')?.outerHTML}))}));throw error;}
   assert.equal(await page.locator('[data-simp-seg-id]').last().evaluate(editor => editor.open), true);
   await module('Section Designer');
-  await page.getByRole('link', { name: 'Preview', exact: true }).click();
+  // Section Designer uses a dedicated pane bar at this mobile width; the desktop Preview
+  // link is intentionally hidden. Exercise the visible Model button and actual focus target.
+  const modelNav=page.getByRole('navigation',{name:'Section designer panes'}).getByRole('button',{name:'Model',exact:true});
+  await modelNav.waitFor({state:'visible'});
+  await modelNav.click();
   assert.equal(await page.locator(':focus').getAttribute('id'), 'sd-preview');
   await at('[data-sd-whole-rack]').click();
   await at('[data-bundle-whole-rack-panel]').waitFor();
