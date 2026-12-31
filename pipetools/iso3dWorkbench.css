@@ -1874,3 +1874,13 @@ body:has(.app-shell[data-active-module="3D Iso Draw"]) {
  .iso-strip .seg-btn{font-size:11px;padding-inline:6px}
  .iso-strip-row .iso-tool-group{flex:0 0 auto;max-width:100%;flex-wrap:wrap}
 }
+/* Waterfall property sections use the same single native form and draft state.
+   Two columns keep OD, wall and schedule values readable in a narrow dock. */
+.iso-spec-drawer .iso-waterfall-section{min-width:0;padding:7px 0;border-top:1px solid var(--line);margin-top:5px}
+.iso-waterfall-section>h3{font-size:11px;line-height:1.3;letter-spacing:.025em;color:var(--iso-pipe);margin:0 0 6px;font-weight:700}
+.iso-spec-drawer .iso-manual-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:5px}
+.iso-spec-drawer .iso-line-properties{border:0;padding:0;margin:0 0 5px}
+.iso-spec-drawer .iso-material-controls{margin:0 0 5px}
+.iso-spec-drawer .iso-catalog-picker{gap:5px}
+.iso-spec-drawer .iso-waterfall-section [data-iso-apply-manual-spec]{min-height:36px}
+@media(max-width:959px),(pointer:coarse){.iso-spec-drawer .iso-waterfall-section [data-iso-apply-manual-spec]{min-height:44px}}

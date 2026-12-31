@@ -13,6 +13,12 @@
       "sharedSha256": "fe913acb5b00720a92194b2eabd4c26ef9bc18547dee9c2ffee1f6b6666bdad8",
       "modelOnlySha256": "361986b18134e426ce7fd8388b05a31071da93104da4eb7014df817d8a57a8d9",
       "reason": "PTS-only pointer context anchoring; preserve shared selection, culling, camera/gesture data and model commits. Simplified Analysis remains unchanged."
+    },
+    {
+      "path": "pipetools/js/iso3d/isoSpecPickerDrawer.js",
+      "sharedSha256": "4fedcf2df38ec80309e3f9fdd460a72de72862170b865f00e26cc940b51402ec",
+      "modelOnlySha256": "0e3daede1156f58a45d37e13a0712e93545aad3907b7db843f297428ef7693a9",
+      "reason": "PTS-only visual Waterfall section grouping and line/section/material/catalogue structure; unchanged native field identifiers, catalogue filtering, immutable data and binding."
     }
   ]
 }

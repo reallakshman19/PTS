@@ -47,7 +47,8 @@ export function renderIsoSpecDrawerHtml(iso) {
   const draft = currentIsoPlacement(iso), context = isoCatalogContext(iso, seg), basis = context.valveFace?.valve ?? seg;
   if (context.type==='RIGID' && !draft) return `<div class="iso-spec-drawer">
     <div class="iso-drawer-head"><strong>${esc(seg.id)} · ${esc(seg.meta?.customRigidName || 'Rigid')}</strong><button type="button" class="iso-mini-btn" data-iso-close-drawer aria-label="Close properties">✕</button></div>
-    ${renderIsoMemberInputBasis(seg)}${renderIsoLineProperties(iso,seg)}${renderIsoMaterialControls(iso,seg)}
+    <section class="iso-waterfall-section" aria-label="Line identity"><h3>Line identity</h3>${renderIsoLineProperties(iso,seg)}</section>
+    <section class="iso-waterfall-section" aria-label="Material and sources"><h3>Material and sources</h3>${renderIsoMaterialControls(iso,seg)}${renderIsoMemberInputBasis(seg)}</section>
     <button type="button" class="iso-mini-btn" data-iso-edit-in-table="section" ${iso.editMode?'':'disabled'}>Edit rigid in table</button>
   </div>`;
   const m = basis.meta ?? {};
@@ -95,21 +96,21 @@ export function renderIsoSpecDrawerHtml(iso) {
     </div>
 
     ${iso.gestureDimensions === seg.id ? `<div class="iso-edit-sec" data-iso-fitting-geometry><strong>Fitting geometry</strong>${formatIsoFittingGeometry(seg).map(([label,value])=>`<div>${esc(label)} · ${esc(value)}</div>`).join('')}<small>Choose a compatible fitting below. Branch and bend direction follow the connected pipe geometry.</small></div>` : ''}
-    ${draft ? `<p class="iso-muted">${context.valveFace ? `Match ${esc(context.valveFace.valve.id)}${context.valveFace.rating ? ` · Class ${esc(context.valveFace.rating)}` : ''}${context.valveFace.facing ? ` · ${esc(context.valveFace.facing)}` : ''}. ` : context.sizeSource ? `Size from ${esc(context.sizeSource.id)}. ` : ''}Choose a row to preview placement.</p>` : `${renderIsoMemberInputBasis(seg)}
+    ${draft ? `<p class="iso-muted">${context.valveFace ? `Match ${esc(context.valveFace.valve.id)}${context.valveFace.rating ? ` · Class ${esc(context.valveFace.rating)}` : ''}${context.valveFace.facing ? ` · ${esc(context.valveFace.facing)}` : ''}. ` : context.sizeSource ? `Size from ${esc(context.sizeSource.id)}. ` : ''}Choose a row to preview placement.</p>` : `<section class="iso-waterfall-section" aria-label="Section dimensions"><h3>Section dimensions</h3>
     <div class="iso-manual-row">
       <label title="Mouse-wheel scrolls standard NPS OD">OD (mm) ⇅<input type="number" step="0.1" min="1" data-iso-spec-od value="${esc(section.od ?? od)}" placeholder="219.08"${isoSavedAttr(od)}></label>
       <label title="Mouse-wheel steps Wall">Wall (mm)<input type="number" step="0.01" min="0.5" data-iso-spec-wt value="${esc(section.wt ?? wt)}" placeholder="8.18"${isoSavedAttr(wt)}></label>
       <label title="Mouse-wheel scrolls ASME Schedule">Sch ⇅<input type="text" data-iso-spec-sch value="${esc(section.sch ?? sch)}" placeholder="40"${isoSavedAttr(sch)}></label>
       <button type="button" class="iso-apply-btn" data-iso-apply-manual-spec ${dis}>Set section</button>
     </div>
-    ${renderIsoLineProperties(iso,seg)}
-    <button type="button" class="iso-mini-btn" data-iso-edit-in-table="section" ${dis}>Edit in Table</button>
-    ${renderQuickOdSchDialsHtml()}`}
+    ${renderQuickOdSchDialsHtml()}</section>
+    <section class="iso-waterfall-section" aria-label="Line identity"><h3>Line identity</h3>${renderIsoLineProperties(iso,seg)}
+    <button type="button" class="iso-mini-btn" data-iso-edit-in-table="section" ${dis}>Edit in Table</button></section>
+    `}
     ${showConvertBar ? `<div class="iso-convert-bar"><button type="button" class="iso-mini-btn" data-iso-convert-seg="inline" ${dis}>${inline ? 'Place' : 'Fit at node'} ${esc(iso.drawType)}</button>${inline ? ` <button type="button" class="iso-mini-btn" data-iso-convert-seg="replace" ${dis}>Resize &amp; replace ${esc(seg.id)}</button>` : ''}</div>` : ''}
 
-    <div class="iso-catalog-picker" aria-label="PipeSpec catalogue">
+    <section class="iso-catalog-picker iso-waterfall-section" aria-label="PipeSpec catalogue"><h3>PipeSpec catalogue</h3>
       ${renderIsoCatalogFilters(rows,iso.catalog.filters,!iso.editMode)}
-      ${draft?'':renderIsoMaterialControls(iso,seg)}
       <div class="iso-match-count">${loading ? `Loading ${esc(expectedFamily)}…` : `${filtered.length} matches`}</div>
       <div class="iso-spec-rows">
         ${previewRows.slice(0,4).map(renderRow).join('')}
@@ -117,7 +118,9 @@ export function renderIsoSpecDrawerHtml(iso) {
           ${filtered.length>previewRows.length?'<small>Choose a size or specification to narrow the results.</small>':''}</details>` : ''}
         ${!loading && !previewRows.length ? `<span class="iso-muted">No matching catalogue rows${iso.catalog.filters.classRating ? ` for Class ${esc(iso.catalog.filters.classRating)}` : ''}.</span>` : ''}
       </div>
-    </div>
+    </section>
+    ${draft?'':`<section class="iso-waterfall-section" aria-label="Material and sources"><h3>Material and sources</h3>
+    ${renderIsoMaterialControls(iso,seg)}${renderIsoMemberInputBasis(seg)}</section>`}
   </div>`;
 }
 

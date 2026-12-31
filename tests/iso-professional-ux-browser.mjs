@@ -18,7 +18,15 @@ async function run(width,height){
   assert.equal(await l('#iso-left-explorer').isVisible(),width>=1280);
   await l('[data-iso-strip] [data-iso-toggle-edit-mode]').click();await l('[data-iso-mode="DRAW"]').click();await l('[data-iso-route-direction]').selectOption('+X');await l('[data-iso-range-len]').fill('4000');await l('[data-iso-add-leg]').click();
   await l('[data-iso-open="spec"]').click();await l('[data-iso-spec-od]').fill('219.1');await l('[data-iso-spec-wt]').fill('8.18');await l('[data-iso-apply-manual-spec]').click();
+  const groups=await p.locator('[data-iso-spec-drawer] .iso-waterfall-section').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')));
+  assert.deepEqual(groups,['Section dimensions','Line identity','PipeSpec catalogue','Material and sources']);
+  const dimensions=await p.evaluate(()=>Array.from(document.querySelectorAll('[data-iso-spec-od],[data-iso-spec-wt],[data-iso-spec-sch]')).map(el=>({width:el.getBoundingClientRect().width,value:el.value})));
+  assert.equal(dimensions.length,3);assert.ok(dimensions.every(x=>x.width>=100),JSON.stringify(dimensions));
+  await l('[data-iso-line-rating]').fill('not-a-class');await p.getByRole('button',{name:'Set line properties',exact:true}).click();await p.getByText('Enter a Class such as 150 or 600, or clear the rating.').waitFor();
+  await l('[data-iso-line-rating]').fill('150');await l('[data-iso-line-no]').fill('UX-DEMO-08');await p.getByRole('button',{name:'Set line properties',exact:true}).click();
   await l('[data-iso-action="fit"]').click();const before=await save('before');
+  assert.equal(before.doc.segments[0].meta.lineNo,'UX-DEMO-08');assert.equal(before.doc.segments[0].meta.rating,'150');assert.equal(before.doc.segments[0].diameter,219.1);assert.equal(before.doc.segments[0].thickness,8.18);
+  receipts.push({width,groups,dimensions,invalidRatingRejected:true,lineIdentityPersisted:true});
   const ribbon=await p.evaluate(()=>{const s=document.querySelector('[data-iso-strip]'),b=s.getBoundingClientRect();const items=[...s.querySelectorAll('button,summary')].filter(x=>x.getClientRects().length).map(x=>{const r=x.getBoundingClientRect();return {text:x.innerText,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right};});return {height:b.height,right:b.right,items};});
   assert.ok(ribbon.items.every(x=>x.right<=ribbon.right+1),JSON.stringify(ribbon));
   if(width>=1366)assert.ok(Math.max(...ribbon.items.map(x=>x.y))-Math.min(...ribbon.items.map(x=>x.y))<8,JSON.stringify(ribbon));
