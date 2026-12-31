@@ -5,6 +5,16 @@ import { buildDynamicSearchFacets } from './searchFacets.js';
 
 export function applySearchToRows(query, rows, options = {}) {
   const parsed = parseEngineeringSearch(query);
+  // Distinguish incompatible source grade/family from merely absent geometry.
+  // Only the actual catalogue identities establish the grade's source family.
+  if(parsed.filters.materialGrade&&parsed.filters.materialFamily&&!parsed.conflicting){
+    const gradeRows=rows.filter(row=>rowMatchesFilters(row,{materialGrade:parsed.filters.materialGrade}));
+    if(gradeRows.length&&gradeRows.every(row=>!rowMatchesFilters(row,{materialFamily:parsed.filters.materialFamily}))){
+      parsed.conflicting=true;
+      parsed.reviewConflict=false;
+      parsed.warnings.push('Requested material grade is not recorded in the selected material family.');
+    }
+  }
   const hasFilters = Object.keys(parsed.filters).length > 0;
   const meaningful = hasFilters || Boolean(parsed.ambiguousComponents?.length) || !parsed.normalized;
   let strictRows = meaningful && (!parsed.conflicting || parsed.reviewConflict) ? rows.filter((row) => rowMatchesFilters(row, parsed.filters)) : [];

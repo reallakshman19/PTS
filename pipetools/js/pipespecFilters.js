@@ -1,4 +1,5 @@
 import { catalogFamily, catalogSubtype, catalogEnd, catalogPair, catalogRating, catalogSchedule } from './catalogIdentity.js';
+import {matchesMaterialGrade} from './search/materialQuery.js';
 const norm = (value) => String(value ?? '').trim().toUpperCase();
 const same = (a, b) => norm(a) === norm(b);
 
@@ -32,6 +33,7 @@ export function rowMatchesFilters(row = {}, filters = {}) {
   if (filters.dn && (row.dn == null || Number(row.dn) !== Number(filters.dn))) return false;
   if (filters.schedule && !matchScheduleFilter(row, filters.schedule)) return false;
   if (filters.pressureRating && !same(catalogRating(row), stripClass(filters.pressureRating))) return false;
+  if (filters.materialGrade && !matchesMaterialGrade(row, filters.materialGrade)) return false;
   for (const key of ['standard','materialFamily','dataStatus','attachmentRule','ringNo']) {
     if (filters[key] && !same(filterValue(row,key),filters[key])) return false;
   }
@@ -71,6 +73,7 @@ export function toDashboardFilterPatch(filters = {}) {
     pressureRating: rating ?? null,
     standard: filters.standard ?? null,
     materialFamily: filters.materialFamily ?? null,
+    materialGrade: filters.materialGrade ?? null,
     dataStatus: filters.dataStatus ?? null,
     attachmentRule: filters.attachmentRule ?? null,
     ringNo: filters.ringNo ?? null,
@@ -167,6 +170,7 @@ export function filterValue(row, key) {
   if (key === 'schedule') return catalogSchedule(row);
   if (key === 'pressureRating') return catalogRating(row);
   if (key === 'standard') return row.standard ?? row.provenance?.standard;
+  if (key === 'materialGrade') return row.materialGrade ?? row.material;
   if (key === 'dataStatus') return row.dataStatus ?? row.status ?? row.provenance?.dataStatus;
   return row[key];
 }

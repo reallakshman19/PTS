@@ -58,6 +58,12 @@ jobs:
         env:
           PIPESPEC_SITE_ROOT: '_site'
         run: node tests/pipespec-workspace-browser.mjs
+      - name: Tab 1 material and reducer search user walkthrough
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          T1_SEARCH_EVIDENCE: 'D:/pipespec-workspace/t1-search'
+        run: node tests/pipetools-t1-search-browser.mjs
       - name: Standalone Rust V1.3 cold reference actual packaged browser
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
@@ -76,3 +82,4 @@ jobs:
           path: |
             D:/pipespec-workspace/*.png
             D:/pipespec-workspace/*.json
+            D:/pipespec-workspace/t1-search/*

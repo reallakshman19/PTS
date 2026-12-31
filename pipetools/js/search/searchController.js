@@ -41,8 +41,13 @@ export function removeFacetFromQuery(currentQuery, facetKey) {
   if (nextFilters.schedule) tokens.push(queryTokenForFacet('schedule', nextFilters.schedule));
   if (nextFilters.pressureRating) tokens.push(nextFilters.pressureRating);
   if (nextFilters.standard && /^(?:BS 10 Table |API 6B$)/i.test(nextFilters.standard)) tokens.push(nextFilters.standard);
+  if (nextFilters.materialFamily) tokens.push(nextFilters.materialFamily);
+  if (nextFilters.materialGrade) tokens.push(nextFilters.materialGrade);
   if (nextFilters.nps) tokens.push(queryTokenForFacet('nps', nextFilters.nps));
   if (nextFilters.dn) tokens.push(`DN${nextFilters.dn}`);
+  // An unrelated facet edit must not turn an unresolved request into an exact match.
+  for(const [key,values] of Object.entries(parsed.conflictingValues??{}))if(nextFilters[key]!=null)for(const value of values)tokens.push(queryTokenForFacet(key,value));
+  tokens.push(...parsed.unmatched);
   return tokens.join(' ').trim();
 }
 

@@ -39,6 +39,10 @@ export function buildDynamicSearchFacets(rows = [], parsedFilters = {}, options 
   if (facings.length > 1 && !parsedFilters.facing) {
     groups.push({ key: 'facing', label: 'Facing', items: facings.map((it) => ({ ...it, display: it.value })) });
   }
+  const families=countFacet(rows,r=>r.materialFamily);
+  if(families.length>1&&!parsedFilters.materialFamily) groups.push({key:'materialFamily',label:'Material family',items:families.map(it=>({...it,display:it.value}))});
+  const grades=countFacet(rows,r=>r.materialGrade??r.material);
+  if(grades.length>1&&!parsedFilters.materialGrade&&(parsedFilters.materialFamily||parsedFilters.nps||parsedFilters.dn)) groups.push({key:'materialGrade',label:'Material grade',items:grades.map(it=>({...it,display:it.value}))});
   const sizes = countFacet(rows, (r) => rowSizeValue(r)).sort(sortSizeFacet);
   const showSizes = Boolean(!parsedFilters.nps && sizes.length > 0 && (sizes.length <= 42 || parsedFilters.subtype || parsedFilters.valveType || parsedFilters.flangeType || parsedFilters.fittingType || parsedFilters.reducerType || parsedFilters.oletType || parsedFilters.classRating || parsedFilters.schedule || options.alwaysShowSizes));
   if (showSizes) {

@@ -1,6 +1,7 @@
 import { findCanonicalMatch } from './aliases.js';
 import { applyInferenceRules } from './inference.js';
 import { normalizeQuery, tokenizeQuery } from './normalize.js';
+import { consumeMaterialQuery } from './materialQuery.js';
 
 const SIZE = String.raw`(?:\d+\+\d+\/\d+|\d+(?:\.\d+)?)`;
 const TYPE_FAMILIES = { valveType:'VALVE', flangeType:'FLANGE', fittingType:'FITTING', reducerType:'REDUCER', oletType:'OLET', gasketType:'GASKET', supportKind:'SUPPORT', lineBlankType:'LINE_BLANK' };
@@ -15,7 +16,9 @@ export function parseEngineeringSearch(query) {
     if (parsed.filters[key] != null && String(parsed.filters[key]) !== String(value)) {
       parsed.warnings.push('Conflicting '+key+' values: '+parsed.filters[key]+' / '+value);
       parsed.conflicting = true;
-      if([...Object.keys(TYPE_FAMILIES),'facing','endType'].includes(key))parsed.reviewConflict=true;
+      const conflicts=parsed.conflictingValues??={};
+      (conflicts[key]??=[]).push(value);
+      if([...Object.keys(TYPE_FAMILIES),'facing','endType','materialFamily','materialGrade'].includes(key))parsed.reviewConflict=true;
     } else parsed.filters[key] = value;
   };
   // Pressure in psi is not an ASME class designation.
@@ -23,6 +26,16 @@ export function parseEngineeringSearch(query) {
   consume(/\bBS\s*10\s+TABLE\s+([A-Z])\b/g,(_,v)=>{set('component','FLANGE');set('standard','BS 10 Table '+v);});
   consume(/\bAPI\s*6B\s+(WN|THREADED|BLIND)\b/g,(_,v)=>{set('component','FLANGE');set('standard','API 6B');set('flangeType','API6B_'+v);});
   consume(/\bAPI\s*6B\b/g,()=>{set('component','FLANGE');set('standard','API 6B');});
+  // Material identifiers contain digits that are not pipe size/rating tokens.
+  consumeMaterialQuery(consume,set);
+  const familyHint=findCanonicalMatch('component',remaining);
+  const pairContext=(familyHint?.canonical==='REDUCER'||((!familyHint||familyHint.canonical==='FITTING')&&Boolean(findCanonicalMatch('reducerType',remaining))));
+  // In a reducer context two adjacent, explicitly qualified NPS values have
+  // large/small roles rather than two conflicting single-size requests.
+  if(pairContext){
+    const qualified='(?:NPS\\s*('+SIZE+')"?|('+SIZE+')\\s*(?:"|INCH\\b|IN\\b))';
+    consume(new RegExp('\\b'+qualified+'\\s+(?:TO\\s+)?'+qualified,'g'),(_,a,b,c,d)=>set('nps',(a||b)+'x'+(c||d)));
+  }
   // Explicit numeric roles are consumed before any bare numeric alias can see them.
   consume(/\bDN\s*(\d+)\b/g, (_,v)=>set('dn', Number(v)));
   consume(new RegExp('\\b(?:NPS\\s*)?('+SIZE+')"?x('+SIZE+')"?','g'), (_,a,b)=>set('nps', a+'x'+b));
@@ -81,8 +94,21 @@ export function parseEngineeringSearch(query) {
     if(bare){set('nps',bare);remove(bare);}
   }
   parsed=applyInferenceRules(parsed);
+  if(parsed.filters.component==='REDUCER'&&String(parsed.filters.nps??'').includes('x')){
+    const [large,small]=parsed.filters.nps.split('x').map(nominalNumber);
+    if(Number.isFinite(large)&&Number.isFinite(small)&&large<=small){
+      parsed.conflicting=true;
+      parsed.reviewConflict=false;
+      parsed.warnings.push('Reducer sizes require large-to-small order; reverse the two NPS values explicitly.');
+    }
+  }
   parsed.unmatched=remaining.split(' ').filter(Boolean);
   if(parsed.unmatched.some(t=>t==='ASTM'||/^A\d{3}[A-Z]*$/.test(t)))parsed.warnings.push('Material specification unresolved: search does not verify the requested ASTM grade.');
   if(parsed.unmatched.length && Object.keys(parsed.filters).length)parsed.warnings.push('Uninterpreted query text: '+parsed.unmatched.join(' '));
   return parsed;
+}
+
+function nominalNumber(value) {
+  const mixed=/^(\d+)\+(\d+)\/(\d+)$/.exec(String(value));
+  return mixed?Number(mixed[1])+Number(mixed[2])/Number(mixed[3]):Number(value);
 }
