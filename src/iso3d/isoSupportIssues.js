@@ -13,6 +13,13 @@ export function isoSupportIssues(nodes,warnings,needsSupport,checkGaps=needsSupp
     const source=supportSource(node);
     if (source) bySource.set(source,bySource.has(source)?null:node);
     const {isoSupport,unresolvedSourceSpring:spring}=node.meta??{};
+    // A saved legacy shoe with the opposite normal must be reviewed, not silently flipped.
+    if (needsSupport && isoSupport?.preset==='FRICTION_SHOE' &&
+        node.meta?.contacts?.some(c=>c.id===node.id+':shoe'&&c.axis==='z'&&c.sign===-1)) {
+      const message=`Friction shoe at ${node.id} faces above the pipe. Review the physical bearing side and reapply the below-pipe shoe in Supports; saved direction retained.`;
+      links[message]={nodeId:node.id,role:'rest'};
+      blockers.push(message);
+    }
     const role=isoSupport?.unconfirmedGaps?.[0]?.role ?? isoSupport?.clearances?.find(r=>r.neg===null||r.pos===null)?.role;
     if (role && checkGaps) {
       const message=`Support gap at ${node.id} is unresolved. Confirm the clearance and side in Supports.`;

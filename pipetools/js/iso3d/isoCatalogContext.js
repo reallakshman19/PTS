@@ -111,15 +111,26 @@ export function rememberIsoCatalogChoice(iso, type, selection) {
 
 export function isoDownstreamCatalogTargets(doc, sourceId) {
   const segs = doc?.segments ?? [];
-  const start = segs.find((s) => s.id === sourceId);
+  const start = segs.find(s => s.id === sourceId);
   if (!start) return [];
-  const out = [];
-  const seen = new Set([sourceId]);
-  const q = [start];
-  while (q.length) {
-    const cur = q.shift();
-    for (const n of segs) {
-      if (seen.has(n.id) || n.startNodeId !== cur.endNodeId) continue;
+  // Keep original directed edge order and first-visit semantics. Index fresh
+  // every call: no cached topology can survive an in-place edit or import.
+  const outgoing = new Map();
+  for (const seg of segs) {
+    // Original strict comparison never connects NaN to NaN.
+    if (typeof seg.startNodeId === 'number' && Number.isNaN(seg.startNodeId)) continue;
+    let row=outgoing.get(seg.startNodeId);
+    if (!row) outgoing.set(seg.startNodeId,row=[]);
+    row.push(seg);
+  }
+  const out=[], seen=new Set([sourceId]), expanded=new Set(), q=[start];
+  for (let i=0;i<q.length;i++) {
+    const cur=q[i];
+    // Every first expansion sees all outgoing edges in source order.
+    if (expanded.has(cur.endNodeId)) continue;
+    expanded.add(cur.endNodeId);
+    for (const n of outgoing.get(cur.endNodeId)??[]) {
+      if (seen.has(n.id)) continue;
       seen.add(n.id);
       if (n.meta?.manualLock !== true) out.push(n.id);
       q.push(n);

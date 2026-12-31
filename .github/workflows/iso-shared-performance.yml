@@ -1,0 +1,54 @@
+name: Shared Iso Draw modelling performance (no deploy)
+on:
+  pull_request:
+    paths:
+      - 'pipetools/js/iso3d/**'
+      - 'docs/iso-draw/shared-performance-core.json'
+      - 'tests/iso-shared-*.mjs'
+      - 'tests/fixtures/iso-performance/**'
+      - '.github/workflows/iso-shared-performance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  version-and-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify version lock and independent exact differential contracts
+        run: node --test tests/iso-shared-performance-contract.test.mjs
+      - name: Build candidate and frozen preimage Pages artifacts
+        run: |
+          npm run pages:build
+          BASE=911c3109693507bf12b63373b51a63151cd3a92d
+          git fetch --depth=1 origin "$BASE"
+          git worktree add --detach /tmp/iso-shared-frozen "$BASE"
+          (cd /tmp/iso-shared-frozen && npm run pages:build)
+          mkdir -p /tmp/iso-shared-host
+          ln -s /tmp/iso-shared-frozen/_site /tmp/iso-shared-host/baseline
+          ln -s "$PWD/_site" /tmp/iso-shared-host/candidate
+      - name: Install real Chromium tooling
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install chromium
+      - name: Actual paired canvas, exact SVG and connected cascade replay
+        run: |
+          python -m http.server 5237 --bind 127.0.0.1 --directory /tmp/iso-shared-host > iso-shared-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5237/candidate/pipetools/ >/dev/null && break; sleep 1; done
+          export ISO_VIEWPORT_PAIR_URL=http://127.0.0.1:5237
+          ISO_STAGE_EVIDENCE=iso-shared-evidence/viewport node tests/iso-shared-viewport-browser.mjs
+          ISO_STAGE_EVIDENCE=iso-shared-evidence/graph node tests/iso-shared-catalog-graph-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso-shared-modelling-evidence
+          path: |
+            iso-shared-evidence/
+            iso-shared-http.log
+          if-no-files-found: warn

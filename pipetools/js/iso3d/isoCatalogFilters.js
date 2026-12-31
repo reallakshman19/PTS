@@ -5,7 +5,26 @@ import { PIPE_MATERIAL_LABELS } from '../../../src/db/stainlessPipeGrades.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-export function renderIsoCatalogFilters(rows, filters) {
+// PipeSpec rows are read-only arrays from the family loader. Cache immutable
+// markup by exact array and literal primitive filter values, not by member ID.
+const filterMarkupCache=new WeakMap();
+function literalKey(filters){
+  if(!filters||Object.getPrototypeOf(filters)!==Object.prototype||
+     Object.values(filters).some(x=>x!==null&&x!==undefined&&(!['string','number','boolean'].includes(typeof x)||typeof x==='number'&&!Number.isFinite(x))))return null;
+  return JSON.stringify(Object.entries(filters).sort(([a],[b])=>a.localeCompare(b)));
+}
+export function renderIsoCatalogFilters(rows,filters,allowCache=false){
+  if(!allowCache)return buildIsoCatalogFilters(rows,filters);
+  const key=literalKey(filters);
+  if(key===null||!Array.isArray(rows)||!rows.length)return buildIsoCatalogFilters(rows,filters);
+  let cache=filterMarkupCache.get(rows);
+  if(!cache){cache=new Map();filterMarkupCache.set(rows,cache);}
+  if(cache.has(key))return cache.get(key);
+  const markup=buildIsoCatalogFilters(rows,filters);
+  if(cache.size>=12)cache.delete(cache.keys().next().value);
+  cache.set(key,markup);return markup;
+}
+function buildIsoCatalogFilters(rows, filters) {
   if (!rows.length) return '';
   const size = buildRightDialModel(rows,filters);
   const specs = buildHorizontalDialModel(rows,filters,size);

@@ -53,7 +53,7 @@ try {
  await edit(loop('endRestraint'),'ANCHOR',true);await edit(loop('temp'),20);check(await num('#loop_out_stress_a'),0,.05,'Equal temperature anchored loop stress');check(await num('#loop_out_fx'),0,.5,'Equal temperature anchored loop force');
  await shot('tab4-loop');
  await selectAnalysisTool(page,'simp');
- while(await page.locator('[data-simp-seg-id]').count()>1){const last=page.locator('[data-simp-seg-id]').last();await last.locator(':scope > summary').click().catch(()=>{});const del=last.locator('[data-simp-del]');await reveal(del);await del.click();await page.waitForTimeout(150);}
+ while(await page.locator('[data-simp-seg-id]').count()>1){const last=page.locator('[data-simp-seg-id]').last();await page.locator('[data-simp-leg-tab]').last().click();const del=last.locator('[data-simp-del]');await reveal(del);await del.click();await page.waitForTimeout(150);}
  await choose(simp('nps'),/^4$/);await choose(simp('sch'),/^(40|40\.0|STD)$/);
  await edit(simp('startRestraint'),'ANCHOR',true);await edit(simp('endRestraint'),'FREE',true);await edit(simp('thermalMode'),'MECHANICAL_ONLY',true);await edit(simp('gravityMode'),'OFF',true);
  await edit('[data-simp-seg-field="axis"]','X',true);await edit('[data-simp-seg-field="len"]',1.5);await edit(simp('endForceXN'),1000);

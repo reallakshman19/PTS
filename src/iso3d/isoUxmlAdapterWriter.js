@@ -31,6 +31,8 @@ const SEG_KIND = Object.freeze({
 /** Convert 3D Iso sketch doc into canonical WT01_C2 piping-adapter/v1 AdapterGraph. */
 export function isoDocToPipingAdapterGraph(doc, { now = new Date().toISOString() } = {}) {
   if(doc?.cii14SourceReview)throw Error('CII14_REVIEW_SOURCE_HOLD: export the versioned native review project instead.');
+  // Check current authored contacts before a source-preservation path returns an older graph.
+  for(const node of doc?.nodes??[])resolveSupportSpec(node);
   const graph=writeIsoSourceBranchCatalog(doc,buildAdapterGraph(doc,now));
   return writeIsoBranchReviews(doc,writeIsoCornerReviews(doc,writeIsoAxes(graph,doc?.sourceMap?.graph)));
 }
