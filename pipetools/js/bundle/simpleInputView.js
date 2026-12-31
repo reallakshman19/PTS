@@ -17,7 +17,18 @@ const number = (attr, key, title, value, { placeholder = '', disabled = false, a
   `<label>${esc(title)}<input type="number" step="any" ${attr}="${key}" value="${esc(value)}" placeholder="${esc(placeholder)}"${disabled ? headerControlled : ''} ${attrs}></label>`;
 const select = (attr, key, title, options, disabled = false) => `<label>${esc(title)}<select ${attr}="${key}"${disabled ? headerControlled : ''}>${options}</select></label>`;
 
-export function renderSimpleLegEditor(s, h, rows, length, result, units, index, count) {
+export function activeSimpleLegId(state) {
+  return state.simpSegments.some(seg => seg.id === state.simpActiveLegId) ? state.simpActiveLegId : state.simpSegments[0]?.id ?? null;
+}
+
+export function renderSimpleLegTabs(state, solved, units) {
+  const active = activeSimpleLegId(state);
+  const tabs = state.simpSegments.map((seg,index) => `<button type="button" role="tab" id="simple-leg-tab-${esc(seg.id)}" data-simp-leg-tab="${esc(seg.id)}" aria-controls="simple-leg-panel-${esc(seg.id)}" aria-selected="${seg.id===active}" tabindex="${seg.id===active?0:-1}">Leg ${index+1}</button>`).join('');
+  const panels = state.simpSegments.map((seg,index) => renderSimpleLegEditor(seg,state.simpHeader,state.pipeCatalogRows,units.lenLg,solved.rows?.[index],units,index,state.simpSegments.length,seg.id===active)).join('');
+  return `<section class="bundle-card simp-leg-editor" id="simple-route-legs" tabindex="-1"><div class="bundle-card-head"><h3>Route legs</h3><button class="solver-primary" type="button" id="simp_btn_add_seg">Add leg</button></div>${tabs?'<div class="simp-leg-tabs" role="tablist" aria-label="Route legs">'+tabs+'</div>':''}${panels||'<p>Add a leg with a direction and length to start the route.</p>'}</section>`;
+}
+
+export function renderSimpleLegEditor(s, h, rows, length, result, units, index, count, active = index === 0) {
   const last = index === count - 1;
   const a = 'data-simp-seg-field';
   const type = s.componentType ?? 'PIPE';
@@ -33,8 +44,8 @@ export function renderSimpleLegEditor(s, h, rows, length, result, units, index, 
   const support = select(a, 'endSupport', 'Leg-end restraint', opts(SUPPORT_PRESETS, restraint), last);
   const loadsAndMovements = loads.map(([key, label]) => number(a, key, label, s[key])).join('') + movements.map(([key, label]) =>
     number(a, key, label, last ? h[prefixed('end', key)] : s[key], { disabled: last, placeholder: last ? 'Route defaults' : '' })).join('');
-  return `<details class="solver-editor" data-simp-seg-id="${s.id}" data-n3-section="simple-leg-${s.id}" ${index === 0 ? 'open' : ''}>
-    <summary><strong>Leg ${index + 1}</strong><span>${esc(direction(s.axis))} · ${esc(s.len ?? '—')} ${esc(length)}${last ? ' · Route end' : ''}</span></summary>
+  return `<section class="simp-leg-panel" role="tabpanel" id="simple-leg-panel-${esc(s.id)}" aria-labelledby="simple-leg-tab-${esc(s.id)}" data-simp-seg-id="${esc(s.id)}" ${active ? '' : 'hidden'}>
+    <p class="muted simp-leg-summary">${esc(direction(s.axis))} · ${esc(s.len ?? '—')} ${esc(length)}${last ? ' · Route end' : ''}</p>
     <div class="bundle-form-grid">${shape}${component}</div>
     ${type !== 'PIPE' ? fieldset('Component dimensions and mass', componentFields.filter(([key]) => key === 'componentMassKg' || (type === 'REDUCER') === key.startsWith('outlet')).map(([key, label]) => number(a, key, label, s[key])).join('')) : ''}
     <details class="solver-disclosure" data-n3-section="simple-leg-fit-${s.id}"><summary>Pipe and elbow overrides</summary><div class="bundle-form-grid">${fit}</div></details>
@@ -44,7 +55,7 @@ export function renderSimpleLegEditor(s, h, rows, length, result, units, index, 
     </details>
     ${result?.status ? metrics([['Thermal growth', `${formatNumber(result.expDisplay)} ${units.lenSm}`], ['Moment', `${formatNumber(result.momentDisplay, 0)} ${units.moment}`], ['Stress', `${formatNumber(result.stressDisplay, 1)} ${units.stress}`]]) : ''}
     <div class="solver-actions"><button class="detail-icon-btn" type="button" data-simp-del="${s.id}">Remove leg ${index + 1}</button></div>
-  </details>`;
+  </section>`;
 }
 
 export function simpleHeaderFields(h) {

@@ -259,9 +259,34 @@ function bindRackInputs(host, actions) {
 
 function bindSimpInputs(host, actions) {
   host.querySelector('[data-simp-code-spec]')?.addEventListener('change',el=>actions.updateBundleState?.(prev=>({...prev,simpHeader:{...prev.simpHeader,codeCaseSpecText:el.target.value}})));
+  const tabs = Array.from(host.querySelectorAll('[data-simp-leg-tab]'));
+  const activate = id => {
+    host.dataset.simpTabFocus = String(id);
+    actions.updateBundleState?.(prev => ({...prev, simpActiveLegId:id}));
+  };
+  for (const [index,tab] of tabs.entries()) {
+    tab.addEventListener('click', () => activate(Number(tab.dataset.simpLegTab)));
+    tab.addEventListener('keydown', event => {
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length-1 :
+        event.key === 'ArrowRight' ? (index+1)%tabs.length :
+        event.key === 'ArrowLeft' ? (index+tabs.length-1)%tabs.length : null;
+      if (next === null) return;
+      event.preventDefault();
+      activate(Number(tabs[next].dataset.simpLegTab));
+    });
+  }
+  if (host.dataset.simpTabFocus) {
+    const requested = tabs.find(tab=>tab.dataset.simpLegTab===host.dataset.simpTabFocus);
+    delete host.dataset.simpTabFocus;
+    requested?.focus({preventScroll:true});
+    requested?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
   host.querySelector('#simp_btn_add_seg')?.addEventListener('click', () => {
-    host.dataset.newSolverEditor = 'data-simp-seg-id';
-    actions.updateBundleState?.((prev) => ({ ...prev, simpSegments: [...prev.simpSegments, createSimpSegment('X', prev.units === 'SI' ? 3 : 10)] }));
+    actions.updateBundleState?.(prev => {
+      const leg = createSimpSegment('X', prev.units === 'SI' ? 3 : 10);
+      host.dataset.simpTabFocus=String(leg.id);
+      return {...prev,simpSegments:[...prev.simpSegments,leg],simpActiveLegId:leg.id};
+    });
   });
   host.querySelectorAll('[data-simp-field]').forEach((el) => el.addEventListener('change', () => {
     const field = el.dataset.simpField;
@@ -273,17 +298,37 @@ function bindSimpInputs(host, actions) {
   }));
   host.querySelectorAll('[data-simp-del]').forEach((btn) => btn.addEventListener('click', () => {
     const id = Number(btn.dataset.simpDel);
-    actions.updateBundleState?.((prev) => ({ ...prev, simpSegments: prev.simpSegments.filter((s) => s.id !== id) }));
+    actions.updateBundleState?.(prev => {
+      const index=prev.simpSegments.findIndex(s=>s.id===id);
+      const simpSegments=prev.simpSegments.filter(s=>s.id!==id);
+      const active=simpSegments[Math.min(index,simpSegments.length-1)]?.id??null;
+      if(active!==null)host.dataset.simpTabFocus=String(active);
+      return {...prev,simpSegments,simpActiveLegId:active};
+    });
   }));
-  host.querySelectorAll('[data-simp-seg-field]').forEach((el) => el.addEventListener('change', () => {
-    const id = Number(el.closest('[data-simp-seg-id]')?.dataset.simpSegId);
-    const field = el.dataset.simpSegField;
-    const val = el.type==='number'?(el.value===''?null:Number(el.value)):el.value;
-    actions.updateBundleState?.((prev) => ({
-      ...prev,
-      simpSegments: prev.simpSegments.map((seg) => seg.id === id ? { ...seg, [field]: val, ...(['nps','sch'].includes(field)?{sectionRef:null}:{}) } : seg),
-    }));
-  }));
+  for (const el of host.querySelectorAll('[data-simp-seg-field]')) {
+    let timer;
+    const commit = () => {
+      const id=Number(el.closest('[data-simp-seg-id]')?.dataset.simpSegId);
+      const field=el.dataset.simpSegField;
+      const val=el.type==='number'?(el.value===''?null:Number(el.value)):el.value;
+      actions.updateBundleState?.(prev => {
+        const current=prev.simpSegments.find(seg=>seg.id===id);
+        if(!current||Object.is(current[field],val))return prev;
+        return {...prev,simpSegments:prev.simpSegments.map(seg=>seg.id===id
+          ? {...seg,[field]:val,...(['nps','sch'].includes(field)?{sectionRef:null}:{})} : seg)};
+      });
+    };
+    el.addEventListener('change',()=>{clearTimeout(timer);commit();});
+    // Commit complete positive lengths while the user remains in the input.
+    // Invalid or incomplete text is left for the ordinary change/validation path.
+    if(el.dataset.simpSegField==='len')el.addEventListener('input',()=>{
+      clearTimeout(timer);
+      if(Number.isFinite(el.valueAsNumber)&&el.valueAsNumber>0)timer=setTimeout(()=>{
+        if(el.isConnected)commit();
+      },220);
+    });
+  }
 }
 
 function bindMiscActions(host, actions) {

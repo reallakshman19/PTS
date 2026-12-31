@@ -198,7 +198,8 @@ try {
   await page.evaluate(()=>{window.__addLegEvents=[];document.addEventListener('click',e=>{window.__addLegEvents.push({id:e.target.id,target:e.target.outerHTML?.slice(0,240),connected:e.target.isConnected});},true);});
   await addLeg.click();
   try{await page.waitForFunction(count => document.querySelectorAll('[data-simp-seg-id]').length === count, witness.legs + 1);}catch(error){console.error('EB20_ADD_LEG_WITNESS '+JSON.stringify({before:witness,after:await page.evaluate(()=>({events:window.__addLegEvents,active:document.querySelector('.bundle-shell')?.dataset.bundleActive,legs:document.querySelectorAll('[data-simp-seg-id]').length,addButton:document.querySelector('#simp_btn_add_seg')?.outerHTML}))}));throw error;}
-  assert.equal(await page.locator('[data-simp-seg-id]').last().evaluate(editor => editor.open), true);
+  assert.equal(await page.locator('[data-simp-seg-id]').last().evaluate(editor => !editor.hidden), true);
+  assert.equal(await page.locator('[data-simp-leg-tab]').last().getAttribute('aria-selected'),'true');
   await module('Section Designer');
   // Section Designer uses a dedicated pane bar at this mobile width; the desktop Preview
   // link is intentionally hidden. Exercise the visible Model button and actual focus target.

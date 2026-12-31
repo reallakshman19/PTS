@@ -34,6 +34,7 @@ jobs:
           mkdir -p analysis-screenshots
           node tests/analysis-two-tab-browser.mjs
           node tests/analysis-tab4-walkthrough-browser.mjs
+          node tests/analysis-leg-tabs-browser.mjs
           node tests/network-tab5-walkthrough-browser.mjs
           node tests/alpha-mobile-nav-browser.mjs
           node tests/alpha-report-scope-browser.mjs

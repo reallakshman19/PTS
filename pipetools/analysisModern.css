@@ -187,3 +187,43 @@
 [data-bundle-input-review-status] { overflow-wrap: anywhere; }
 [data-bundle-input-review-status] p { font-size: 12px; line-height: 1.35; margin: 4px 0; }
 [data-bundle-review-result] { font-size: 11px; font-weight: 600; }
+
+
+/* Simplified route: the current leg editor is attached to the drawing, not
+   stacked into the route-wide settings. Other Analysis layouts are unchanged. */
+[data-bundle-active="simp"] .simp-model-grid .simp-route-workbench {
+  display:grid; gap:8px; min-width:0; align-content:start; grid-row:1;
+}
+[data-bundle-active="simp"] .simp-model-grid #solver-inputs {grid-row:2}
+[data-bundle-active="simp"] .simp-model-grid #solver-results {grid-row:3}
+[data-bundle-active="simp"] .simp-route-workbench #solver-drawing {
+  grid-row:auto;grid-column:auto; min-width:0;
+  grid-template-rows:auto clamp(170px,30vh,300px);
+}
+[data-bundle-active="simp"] .simp-leg-editor {min-width:0}
+.simp-leg-tabs {display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.simp-leg-tabs [role="tab"] {min-height:36px;min-width:58px;padding:5px 10px;border:1px solid var(--solver-border);border-radius:7px;background:var(--input-bg);color:var(--text)}
+.simp-leg-tabs [role="tab"][aria-selected="true"] {background:var(--solver-accent);color:var(--solver-on-accent);font-weight:700;border-color:var(--solver-accent)}
+.simp-leg-panel[hidden] {display:none!important}
+.simp-leg-panel .simp-leg-summary {margin:0 0 7px;font-size:12px}
+.simp-leg-panel > .solver-disclosure {margin-top:8px}
+.simp-leg-panel .bundle-form-grid {grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
+[data-bundle-input-review-status] {display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px}
+[data-bundle-input-review-status] > details {flex:1 1 220px;min-width:0}
+[data-bundle-input-review-status] > button {align-self:flex-start}
+.bundle-review-hint {color:var(--muted);font-size:11px;font-weight:500}
+@media(min-width:920px) {
+ [data-bundle-active="simp"] .simp-model-grid .simp-route-workbench {grid-column:2;grid-row:1}
+ [data-bundle-active="simp"] .simp-model-grid #solver-inputs {grid-column:1;grid-row:1 / 3}
+ [data-bundle-active="simp"] .simp-model-grid #solver-results {grid-column:2;grid-row:2}
+}
+@media(min-height:560px) {
+ [data-bundle-active="simp"] .simp-route-workbench #solver-drawing {position:sticky;top:0;z-index:3;background:var(--panel)}
+}
+@media(max-width:540px) {
+ .simp-leg-tabs [role="tab"] {min-height:40px}
+ [data-bundle-active="simp"] .simp-leg-panel .bundle-form-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+[data-solver-workspace] [data-bundle-active="simp"] .simp-leg-tabs button[aria-selected="true"] {
+  background:var(--solver-accent);color:var(--solver-on-accent);border-color:var(--solver-accent);
+}
