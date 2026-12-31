@@ -25,6 +25,7 @@ function renderIsoCanvasHudHtml(iso,tableOpen=false) {
       <button type="button" class="iso-hud-btn" data-iso-zoom="in" aria-label="Zoom in">+</button>
       <button type="button" class="iso-hud-btn" data-iso-action="fit">Fit</button>
       ${iso.editMode&&iso.toolMode==='DRAW'&&iso.drawType==='PIPE'? `<button type="button" class="iso-hud-btn ${iso.tieExisting?'is-on':''}" data-iso-tie-existing aria-pressed="${Boolean(iso.tieExisting)}" title="Tie only to an explicit existing cardinal-axis node" ${iso.overlay.nts?'disabled':''}>Tie ${iso.tieExisting?'on':'off'}</button>`:''}
+      ${iso.editMode&&iso.draftPlane&&iso.draftPlane!=='3D'? `<small class="iso-draft-plane-note" title="Drag routes constrained to the selected working plane">${esc(drawingPlane(iso.draftPlane,iso.drawingUpAxis))} plane</small>`:''}
       <select class="iso-hud-select iso-view-angle" data-iso-view aria-label="3D view angle" title="Camera angle">
         <option value="">Custom angle</option>
         ${Object.entries(ISO_VIEW_PRESETS).map(([key, p]) => `<option value="${key}" ${viewPreset===key?'selected':''}>${esc(p.label.replace(/(XY|XZ|YZ)$/, plane => drawingPlane(plane, iso.drawingUpAxis)))}</option>`).join('')}

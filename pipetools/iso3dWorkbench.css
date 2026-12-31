@@ -1884,3 +1884,4 @@ body:has(.app-shell[data-active-module="3D Iso Draw"]) {
 .iso-spec-drawer .iso-catalog-picker{gap:5px}
 .iso-spec-drawer .iso-waterfall-section [data-iso-apply-manual-spec]{min-height:36px}
 @media(max-width:959px),(pointer:coarse){.iso-spec-drawer .iso-waterfall-section [data-iso-apply-manual-spec]{min-height:44px}}
+.iso-draft-plane-note{font-size:10px;color:var(--iso-pipe);white-space:nowrap}

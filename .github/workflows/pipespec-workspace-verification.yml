@@ -133,6 +133,14 @@ jobs:
         run: |
           node --test tests/iso-explicit-tie.test.mjs
           node tests/iso-explicit-tie-browser.mjs
+      - name: Active working plane route drag — desktop and touch
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          PIPESPEC_SITE_ROOT: '_site'
+          ISO_STAGE_EVIDENCE: 'D:/pipespec-workspace/iso-plane-drag'
+        run: |
+          node --test tests/iso-plane-drag.test.mjs
+          node tests/iso-plane-drag-browser.mjs
       - name: Other tab positive control — 3D Stress and Network actual engineering walkthrough
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
@@ -170,4 +178,5 @@ jobs:
             D:/pipespec-workspace/network-model-only/*
             D:/pipespec-workspace/iso-professional-ux/*
             D:/pipespec-workspace/iso-explicit-tie/*
+            D:/pipespec-workspace/iso-plane-drag/*
             D:/pipespec-workspace/full-analysis-rust/*

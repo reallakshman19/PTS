@@ -6,6 +6,7 @@ import { hitAtCanvasEvent, viewDims, clientToViewCoords } from './isoCanvasHit.j
 import { isoCanvasSelection, isoCtrlDragNode } from './isoCanvasGestureActions.js';
 
 import { previewIsoExplicitTie } from './isoExplicitTie.js';
+import { resolveIsoPlaneDrag } from './isoPlaneDrag.js';
 
 const DOUBLE_TAP_PX = 18;
 const hitKey = hit => `${hit.kind}:${hit.seg?.id ?? hit.node?.id ?? ''}:${hit.role ?? ''}`;
@@ -129,6 +130,11 @@ export function bindIsoPointerController(host, getCtx, handlers) {
         const result=iso.overlay.nts?{ok:false,error:'Turn off NTS before tying endpoints.'}:previewIsoExplicitTie(iso.doc,proj,node,clientToViewCoords(svg,proj,event.clientX,event.clientY),iso.lockedAxis,pointer.type==='touch',iso.draftPlane??'3D',iso.draftElevationMm??0);
         pointer.preview=handlers.onDragPreview({kind:'extend',tie:true,fromNodeId:node.id,from,to:from,axis:snap?.axis??iso.lockedAxis,lengthMm:0,...result});
         return;
+      }
+      if(pointer.mode==='extend'&&iso.draftPlane&&iso.draftPlane!=='3D'){
+        const planned=resolveIsoPlaneDrag(dx*scale,dy*scale,pointer.camera,options,{from,plane:iso.draftPlane,elevationMm:iso.draftElevationMm??0});
+        if(planned.error){pointer.preview=handlers.onDragPreview({kind:'extend',planeError:true,error:planned.error,fromNodeId:node.id,from,to:from,axis:iso.lockedAxis,lengthMm:0});return;}
+        snap=planned.snap;
       }
       const preview = snap && { kind:pointer.mode, continuous:Boolean(pointer.routeNode) || pointer.hit.kind==='extend', fromNodeId:node.id, from, to:from.map((v,i) => v+snap.delta3d[i]), axis:snap.axis, lengthMm:snap.lengthMm };
       pointer.preview = handlers.onDragPreview(preview);

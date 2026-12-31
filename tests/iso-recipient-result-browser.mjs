@@ -33,7 +33,6 @@ export async function withIsoRecipient(browser, sourcePage, press, width, height
 export async function verifyRecipientResults(page,width) {
   const color=page.locator('[data-iso-color-mode]');
   const modes=['stress','disp','temp','temp2','pressure','material','wall'];
-  const bbox=locator=>locator.boundingBox();
   // Full recipient: original solver, overlay, hover and case contracts.
   await color.selectOption('stress');
   await page.locator('[data-iso-open="solver"]').click();
@@ -103,7 +102,15 @@ export async function verifyRecipientResults(page,width) {
 
   if (width >= 1024) {
     // Desktop Hover tooltip, Wheel zoom, Keyboard Ctrl+Z / Escape
-    const s1SolvedBox = await bbox(page.locator('#iso3d-svg [data-seg-id="S1"] line').first());
+    // The full recipient can replace the result SVG during the preceding
+    // selection-colour refresh. Wait for the real S1 line to exist and have
+    // an actual drawable bounding rectangle; do not retry the hover itself.
+    const s1SolvedBox = await page.waitForFunction(()=>{
+      const el=document.querySelector('#iso3d-svg [data-seg-id="S1"] line');
+      if(!el?.isConnected||!el.getClientRects().length)return null;
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return width+height>0?{x,y,width,height}:null;
+    }).then(h=>h.jsonValue());
     await page.mouse.move(s1SolvedBox.x + s1SolvedBox.width / 2, s1SolvedBox.y + s1SolvedBox.height / 2);
     await page.locator('[data-iso-hover-tip]').waitFor({ state: 'visible' });
     assert.match(await page.locator('[data-iso-hover-tip]').textContent(), /S1.*MPa/);

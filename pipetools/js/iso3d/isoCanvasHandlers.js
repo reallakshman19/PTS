@@ -1,6 +1,7 @@
 /** Canvas ResizeObserver, rAF-coalesced redraw & Edit-Mode-guarded gesture callbacks for 3D Iso Draw. */
 
 import { planIsoExplicitTie } from './isoExplicitTie.js';
+import { isoDragPlaneError } from './isoPlaneDrag.js';
 import { extricateRouteFromNode } from '../../../src/iso3d/isoRouteModel.js';
 import { assertIsoEditMode } from '../../../src/iso3d/isoEditGuard.js';
 import { planIsoNodeMove } from '../../../src/iso3d/isoGestureEdits.js';
@@ -112,6 +113,8 @@ export function bindIsoCanvasStage(canvasHost, state, onMutate, rerender) {
           return onMutate(next,`Tied ${result.fromNodeId} to existing ${result.connectToNodeId} · ${result.lengthMm} mm; check fitting continuity`,{addedComponent:true});
         }catch(err){state.iso3d={...iso,dragPreview:null,errorBanner:err.message};return rerender();}
       }
+      const planeError=preview.error??isoDragPlaneError(preview.from,preview.axis,iso.draftPlane??'3D',iso.draftElevationMm??0);
+      if(planeError){state.iso3d={...iso,dragPreview:null,errorBanner:planeError};return rerender();}
       const type = preview.continuous ? 'PIPE' : isoBottomTarget(iso).tool;
       if (beginIsoRouteComponent(state, { nodeId:preview.fromNodeId, axis:preview.axis, length:preview.lengthMm, type }, rerender)) return;
       try {
