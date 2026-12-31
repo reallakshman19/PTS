@@ -146,7 +146,7 @@ html[data-theme=dark] .span-status.span-attention strong,html[data-theme=dark] .
   .span-workstation .span-project-strip #span-project-reference { width:clamp(48px,5vw,90px); }
   .span-workstation .span-project-strip input:not([type=checkbox]),.span-workstation .span-project-strip select { padding:4px 5px; }
   .span-workstation .span-toolbar-utilities { gap:4px; }
-  .span-workstation .span-overview-row { grid-template-columns:auto minmax(0,1fr); align-items:stretch; gap:8px; padding:4px 7px; }
+  .span-workstation .span-overview-row { grid-template-columns:auto minmax(0,1fr); align-items:stretch; gap:8px; padding:1px 7px; }
   .span-workstation .span-mode-tabs { align-items:center; padding:0; gap:2px; overflow:visible; }
   .span-workstation .span-mode-tabs button { padding:6px 7px; }
   .span-workstation .span-kpis { grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
