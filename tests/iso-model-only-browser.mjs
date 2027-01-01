@@ -76,6 +76,33 @@ async function author(viewport){
       if(sign<0){assert.equal(graph.adapter.kind,'ISO3D_ROUNDTRIP_ADAPTER');await l('[data-iso-open="review"]').click();await p.getByText(/Friction shoe at N2 faces above the pipe/).waitFor({state:'attached'});}
     }
   }
+  // Actual packaged input, native download, unrelated replacement, re-open and source re-export.
+  // Keep the original fixture and native project comparisons distinct.
+  if(viewport.width===1366){
+    const rawWt=await readFile(resolve('pipetools/data/samples/WT01_C2.uxml'),'utf8');
+    const physical=parseIsoUxmlGraph(rawWt),keys=['components','anchors','ports','segments','supports'];
+    const upload=async(name,mime,bytes)=>l('input[data-iso-uxml-file]').setInputFiles({name,mimeType:mime,buffer:Buffer.from(bytes)});
+    const count=n=>p.waitForFunction(n=>document.querySelectorAll('#iso3d-svg [data-seg-id]').length===n,n);
+    await upload('WT01_C2.uxml','application/xml',rawWt);await count(39);
+    const initial=JSON.parse(await save('[data-iso-action="save-project"]',tag+'-wt01-before.json')).doc;
+    assert.deepEqual(keys.map(k=>initial.sourceMap.graph[k].length),[36,69,55,32,11]);
+    assert.equal(initial.importWarnings.length,3);
+    const wtNative=await save('[data-iso-action="export-project-uxml"]',tag+'-wt01-native.uxml');
+    const decoded=fromIsoUxmlXml(wtNative);
+    for(const k of keys)assert.deepEqual(decoded.sourceMap.graph[k],physical[k]);
+    assert.deepEqual(decoded.importWarnings,initial.importWarnings);
+    await upload('other-project.json','application/json',raw);await count(1);
+    await upload('WT01-native.uxml','application/xml',wtNative);await count(39);
+    const after=JSON.parse(await save('[data-iso-action="save-project"]',tag+'-wt01-after.json')).doc;
+    assert.deepEqual(after.nodes,initial.nodes);assert.deepEqual(after.segments,initial.segments);
+    assert.deepEqual(after.sourceMap,initial.sourceMap);assert.deepEqual(after.importWarnings,initial.importWarnings);
+    const sourceXml=await save('[data-iso-action="export-uxml"]',tag+'-wt01-source.uxml');
+    const exchanged=parseIsoUxmlGraph(sourceXml);
+    for(const k of keys)assert.deepEqual(exchanged[k],physical[k]);
+    assert.deepEqual(fromIsoUxmlXml(sourceXml).importWarnings,initial.importWarnings);
+    await p.screenshot({path:out+'/'+tag+'-wt01-reopened.png'});
+    receipts.push({viewport,wt01NativeCustody:true,sourceCounts:keys.map(k=>exchanged[k].length),warnings:initial.importWarnings});
+  }
   assert.equal(req.filter(x=>forbid.test(x)).length,0);assert.equal(workers.filter(x=>forbid.test(x)).length,0);
   assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);receipts.push({viewport,requests:new Set(req).size,workers,solverDispatchRequests:0,errors,failed,colors,modelPreserved:true});
  }finally{await ctx.close();}
