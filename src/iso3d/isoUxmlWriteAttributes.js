@@ -18,6 +18,8 @@ export function inferBore(odMm) {
 
 export function buildAttrs(seg, bore, lineRef) {
   const m = seg.meta ?? {};
+  const facing = typeof m.facing === 'string' ? m.facing.trim() : '';
+  const endType = typeof m.endType === 'string' ? m.endType.trim() : '';
   const od = Number(seg.diameter ?? m.od_mm ?? 0) || null;
   const wall = Number(seg.thickness ?? m.wall_mm ?? 0) || null;
   const assignedMaterial = ['user','catalogue'].includes(m.materialBasis);
@@ -26,6 +28,8 @@ export function buildAttrs(seg, bore, lineRef) {
     SIZE: String(bore),
     ...(m.sectionUnavailable ? {'WALL-SPEC-UNAVAILABLE': true} : {}),
     ...(m.schedule ? { SCHEDULE: String(m.schedule) } : {}),
+    ...(facing ? { FACING: facing } : {}),
+    ...(endType ? { ENDTYPE: endType } : {}),
     ...(isoPieceRating(seg) ? { RATING: String(isoPieceRating(seg)) } : {}),
     ...(m.lineNo ? { 'PIPETOOLS-LINE-NO': m.lineNo } : {}),
     ...(mat ? {MATERIAL:mat} : {}),
@@ -68,7 +72,7 @@ export function buildAttrs(seg, bore, lineRef) {
   };
   return {
     raw,
-    norm: { type: seg.type, subtype: String(m.subtype ?? ''), nps: String(bore), dn: '', schedule: String(m.schedule ?? ''), classRating: String(isoPieceRating(seg)), facing: '', endType: '', supportKind: '' },
+    norm: { type: seg.type, subtype: String(m.subtype ?? ''), nps: String(bore), dn: '', schedule: String(m.schedule ?? ''), classRating: String(isoPieceRating(seg)), facing, endType, supportKind: '' },
     derived: {
       bore, outletBore: m.outletOdMm ? inferBore(m.outletOdMm) : null, branchBore: null, sourceAnchorRolesExplicit: true,
       engineeringGeometry: { ...(od ? { odMm: od } : {}), ...(wall ? { wallThicknessMm: wall } : {}), ...(m.outletOdMm ? { reducerSmallOdMm: m.outletOdMm } : {}), ...(m.outletWallMm ? { reducerSmallWallThicknessMm: m.outletWallMm } : {}) },

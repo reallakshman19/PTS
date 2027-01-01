@@ -1,6 +1,6 @@
 /** Working-plane snapping, typed XYZ parsing, and direct coordinate routing. */
 
-import { pushIsoHistory } from './isoRouteModel.js';
+import { pushIsoHistory, inheritedSection } from './isoRouteModel.js';
 
 const roundMm = (v) => Math.round(v * 1000) / 1000;
 const cloneData = (v) => structuredClone(v);
@@ -26,34 +26,6 @@ export function resolveWorkingPlanePoint(pos, { plane = '3D', elevationMm = 0, g
   return out;
 }
 
-/** Copy section & process defaults from incoming/adjacent segment onto a new leg. */
-function copySectionFromNode(doc, nodeId) {
-  const adj = doc.segments.find((s) => s.endNodeId === nodeId) ?? doc.segments.find((s) => s.startNodeId === nodeId);
-  const d = doc.activeDefaults ?? {};
-  if (!adj) {
-    return {
-      diameter: d.diameter ?? null,
-      thickness: d.thickness ?? null,
-      material: d.material ?? null,
-      meta: cloneData(d.process ?? {}),
-    };
-  }
-  const m = adj.meta ?? {};
-  const isRed = String(adj.type ?? '').toUpperCase() === 'REDUCER' && m.outletOdMm > 0;
-  const od = isRed ? m.outletOdMm : (m.pipe?.od_mm ?? adj.diameter ?? null);
-  const wall = isRed ? (m.outletWallMm ?? adj.thickness ?? null) : (m.pipe?.wall_mm ?? adj.thickness ?? null);
-  const meta = {};
-  for (const k of ['schedule', 'tOperate', 'tInstall', 'internalMPa', 'externalMPa', 'axialBasis', 'fluidDensityKgM3', 'insulationMm', 'corrosionMm', 'millTolerance', 'allowableMPa', 'lineNo', 'rating', 'sourceLineRef', 'sourceRackLineId']) {
-    if (m[k] !== undefined && m[k] !== null && m[k] !== '') meta[k] = m[k];
-  }
-  if (Number.isFinite(od) && Number.isFinite(wall)) {
-    meta.pipe = { od_mm: od, wall_mm: wall };
-    meta.od_mm = od;
-    meta.wall_mm = wall;
-  }
-  return { diameter: od, thickness: wall, material: adj.material ?? d.material ?? null, meta };
-}
-
 /** Route a pipe leg directly from active/fromNodeId to an explicit 3D coordinate. */
 export function extricateRouteToPoint(doc, targetPos, { fromNodeId = null, type = 'PIPE', plane = '3D', elevationMm = 0 } = {}) {
   const srcId = fromNodeId ?? doc.activeNodeId;
@@ -66,7 +38,7 @@ export function extricateRouteToPoint(doc, targetPos, { fromNodeId = null, type 
 
   const base = pushIsoHistory(doc);
   const endNode = { id: `N${doc.nextNodeSeq}`, x: endPos[0], y: endPos[1], z: endPos[2], meta: {} };
-  const inherited = copySectionFromNode(doc, srcId);
+  const inherited = inheritedSection(doc, srcId);
   const seg = {
     id: `S${doc.nextSegSeq}`,
     startNodeId: srcId,
