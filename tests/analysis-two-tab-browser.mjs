@@ -98,6 +98,7 @@ try{
  const rowField=key=>page.locator('[data-rack-field="'+key+'"]').first();
  const setNumber=async(el,value)=>{const old=await el.elementHandle(),before=await el.inputValue();await el.fill(value);await el.press('Tab');if(before!==value)await page.waitForFunction(node=>!node.isConnected,old);await old.dispose();};
  const enter=async(key,value)=>setNumber(rowField(key),value);
+ const selectRackOption=async(key,value)=>{const el=rowField(key),old=await el.elementHandle(),before=await el.inputValue();await el.selectOption(value);if(before!==value)await page.waitForFunction(node=>!node.isConnected,old);await old.dispose();};
  await rowField('loadCaseMode').selectOption('COMBINED');
  await enter('pressureMPa','-1');await page.locator('[data-rack-field="pressureMPa"][aria-invalid="true"]').waitFor();
  await page.getByText('Concurrent cases · NOT_ASSESSED',{exact:true}).waitFor();
@@ -130,11 +131,11 @@ try{
  await enter('allowablePsi','');await page.waitForFunction(()=>document.querySelector('[data-rack-field="allowablePsi"]')?.closest('label').textContent.includes('explicitly unassessed'));
  await page.locator('[data-rack-use-default-allowable]').first().click();await waitValue(allowable,175);
  assert.match(await rowField('allowablePsi').locator('..').innerText(),/inherited rack default/);
- await rowField('nps').selectOption('4');
+ await selectRackOption('nps','4');
  await page.waitForFunction(()=>document.querySelector('[data-rack-field="nps"]')?.value==='4'&&[...document.querySelector('[data-rack-field="sch"]').options].some(o=>!o.disabled&&/^40(?:\.0+)?$/.test(o.value)));
  const schedule=await rowField('sch').evaluate(el=>[...el.options].find(o=>!o.disabled&&/^40(?:\.0+)?$/.test(o.value)).value);
  // Both original workbook 40.0 and normalized 40 identify the same schedule; never select STD.
- await rowField('sch').selectOption(schedule);await enter('spacing','1');await waitValue('[data-rack-field="spacing"]',1);
+ await selectRackOption('sch',schedule);await enter('spacing','1');await waitValue('[data-rack-field="spacing"]',1);
  await close.click();await active('screening2d');
  // Legacy wind value is force-pressure magnitude, not a signed directional load.
  const wind=page.locator('#global_inp_wind');

@@ -95,6 +95,8 @@ jobs:
           PIPESPEC_SITE_ROOT: /tmp/iso-review/_site
           ISO_STAGE_EVIDENCE: review-evidence/ui
         run: node tests/iso-review-pdf-ui-browser.mjs
+      - name: Install PDF inspection tools
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Inspect actual PDF if downloaded
         if: always()
         run: |
