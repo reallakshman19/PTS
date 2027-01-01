@@ -7,6 +7,7 @@ import { fitIsoElbowAtNode } from './isoFittingFitters.js';
 import { fitImportedIsoElbow, ISO_ELBOW_REPAIR_ATTRIBUTE } from './isoSourceElbowRepair.js';
 import { importIsoOutletAttachments, importIsoTeeAssembly } from './isoUxmlBranchRead.js';
 import { interpretCiiRigidSegment } from './isoSourceRigid.js';
+import { isoSourceFlangeMatingMeta } from './isoFlangeFace.js';
 import {
   computeElbowArcMeta,
   extractExternalProcessMeta,
@@ -22,6 +23,7 @@ export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaN
   const anchorById = new Map((g.anchors ?? []).map((a) => [a.id, a]));
   const units = g.units ?? {};
   const nodes = [];
+  const nodeById = new Map();
   const coordBuckets = new Map();
   const anchorToNode = new Map();
   const ensureNodeForAnchor = (anchorId) => {
@@ -42,6 +44,7 @@ export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaN
       if(sourceId){node.meta.sourceNodeId=sourceId;node.meta.nodeName=sourceId;}
       if (a.restraint) node.restraint = a.restraint;
       nodes.push(node);
+      nodeById.set(node.id, node);
       coordBuckets.set(key, node);
     }
     anchorToNode.set(anchorId, node.id);
@@ -89,14 +92,13 @@ export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaN
     if (!startNodeId || !endNodeId) {
       throw Error(`UXML segment ${s?.id ?? sIdx} has missing endpoint or zero 3D length.`);
     }
-    const nMapTmp = new Map(nodes.map((n) => [n.id, n]));
-    const a = nMapTmp.get(startNodeId), b = nMapTmp.get(endNodeId);
+    const a = nodeById.get(startNodeId), b = nodeById.get(endNodeId);
     if (!a || !b || a.id === b.id || dist3([a.x, a.y, a.z], [b.x, b.y, b.z]) <= 1e-3) {
       throw Error(`UXML segment ${s?.id ?? sIdx} has missing endpoint or zero 3D length.`);
     }
     const ciiRigid = interpretCiiRigidSegment(g,c,s,dist3([a.x,a.y,a.z],[b.x,b.y,b.z]),baseMeta);
-    pushSeg(startNodeId, endNodeId, ciiRigid?.type ?? type, od, wall, material,
-      ciiRigid ? { ...baseMeta,...ciiRigid.meta } : baseMeta);
+    pushSeg(startNodeId,endNodeId,ciiRigid?.type??type,od,wall,material,
+      {...baseMeta,...ciiRigid?.meta,...(type==='FLANGE'?isoSourceFlangeMatingMeta(c,s,anchorById,startNodeId,endNodeId):{})});
     if (type === 'OLET' && !stationId(anchorById.get(s.startAnchorId),compById)) {
       pendingOlets.push({ oletStartNodeId: startNodeId, c, od, wall, material, meta: baseMeta });
     }

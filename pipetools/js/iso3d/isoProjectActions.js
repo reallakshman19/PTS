@@ -3,7 +3,6 @@ import { saveIsoProjectBaseline } from './isoProjectState.js';
 import { allowIsoReplacement } from './isoWorkProtection.js';
 import { previewRangeInput } from './isoRangeEditHelper.js';
 import { assertIsoEditMode } from '../../../src/iso3d/isoEditGuard.js';
-import { scheduleIsoLivePreview, invalidateIsoResults } from './isoSolveJob.js';
 import { invalidateIsoPdfExport } from './isoPdfExport.js';
 import { bindIso3dStrip, renderIso3dStripHtml } from './renderControls.js';
 import { clearIsoCanvasAction } from './isoCanvasGestureActions.js';
@@ -11,7 +10,6 @@ import { normalizeIsoSelection } from './isoSelection.js';
 import { openEngineering } from './isoEngineeringWorkspace.js';
 import { openShoePopup } from './isoShoePopup.js';
 import { toggleIsoEditing } from './isoCommandBar.js';
-import { changesOnlyIsoFittingReview } from '../../../src/iso3d/isoFittingReviewPlan.js';
 
 export function renderIso3dStrip(host, state, actions) {
   const iso = state.iso3d;
@@ -35,7 +33,7 @@ export function renderIso3dStrip(host, state, actions) {
         openShoePopup(imported,(next,rows)=>{
           if(state.iso3d.doc!==imported||state.iso3d.job?.status==='RUNNING')throw Error('Model changed. Reopen restraint review.');
           if(!state.iso3d.editMode)state.iso3d=toggleIsoEditing(state.iso3d);
-          onEditDoc(next,'Mapped '+rows.length+' source restraints. Run Check.');
+          onEditDoc(next,'Mapped '+rows.length+' source restraints. Review model.');
         });
       }
     return true;
@@ -65,8 +63,6 @@ export function commitIsoDoc(state, doc, infoBanner, actions, { addedComponent =
   }
   const nextDoc = normalizeIsoSelection(doc);
   invalidateIsoPdfExport(state,nextDoc);
-  const reviewOnly=state.iso3d.job?.status!=='RUNNING' && changesOnlyIsoFittingReview(state.iso3d.doc,nextDoc);
-  if (!reviewOnly) invalidateIsoResults(state);
   const iso = state.iso3d;
   state.iso3d = {
     ...clearIsoCanvasAction(iso),
@@ -84,5 +80,4 @@ export function commitIsoDoc(state, doc, infoBanner, actions, { addedComponent =
   if (keepRouting) state.iso3d.dragPreview = previewRangeInput(state.iso3d);
   actions.updateIso3dSession?.();
   actions.rerender?.(true);
-  if (!reviewOnly) scheduleIsoLivePreview(state, nextDoc, () => actions.rerender?.(true));
 }

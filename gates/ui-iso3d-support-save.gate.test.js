@@ -76,8 +76,8 @@ test('the optional WT01 zero-gap basis applies to the solve and preserves the so
   const settings={...createInitialIso3dState(),doc,solverConfig:zeroGaps};
   const restored=restoreIso3dSession(serializeIso3dSession(settings));
   assert.equal(restored.solverConfig.assumeUndefinedSupportGaps,true);
-  assert.match(renderIsoGestureSettings(restored),/data-iso-zero-gap-default[^>]+checked/);
-  assert.doesNotMatch(renderIsoGestureSettings(createInitialIso3dState()),/data-iso-zero-gap-default[^>]+checked/);
+  assert.doesNotMatch(renderIsoGestureSettings(restored),/data-iso-zero-gap-default/); // Stored analysis assumption, edited only in full edition.
+  assert.doesNotMatch(renderIsoGestureSettings(createInitialIso3dState()),/data-iso-zero-gap-default/);
   const ready=evaluateIsoReadiness(doc,'AUTO',zeroGaps);
   const strict=evaluateIsoReadiness(doc,'AUTO');
   assert.deepEqual(ready.blockers,strict.blockers.filter(message=>!message.includes('N33')));

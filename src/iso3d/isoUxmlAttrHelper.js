@@ -97,6 +97,11 @@ export function extractExternalProcessMeta(comp = {}, units = {}) {
   const materialCode=raw['PIPING-CODE']??raw['MATERIAL-CODE']??raw['APPLICABLE-PIPING-CODE']??raw.materialCode??comp.materialCode;
   const material = raw['PIPETOOLS-MATERIAL-NAME'] ?? normalizeExternalMat(rawMat??materialNumber);
   const norm = comp.normalized ?? {};
+  // Explicit source attributes are the authority; a normalized field is usable only
+  // if the original field is absent. An unspecified fitting face/end stays unknown.
+  const explicitText = (...values) => values.find(v => typeof v === 'string' && v.trim())?.trim();
+  const facing = explicitText(raw.FACING, raw.facing, norm.facing);
+  const endType = explicitText(raw.ENDTYPE, raw['END-TYPE'], raw.endType, norm.endType);
   const eng = comp.derived?.engineeringGeometry ?? {};
   const installedMass = numOrNull(raw['PIPETOOLS-COMPONENT-MASS-KG']);
   const installedLength = numOrNull(raw['PIPETOOLS-INSTALLED-LENGTH-MM']);
@@ -130,6 +135,8 @@ export function extractExternalProcessMeta(comp = {}, units = {}) {
       ...(materialNumber!=null&&String(materialNumber).trim()?{materialNumber:String(materialNumber).trim()}:{}),
       ...(materialCode!=null&&String(materialCode).trim()?{materialCode:String(materialCode).trim()}:{}),
       ...(norm.subtype ? { subtype: norm.subtype } : {}),
+      ...(facing ? { facing } : {}),
+      ...(endType ? { endType } : {}),
       ...(['top','bottom'].includes(raw['PIPETOOLS-ECCENTRIC-FLAT']) ? { eccentricFlatSide:raw['PIPETOOLS-ECCENTRIC-FLAT'] } : {}),
       ...(installedMass!=null && installedMass>=0 ? { massKg:installedMass } : {}),
       ...(typeof raw['PIPETOOLS-CUSTOM-RIGID-NAME']==='string' ? { customRigidName:raw['PIPETOOLS-CUSTOM-RIGID-NAME'] } : {}),

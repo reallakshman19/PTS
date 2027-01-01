@@ -6,11 +6,17 @@ import {renderIsoCanvasLabels as reference} from './fixtures/iso-performance/ref
 import {renderIsoCanvasLabels as optimized} from '../pipetools/js/iso3d/isoCanvasLabels.js';
 import {isoDownstreamCatalogTargets as indexed} from '../pipetools/js/iso3d/isoCatalogContext.js';
 const root=new URL('../',import.meta.url),hash=b=>createHash('sha256').update(b).digest('hex');
-test('nine version-locked shared Iso Draw modelling modules match their pinned SHA256',()=>{
+test('eight shared modules and one explicit model-only UI override match pinned SHA256',()=>{
  const m=JSON.parse(readFileSync(new URL('docs/iso-draw/shared-performance-core.json',root),'utf8'));
  assert.equal(m.schema,'iso-draw/shared-performance-core-v1');assert.equal(m.files.length,9);
  assert.equal(new Set(m.files.map(f=>f.path)).size,9);
- for(const f of m.files)assert.equal(hash(readFileSync(new URL(f.path,root))),f.sha256,f.path);
+ const edition=JSON.parse(readFileSync(new URL('docs/iso-draw/model-edition-overrides.json',root),'utf8'));
+ assert.equal(edition.schema,'iso-draw/model-edition-overrides-v1');assert.equal(edition.baseSharedVersion,m.version);
+ assert.equal(edition.files.length,1);const [override]=edition.files;assert.equal(override.path,'pipetools/js/iso3d/ui.js');
+ for(const f of m.files){
+   if(f.path===override.path)assert.equal(override.sharedSha256,f.sha256);
+   assert.equal(hash(readFileSync(new URL(f.path,root))),f.path===override.path?override.modelOnlySha256:f.sha256,f.path);
+ }
 });
 test('indexed labels retain exact reference SVG, hit order, prioritization and all collision boxes',()=>{
  let seed=197;const rng=()=>((seed=(1664525*seed+1013904223)>>>0)/2**32);

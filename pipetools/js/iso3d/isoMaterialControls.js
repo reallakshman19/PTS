@@ -4,7 +4,6 @@ import { assertIsoEditMode } from '../../../src/iso3d/isoEditGuard.js';
 import { isoSupportLinkEsc as esc } from './isoSupportFocus.js';
 import { defaultIsoMaterialCode, isoMaterialChoices, isoMaterialPackStatus, matchLoadedIsoMaterial,
   retryIsoMaterialCodes, selectedIsoMaterialChoice } from './isoMaterialLoader.js';
-import { invalidateIsoResults } from './isoSolveJob.js';
 
 const option=(value,label,selected)=>`<option value="${esc(value)}"${value===selected?' selected':''}>${esc(label)}</option>`;
 
@@ -15,7 +14,7 @@ export function renderIsoMaterialControls(iso,seg) {
   const selected=selectedIsoMaterialChoice(iso,seg);
   const prompt=status==='LOADING'?'Loading grades…':status==='FAILED'?'Grades unavailable':'Choose a grade';
   const disabled=!iso.editMode||!choices.length;
-  return `<fieldset class="iso-catalog-filters iso-material-controls"><legend>Analysis material · C2MAT</legend>
+  return `<fieldset class="iso-catalog-filters iso-material-controls"><legend>Handover material · C2MAT</legend>
     <label>Default material data code<select data-iso-material-code>
       ${ISO_MATERIAL_CODES.map(key=>option(key,'Code '+key+(key==='3'?' · B31.3':''),code)).join('')}
     </select></label>
@@ -39,13 +38,11 @@ export function bindIsoMaterialControls(host,state,seg,onMutate,rerender) {
   control.onchange=()=>{
     const value=control.value;
     if (!ISO_MATERIAL_CODES.includes(value)||value===defaultIsoMaterialCode(state.iso3d)) return;
-    invalidateIsoResults(state);
     state.iso3d={...state.iso3d,solverConfig:{...state.iso3d.solverConfig,materialDataCode:value}};
     rerender();
     host.querySelector('[data-iso-material-code]')?.focus({preventScroll:true});
   };
   host.querySelector('[data-iso-material-retry]')?.addEventListener('click',()=>{
-    invalidateIsoResults(state);
     retryIsoMaterialCodes(state,rerender);
   });
   grade.onchange=()=>{

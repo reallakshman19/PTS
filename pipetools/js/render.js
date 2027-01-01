@@ -12,7 +12,7 @@ import { renderDbCoverageStrip } from './db/dbCoverage.js';
 import { renderPipeSpanInputs, renderPipeSpanMain } from './pipeSpan/ui.js';
 import { renderSectionDesignerMain, renderSectionDesignerStrip } from './sectionDesigner/ui.js';
 import { renderNetwork3dMain, renderNetwork3dStrip } from './network3d/ui.js';
-import { renderIso3dMain, renderIso3dStrip } from './iso3d/ui.js';
+import {isoWorkspaceUi,isoWorkspacePlaceholder} from './iso3d/isoWorkspaceLoader.js';
 import { renderReportsMain, renderReportsStrip } from './reports/ui.js';
 import { bindPipeSpecDetailActions, syncDrawingActionAvailability } from './pipespecDetailActions.js';
 import { initMobileViewBridge, orderModulesForViewport, syncMobileChromeState } from './mobileViewBridge.js';
@@ -70,7 +70,7 @@ export function renderDashboards(state, actions) {
   if (state.activeModule === 'Pipe Span') return renderPipeSpanInputs(host);
   if (state.activeModule === 'Section Designer') return renderSectionDesignerStrip(host, state, actions);
   if (state.activeModule === '3D Stress & Network') return renderNetwork3dStrip(host, state, actions);
-  if (state.activeModule === '3D Iso Draw') return renderIso3dStrip(host, state, actions);
+  if (state.activeModule === '3D Iso Draw') {const ui=isoWorkspaceUi(state,actions);return ui?ui.renderIso3dStrip(host,state,actions):isoWorkspacePlaceholder(host,state,actions);}
   if (state.activeModule === 'Reports') return renderReportsStrip(host);
   if (state.activeModule === '2D Bundle Calc') return renderBundleInfo(host, state, actions);
   if (state.activeModule === 'Settings') {
@@ -107,7 +107,7 @@ function drawMain(state, actions) {
   if (state.activeModule === 'Pipe Span') return renderPipeSpanMain(state, actions, pipeSpanSvg);
   if (state.activeModule === 'Section Designer') return renderSectionDesignerMain(state, actions);
   if (state.activeModule === '3D Stress & Network') return renderNetwork3dMain(state, actions);
-  if (state.activeModule === '3D Iso Draw') return renderIso3dMain(state, actions);
+  if (state.activeModule === '3D Iso Draw') {const ui=isoWorkspaceUi(state,actions);return ui?ui.renderIso3dMain(state,actions):isoWorkspacePlaceholder(document.getElementById('module-stage')??document.getElementById('table-frame'),state,actions);}
   if (state.activeModule === '2D Bundle Calc') return renderBundleMain(state, actions);
   if (state.activeModule === 'Settings') return renderSettingsMain(state, actions);
   // PipeSpec owns its separate, persistent workspace. The engineering stage is

@@ -1,3 +1,4 @@
+import {isoFlangeMatingFace} from '../../../src/iso3d/isoFlangeFace.js';
 const ink = 'var(--iso-symbol-ink, #f1f5f9)';
 const bg = 'var(--canvas-bg)';
 const f = n => n.toFixed(1);
@@ -45,13 +46,14 @@ export function isoInlineMarkSvg(seg, a, b, pipeWidth, color, projectedUp = [0,-
   }
   if (kind === 'flange') {
     const blind = subtype.includes('BLIND') || terminal.includes('BLIND');
-    data = ` data-iso-flange-symbol="${blind ? 'blind' : 'paired'}"`;
+    const wn=/^(WN|WELD[_ -]?NECK)$/.test(subtype),faceAt=isoFlangeMatingFace(seg)?.face??null;
+    data = ` data-iso-flange-symbol="${blind?'blind':wn?'single-wn':'paired'}"${wn?` data-iso-flange-face="${faceAt??'unset'}"`:''}`;
     const face = Math.min(5,half*.32), gap = Math.min(2,half*.16), throat = h*.4;
     const hub = `<path d="M${-half} ${-throat}L${-gap-face} ${-h}H${-gap}V${h}H${-gap-face}L${-half} ${throat}Z" fill="${bg}"/>
       <path d="M${-gap-face} ${-h}V${h}"/>`;
-    body = blind
-      ? `<path d="M${-half} ${-throat}L${half-face} ${-h}H${half}V${h}H${half-face}L${-half} ${throat}Z" fill="${bg}"/><path d="M${half-face} ${-h}V${h}"/>`
-      : `${hub}<g transform="scale(-1 1)">${hub}</g>`;
+    const singleEnd=`<path d="M${-half} ${-throat}L${half-face} ${-h}H${half}V${h}H${half-face}L${-half} ${throat}Z" fill="${bg}"/><path d="M${half-face} ${-h}V${h}"/>`;
+    body = blind?singleEnd:wn?(faceAt?(faceAt==='start'?`<g transform="scale(-1 1)">${singleEnd}</g>`:singleEnd)
+      :`${plate(0,face)}<title>Single flange, mating face unspecified</title>`):`${hub}<g transform="scale(-1 1)">${hub}</g>`;
   }
   if (kind === 'rigid') body = '<path d="M'+(-half)+' '+(-h)+'H'+half+'V'+h+'H'+(-half)+'Z M'+(-half)+' '+h+'L'+half+' '+(-h)+'" fill="'+bg+'"/>';
   if (kind === 'gasket') body = `<path d="M0 ${-h}v${h * 2}" stroke-dasharray="2 2"/>`;

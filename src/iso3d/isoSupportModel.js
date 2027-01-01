@@ -116,22 +116,23 @@ export function applyNodeSupport(doc, nodeId, supportInput = {}) {
   } else if (kind === 'FRICTION_SHOE') {
     const mu = numOrBlank(supportInput.frictionCoefficient) ?? 0.3;
     const gapMm = numOrBlank(supportInput.gapMm) ?? 0;
-    const kn = numOrBlank(supportInput.normalStiffnessNPerMm) ?? 50000;
-    if (!Number.isFinite(mu) || !Number.isFinite(gapMm) || !(mu >= 0) || !(gapMm >= 0) || !(kn > 0)) {
-      return { ok: false, error: 'Friction/Gap contact requires mu >= 0, gapMm >= 0, and stiffness > 0.' };
+    // A blank rate on a reviewed existing contact is unknown, not a default spring.
+    const kn = supportInput.normalStiffnessNPerMm===undefined ? 50000 : numOrBlank(supportInput.normalStiffnessNPerMm);
+    const kt = numOrBlank(supportInput.tangentialStiffnessNPerMm);
+    const sign = supportInput.reactionSign===undefined ? 1 : numOrBlank(supportInput.reactionSign);
+    if (!Number.isFinite(mu) || !Number.isFinite(gapMm) || !(mu >= 0) || !(gapMm >= 0) ||
+        ![1,-1].includes(sign) || (kn!==null && !(kn>0)) || (kt!==null && !(kt>0))) {
+      return { ok: false, error: 'Friction/Gap contact requires a signed Z reaction, mu >= 0, gap >= 0, and positive stiffness when entered.' };
     }
     nextMeta.contacts = [{
       id: `${nodeId}:shoe`,
       nodeId,
       axis: 'z',
-      // The shoe is below the pipe; compression lies in −Z, reaction is +Z.
-      sign: 1,
+      sign,
       gapMm,
       frictionCoefficient: mu,
-      normalStiffnessNPerMm: kn,
-      ...(Number.isFinite(Number(supportInput.tangentialStiffnessNPerMm)) && Number(supportInput.tangentialStiffnessNPerMm) > 0
-        ? { tangentialStiffnessNPerMm: Number(supportInput.tangentialStiffnessNPerMm) }
-        : {}),
+      ...(kn!==null ? {normalStiffnessNPerMm:kn}:{}),
+      ...(kt!==null ? {tangentialStiffnessNPerMm:kt}:{}),
     }];
     supportTag = `SHOE(μ=${mu}, g=${gapMm})`;
   }

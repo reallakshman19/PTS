@@ -28,7 +28,7 @@ test('each operating temperature legend shows literal populated values with inde
   const state=createInitialIso3dState();
   const saved=serializeIso3dSession({...state,overlay:{colorMode:'temp2',labelFields:['nodeName','length']}});
   assert.deepEqual(restoreIso3dSession(saved).overlay.labelFields,['nodeName','length']);
-  assert.equal(restoreIso3dSession({...saved,colorMode:'support'}).overlay.colorMode,'stress');
+  assert.equal(restoreIso3dSession({...saved,colorMode:'support'}).overlay.colorMode,'geometry');
   const node={id:'N1',meta:{nodeName:'Intake'}},support={kind:'REST',name:'Rest'};
   assert.equal(isoNodeLabel(node,support,new Set(['nodeName','support'])),'Intake · Rest');
   assert.equal(isoNodeLabel(node,support,new Set()),'');
@@ -53,7 +53,7 @@ test('result focus suppresses editing gestures and actual geometry selection res
   assert.equal(deleteIsoAction(result),result);
   assert.match(result.gestureReadout.readout,/80/);
   const details=applyIsoCanvasAction(iso,hit,secondaryIsoAction(iso,hit));
-  assert.equal(details.activeDrawer,'solver');
+  assert.equal(details.activeDrawer,'review');
   assert.equal(isoBubbleSelection(details),null);
   const picked=selectIsoCanvasTarget(result,{kind:'segment',seg});
   assert.deepEqual(isoBubbleSelection(picked).actions,['length']);

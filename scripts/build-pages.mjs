@@ -4,6 +4,7 @@ import { SourceTextModule } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { auditPublicData } from './pages-public-policy.mjs';
 import { publishBenchmarkLibrary } from './publish-benchmark-library.mjs';
+import {pruneIsoModelEdition,assertIsoModelEdition} from './iso-model-only-pages.mjs';
 import {stampPipeToolsRelease} from './stamp-pipetools-release.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
@@ -43,7 +44,8 @@ function moduleSpecs(code, owner) {
   const staticSpecs = parsed.moduleRequests ? parsed.moduleRequests.map(r => r.specifier) : parsed.dependencySpecifiers;
   // Literal dynamic imports are copied as well; browser smoke covers computed runtime URLs.
   const dynamic = [...code.matchAll(/\bimport\s*\(\s*(['"])([^'"\r\n]+)\1\s*[,)]/g)].map(m => m[2]);
-  return [...new Set([...staticSpecs, ...dynamic])];
+  const workers = [...code.matchAll(/new URL\(\s*(['"])([^'"]+\.js)\1\s*,\s*import.meta.url/g)].map(m=>m[2]);
+  return [...new Set([...staticSpecs, ...dynamic, ...workers])];
 }
 function htmlSpecs(code) {
   const deps = [];
@@ -124,6 +126,7 @@ export function auditPages(dest, { complete = false } = {}) {
   }
   const catalogAssets = catalogResources(dest, missing);
   const publicArtifacts = auditPublicData(repo, dest, contract, missing);
+  assertIsoModelEdition(dest);
   if (missing.size) throw Error('Pages artifact audit:\n' + [...missing].sort().join('\n'));
   return { files: files(dest).length, scanned: seen.size, edges, catalogAssets, publicArtifacts, copied: [...copied].sort() };
 }
@@ -136,9 +139,10 @@ export function buildPages(dest) {
   publishBenchmarkLibrary(resolved);
   writeFileSync(path.join(resolved, '.nojekyll'), '');
   writeFileSync(path.join(resolved, 'index.html'), '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/svg+xml" href="./favicon.svg"><title>PipeTools</title><script>const target=new URL("./pipetools/",location.href);target.search=location.search;target.hash=location.hash;location.replace(target.href);</script><noscript><meta http-equiv="refresh" content="0; url=./pipetools/"></noscript></head><body><noscript><a href="./pipetools/">Open PipeTools</a></noscript></body></html>\n');
+  const modelEdition=pruneIsoModelEdition(repo,resolved,{moduleSpecs,resolveLocal});
   const audit=auditPages(resolved, { complete: true });
   const release=stampPipeToolsRelease(resolved,{moduleSpecs,resolveLocal});
-  return {...audit,release};
+  return {...audit,release,modelEdition};
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), verify = args[0] === '--verify';

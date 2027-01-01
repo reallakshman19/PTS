@@ -9,6 +9,8 @@ const delta = (to,from) => coords(to).map((v,i)=>v-coords(from)[i]);
 const facingOf = value => String(value ?? '').toUpperCase().trim();
 const classOf = value => String(value ?? '').toUpperCase().replace(/^(?:CL(?:ASS)?\s*|#\s*)/,'').trim();
 const blocked = error => ({ok:false,error});
+const markMating = (segments,id,face) => segments.map(s=>s.id===id
+  ? {...s,meta:{...s.meta,flangeMatingNodeId:face.id,flangeMatingBasis:'valveFace'}}:s);
 
 export function isoValveFace(doc,nodeId) {
   const adjacent = doc.segments.filter(seg=>endpoints(seg).includes(nodeId));
@@ -59,11 +61,11 @@ export function planIsoValveFlange(doc,nodeId,lengthMm,row) {
     const snap = pipe.startNodeId===face.id ? 'start' : 'end';
     const result = insertInlineComponent(doc,pipe.id,{type:'FLANGE',lengthMm,snap});
     const far = otherEnd(result.doc.segments.find(s=>s.id===result.componentSegmentId),face.id);
-    return {...result,doc:{...result.doc,activeNodeId:far},valveId:valve.id,pipeId:pipe.id};
+    return {...result,doc:{...result.doc,activeNodeId:far,segments:markMating(result.doc.segments,result.componentSegmentId,face)},valveId:valve.id,pipeId:pipe.id};
   }
   const end = coords(face).map((v,i)=>v+direction[i]*lengthMm);
   const next = extricateRouteToPoint(doc,end,{fromNodeId:face.id,type:'FLANGE'});
   const componentSegmentId = next.selectedSegmentId;
   const segments = next.segments.map(s=>s.id===componentSegmentId ? isoComponentSection(s,'FLANGE') : s);
-  return {doc:{...next,segments},componentSegmentId,valveId:valve.id};
+  return {doc:{...next,segments:markMating(segments,componentSegmentId,face)},componentSegmentId,valveId:valve.id};
 }

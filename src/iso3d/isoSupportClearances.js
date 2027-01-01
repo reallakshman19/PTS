@@ -40,11 +40,14 @@ export function resolveSupportClearances(preset, tangent, input, options = {}) {
     if (role === 'rest' && schema[0].pos === 'free' && (pos !== 'free' || neg === 'free')) return { error:'A rest requires a bearing side and allows lift-off.' };
     const key = axis.toLowerCase();
     const frictionCoefficient = role === 'rest' ? options.mappedRestFriction ?? 0 : options.sideFriction?.[role] ?? 0;
-    const normalStiffnessNPerMm = role === 'rest' ? options.normalStiffnessNPerMm : null;
+    // The numeric field applies uniformly to explicitly configured native guide/stop
+    // faces. Imported compound rests retain their original bearing-only basis.
+    const nativeSideStiffness = ['GUIDE','STOP','GUIDE_STOP'].includes(preset);
+    const normalStiffnessNPerMm = role === 'rest' || nativeSideStiffness ? options.normalStiffnessNPerMm : null;
     const properties = { frictionCoefficient, ...(normalStiffnessNPerMm != null ? { normalStiffnessNPerMm } : {}) };
     if (neg === 0 && pos === 0) {
       // A single signed normal models a closed two-way restraint without competing reactions at one plane.
-      if (frictionCoefficient > 0 || role === 'rest' && options.mappedRestFriction != null && normalStiffnessNPerMm != null) {
+      if (frictionCoefficient > 0 || (nativeSideStiffness || role === 'rest' && options.mappedRestFriction != null) && normalStiffnessNPerMm != null) {
         contacts.push({ id:`${options.nodeId}:${axis}:bilateral`, nodeId:options.nodeId, axis:key, sign:1, gapMm:0, bilateral:true, ...properties });
       } else restraint[key] = true;
       continue;

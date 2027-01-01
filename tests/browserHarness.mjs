@@ -31,6 +31,7 @@ export function findBrowserExecutable() {
 }
 
 export function startStaticServer(root=repoRoot, handleRequest) {
+  root=path.resolve(root);
   const failedRequests = [];
   const server = http.createServer(async (req, res) => {
     try {

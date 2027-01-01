@@ -32,7 +32,8 @@ export function readIsoAxes(graph) {
     || (Object.hasOwn(source, 'plantNorth') && source.plantNorth !== null && !/^[+-][XYZ]$/.test(source.plantNorth))) {
     throw error('AXES_SOURCE_INVALID', 'Expected a source format and an optional signed plant north.');
   }
-  return { stated:true };
+  // The stored basis is explicit; the original source basis was only assumed.
+  return { stated:true, ...(source.format==='UXML without axes'?{warning:'AXES_NOT_STATED: read as Z up.'}:{}) };
 }
 
 export function isoCertainHost(support) {

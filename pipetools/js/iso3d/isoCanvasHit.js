@@ -56,9 +56,17 @@ export function hitAtCanvasEvent(canvasHost, getCtx, e) {
   const pt = clientToViewCoords(svg, ctx.proj, e.clientX, e.clientY);
   // A nearby label can overlap a spring or guide. Give its actual symbol priority over labels.
   const label=e.target?.closest?.('.iso-scene-labels');
-  const glyph=label && svg.ownerDocument.elementsFromPoint?.(e.clientX,e.clientY)
-    .find(element=>element.closest('[data-node-support]'));
-  const picked = pickSvgTarget(glyph??e.target, ctx, pt) ?? hitTestIsoCanvas(ctx.proj, ctx.iso.doc, pt.x, pt.y, e.pointerType === 'touch');
+  const beneath=label ? (svg.ownerDocument.elementsFromPoint?.(e.clientX,e.clientY) ?? []) : [];
+  const glyph=beneath.find(element=>element.closest('[data-node-support]'));
+  // A transparent dimension hit box can cover a real pipe stroke in mirrored
+  // projections. Prefer the visibly hit PIPE body only in that intersection;
+  // isolated dimensions remain actionable and support symbols retain priority.
+  const dimension=e.target?.closest?.('[data-iso-hit="length"]');
+  const body=dimension && beneath.find(element=>{
+    const mark=element.closest('[data-iso-hit="segment"]');
+    return mark && ctx.proj.segProj.some(p=>p.seg.id===mark.dataset.isoHitId && p.seg.type==='PIPE');
+  });
+  const picked = pickSvgTarget(glyph??body??e.target, ctx, pt) ?? hitTestIsoCanvas(ctx.proj, ctx.iso.doc, pt.x, pt.y, e.pointerType === 'touch');
   const hit = overlappingTargets(picked,ctx,pt);
   return { svg, ctx, pt, hit };
 }

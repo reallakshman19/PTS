@@ -7,6 +7,8 @@ on:
       - 'docs/Pipedata/**'
       - 'tests/**'
       - 'scripts/build-pages.mjs'
+      - 'scripts/iso-model-only-pages.mjs'
+      - 'scripts/stage-iso-analysis-runtime.mjs'
       - 'scripts/pages-public-policy.mjs'
       - 'package.json'
       - 'studio/**'
@@ -53,10 +55,25 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.51.1
           npx playwright install chromium
+      - name: Pinned full analysis recipient source
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/Simplified_Analysis
+          ref: ca142491f2c6f61906fd4fa1cd7c41ba9524d512
+          path: full-analysis-source
+          sparse-checkout: |
+            scripts
+            vendor/iso-draw
+            vendor/iso-draw-adaptations
+      - name: Reconstruct and verify exact released analysis runtime
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        run: node scripts/stage-iso-analysis-runtime.mjs full-analysis-source D:/pipespec-workspace/full-analysis-runtime
       - name: Exercise packaged PipeSpec workspace at project URL
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
           PIPESPEC_SITE_ROOT: '_site'
+          ISO_ANALYSIS_RUNTIME_ROOT: 'D:/pipespec-workspace/full-analysis-runtime'
         run: node tests/pipespec-workspace-browser.mjs
       - name: Tab 1 material and reducer search user walkthrough
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
@@ -88,23 +105,38 @@ jobs:
           PIPESPEC_SITE_ROOT: '_site'
           T1_EXPORT_EVIDENCE: 'D:/pipespec-workspace/t1-export'
         run: node tests/pipetools-t1-export-layout-browser.mjs
-      - name: Standalone Rust V1.3 cold reference actual packaged browser
+      - name: Model-only edition desktop and mobile (signed support, native exchange, no solver dispatch)
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
           PIPESPEC_SITE_ROOT: '_site'
+          ISO_STAGE_EVIDENCE: 'D:/pipespec-workspace/model-only'
+        run: node tests/iso-model-only-browser.mjs
+      - name: Actual model handover and six signed analytical quantities in Simplified Analysis
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          ISO_ANALYSIS_RUNTIME_ROOT: 'D:/pipespec-workspace/full-analysis-runtime'
+          ISO_STAGE_EVIDENCE: 'D:/pipespec-workspace/model-only'
+        run: node tests/iso-model-handover-browser.mjs
+      - name: Other tab positive control — 3D Stress and Network actual engineering walkthrough
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          NETWORK_SITE_ROOT: '_site'
+          NETWORK_EVIDENCE_DIR: 'D:/pipespec-workspace/network-model-only'
+        run: node tests/network-tab5-walkthrough-browser.mjs
+      - name: Full recipient — Rust V1.3 cold reference
+        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
+        env:
+          ISO_FULL_EDITION: '1'
+          PIPESPEC_SITE_ROOT: 'D:/pipespec-workspace/full-analysis-runtime'
+          PIPESPEC_TEST_DIR: 'D:/pipespec-workspace/full-analysis-rust'
         run: node tests/iso-rust-v13-browser.mjs
-      - name: Below-pipe friction shoe bearing and legacy review
+      - name: Full recipient — below-pipe friction shoe bearing and legacy review
         if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
         env:
-          PIPESPEC_SITE_ROOT: '_site'
+          ISO_FULL_EDITION: '1'
+          PIPESPEC_SITE_ROOT: 'D:/pipespec-workspace/full-analysis-runtime'
           ISO_STAGE_EVIDENCE: 'D:/pipespec-workspace/shoe-bearing'
         run: node tests/iso-shoe-reversal-browser.mjs
-      - name: 3D Iso slider and overlay browser evidence (advisory)
-        if: ${{ !cancelled() && steps.pages_build.outcome == 'success' && steps.chromium_install.outcome == 'success' }}
-        continue-on-error: true
-        env:
-          PIPESPEC_SITE_ROOT: '_site'
-        run: node tests/pipespec-iso3d-slider-overlay-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -118,3 +150,6 @@ jobs:
             D:/pipespec-workspace/t1-tee/*
             D:/pipespec-workspace/t1-export/*
             D:/pipespec-workspace/shoe-bearing/*
+            D:/pipespec-workspace/model-only/*
+            D:/pipespec-workspace/network-model-only/*
+            D:/pipespec-workspace/full-analysis-rust/*

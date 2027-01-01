@@ -7,12 +7,15 @@ export const ISO_COMPONENT_TYPES = Object.freeze([
 export const hasIsoDesktopPanel = () => typeof window !== 'undefined'
   && (window.matchMedia?.('(min-width: 960px), (min-width: 640px) and (orientation: landscape)')?.matches ?? window.innerWidth >= 960);
 
+const modelDrawers=new Set(['spec','edit','process','support','review','settings']);
+const modelDrawer=drawer=>drawer==='solver'||drawer==='results'?'review':modelDrawers.has(drawer)?drawer:null;
 export function visibleIsoDrawer(iso) {
-  if (!hasIsoDesktopPanel()) return iso.activeDrawer;
-  return iso.sidePanelHidden ? null : iso.activeDrawer ?? iso.lastDrawerTab ?? 'spec';
+  if (!hasIsoDesktopPanel()) return modelDrawer(iso.activeDrawer);
+  return iso.sidePanelHidden ? null : modelDrawer(iso.activeDrawer ?? iso.lastDrawerTab) ?? 'spec';
 }
 
 export function openIsoDrawer(iso, drawer) {
+  drawer=modelDrawer(drawer);
   return {
     ...iso, activeDrawer: drawer, lastDrawerTab: drawer, endpointPicker: null,
     ...(hasDesktopHud() ? { hudMoreKey: null } : {}),

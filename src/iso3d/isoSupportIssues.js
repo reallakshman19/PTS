@@ -16,7 +16,7 @@ export function isoSupportIssues(nodes,warnings,needsSupport,checkGaps=needsSupp
     // A saved legacy shoe with the opposite normal must be reviewed, not silently flipped.
     if (needsSupport && isoSupport?.preset==='FRICTION_SHOE' &&
         node.meta?.contacts?.some(c=>c.id===node.id+':shoe'&&c.axis==='z'&&c.sign===-1)) {
-      const message=`Friction shoe at ${node.id} faces above the pipe. Review the physical bearing side and reapply the below-pipe shoe in Supports; saved direction retained.`;
+      const message=`Friction shoe at ${node.id} faces above the pipe. Review the physical bearing side in Supports; explicitly choose a below-pipe reaction only if correct. Saved direction retained.`;
       links[message]={nodeId:node.id,role:'rest'};
       blockers.push(message);
     }

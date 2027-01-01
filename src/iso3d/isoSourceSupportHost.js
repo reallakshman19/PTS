@@ -163,7 +163,7 @@ export function importIsoSourceSupports(doc, g, { anchorById, compById, explicit
       continue;
     }
     if(legacy && r.unilateral && preset==='VERTICAL')warn('Legacy PipeTools vertical preset retained as a bilateral hold down.');
-    if(additional.length && !canonical && !validMark)warn('Additional restraint/gap retained in source, not applied in screening model.');
+    if(additional.length && !validMark && (!canonical || unconfirmedGaps.length))warn('Additional restraint/gap retained in source, not applied in screening model.');
     if(doc.nodes.find(n=>n.id===targetNodeId)?.meta?.isoSupport){skip('Multiple support records on same editor node; second restraint not applied.');continue;}
     const stiffness = r.stiffness ?? r.springRateNPerMm;
     if (preset === 'SPRING' && !(Number(stiffness) > 0)) {
