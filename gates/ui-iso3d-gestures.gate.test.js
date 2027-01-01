@@ -119,25 +119,19 @@ test('guide plus line stop round-trips with independent directional gaps',()=>{
   assert.ok(imported.nodes.some(n=>n.meta?.isoSupport?.preset==='GUIDE_STOP'),JSON.stringify(imported.importWarnings));
   assert.deepEqual(imported.nodes.find(n=>n.meta?.isoSupport?.preset==='GUIDE_STOP').meta.isoSupport.clearances,rows);
 });
-
 test('known valves and flanges render their own silhouettes without pipe or selection strokes; unknown valve warns',()=>{
   const draw=(seg,isSelected)=>segmentBodyAndGlyphSvg(seg,{x:10,y:30},{x:270,y:115},9,'#38bdf8',{isSelected,hasSpecs:true});
-  for (const [seg,symbol] of [[{type:'VALVE',meta:{subtype:'GATE'}},'gate'],[{type:'FLANGE'},'single']]) {
-    for (const isSelected of [true,false]) {
+  for (const isSelected of [true,false]) {
+    const stroke=isSelected ? /stroke="#facc15"/ : /stroke="#38bdf8"/;
+    for (const [seg,symbol] of [[{type:'VALVE',meta:{subtype:'GATE'}},'gate'],[{type:'FLANGE'},'single']]) {
       const svg=draw(seg,isSelected);
       assert.match(svg,new RegExp(`data-iso-${seg.type.toLowerCase()}-symbol="${symbol}"`));
-      assert.doesNotMatch(svg,/<line\b|stroke-dasharray/);
-      assert.match(svg,isSelected ? /stroke="#facc15"/ : /stroke="#38bdf8"/);
+      assert.doesNotMatch(svg,/<line\b|stroke-dasharray/); assert.match(svg,stroke);
     }
-  }
-  for (const isSelected of [true,false]) {
     const unknown=draw({type:'VALVE'},isSelected);
-    assert.match(unknown,/data-iso-valve-symbol="generic"/);
-    assert.match(unknown,/<title>Valve subtype unspecified or unsupported<\/title>/);
-    assert.match(unknown,/stroke-dasharray="3 2"/);
+    for (const rule of [/data-iso-valve-symbol="generic"/,/<title>Valve subtype unspecified or unsupported<\/title>/,/stroke-dasharray="3 2"/,stroke]) assert.match(unknown,rule);
     assert.equal([...unknown.matchAll(/stroke-dasharray/g)].length,1);
     assert.doesNotMatch(unknown,/<line\b|data-iso-valve-symbol="gate"/);
-    assert.match(unknown,isSelected ? /stroke="#facc15"/ : /stroke="#38bdf8"/);
   }
   assert.match(segmentBodyAndGlyphSvg({type:'PIPE'},{x:0,y:0},{x:80,y:0},9,'#38bdf8',{hasSpecs:true}),/<line\b/);
 });
