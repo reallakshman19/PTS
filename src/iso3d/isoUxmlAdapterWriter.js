@@ -1,6 +1,7 @@
 /** Writer emitting exact WT01_C2 piping-adapter/v1 (CEG, MM/C/kPa) UXML from 3D Iso docs. */
 import { resolveSupportSpec, supportGapAttributes } from './isoSupportExchange.js';
 import { writeIsoAxes } from './isoUxmlAxes.js';
+import { writeIsoSourceReview } from './isoUxmlSourceReview.js';
 import { generatedSupportHost } from './isoGeneratedSupportHost.js';
 import { assertIsoSourceCanRegenerate, reconcileIsoSource } from './isoSourceMap.js';
 import { isoSourceComponents,isoSourceDensityScreening } from './isoDryMassAuthority.js';
@@ -34,7 +35,7 @@ export function isoDocToPipingAdapterGraph(doc, { now = new Date().toISOString()
   // Check current authored contacts before a source-preservation path returns an older graph.
   for(const node of doc?.nodes??[])resolveSupportSpec(node);
   const graph=writeIsoSourceBranchCatalog(doc,buildAdapterGraph(doc,now));
-  return writeIsoBranchReviews(doc,writeIsoCornerReviews(doc,writeIsoAxes(graph,doc?.sourceMap?.graph)));
+  return writeIsoSourceReview(doc,writeIsoBranchReviews(doc,writeIsoCornerReviews(doc,writeIsoAxes(graph,doc?.sourceMap?.graph))));
 }
 
 function buildAdapterGraph(doc, now) {
