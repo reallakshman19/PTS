@@ -72,8 +72,10 @@ export function bindIsoSupportActions(host, state, onMutateDoc, rerender) {
         stiffnessNPerMm: read('stiffnessNPerMm'),
         gapMm: read('gapMm'),
         frictionCoefficient: read('frictionCoefficient'),
-        normalStiffnessNPerMm: read('normalStiffnessNPerMm'),
-        tangentialStiffnessNPerMm:existing?.preset===preset?node.meta?.contacts?.find(c=>c.tangentialStiffnessNPerMm)?.tangentialStiffnessNPerMm:undefined,
+        normalStiffnessNPerMm: preset==='FRICTION_SHOE'&&existing?.preset!==preset ? undefined : read('normalStiffnessNPerMm'),
+        // Same-kind edits come from the visible controls, including an explicit bearing sign and blank rates.
+        reactionSign: existing?.preset===preset ? read('reactionSign') : undefined,
+        tangentialStiffnessNPerMm: existing?.preset===preset ? read('tangentialStiffnessNPerMm') : undefined,
         supportCatalogId: (read('supportCatalogId') ?? existing?.supportCatalogId) || null, supportLabel:existing?.supportLabel??sourceLabel,
       });
       if (!res.ok) { if(status) status.textContent=res.error; return; }

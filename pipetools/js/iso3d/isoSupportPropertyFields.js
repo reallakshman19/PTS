@@ -20,16 +20,20 @@ export function renderIsoSupportPropertyFields(iso,node,support,proposal,dis) {
   const options=iso.catalog.supportRows??[];
   const savedCatalogue=assigned?.supportCatalogId;
   return `<section class="iso-support-inputs" aria-label="Support inputs">
-    ${draft?.preset?`<p role="status">Set the spring stiffness and save to apply Spring ${proposal?'at the proposed station':`at ${esc(node.id)}`}.
-      <button type="button" class="iso-mini-btn" data-iso-cancel-support-input>Cancel</button></p>`:''}
+    ${draft?`<p role="status">${draft.preset==='SPRING'?`Set the spring stiffness and save to apply Spring ${proposal?'at the proposed station':`at ${esc(node.id)}`}.`:'Unsaved support inputs.'}
+      </p>`:''}
     <div class="iso-form-grid">
       ${['SPRING','FREE'].includes(kind)?numeric('Spring k (N/mm)','stiffnessNPerMm',spring,0):''}
-      ${kind==='FRICTION_SHOE'?`${numeric('Shoe gap (mm)','gapMm',contact.gapMm,0)}${numeric('Friction μ','frictionCoefficient',contact.frictionCoefficient,0)}`:''}
-      ${hasContact?numeric('Normal k (N/mm)','normalStiffnessNPerMm',contact.normalStiffnessNPerMm,0):''}
+      ${kind==='FRICTION_SHOE'?`<label>Reaction direction (source Z)<select data-sup="reactionSign" ${dis}${isoSavedAttr(contact.sign)}>
+        <option value="" ${![-1,1].includes(Number(value('reactionSign',contact.sign)))?'selected':''}>Unresolved</option>
+        <option value="1" ${Number(value('reactionSign',contact.sign))===1?'selected':''}>+Z (below pipe)</option>
+        <option value="-1" ${Number(value('reactionSign',contact.sign))===-1?'selected':''}>−Z (above pipe)</option>
+      </select></label>${numeric('Shoe gap (mm)','gapMm',contact.gapMm,0)}${numeric('Friction μ','frictionCoefficient',contact.frictionCoefficient,0)}${numeric('Tangential k (N/mm, optional)','tangentialStiffnessNPerMm',contact.tangentialStiffnessNPerMm,0)}`:''}
+      ${hasContact?numeric(['GUIDE','STOP','GUIDE_STOP'].includes(kind)?'Normal k, each active side (N/mm)':kind==='FRICTION_SHOE'?'Normal k (N/mm, optional)':'Normal k (N/mm)','normalStiffnessNPerMm',contact.normalStiffnessNPerMm,0):''}
       ${options.length && kind!=='FREE'?`<label>PipeSpec Support<select data-sup="supportCatalogId" ${dis}${isoSavedAttr(savedCatalogue)}>
         <option value="">Custom Preset</option>${options.map(r=>`<option value="${esc(r.id)}" ${value('supportCatalogId',savedCatalogue)===r.id?'selected':''}>${esc(r.supportKind??r.id)}</option>`).join('')}</select></label>`:''}
     </div>
-    ${kind!=='FREE' && (!proposal||draft?.preset)?`<button type="button" class="iso-apply-btn" data-iso-save-support ${dis}>Save support inputs</button>`:''}
+    ${kind!=='FREE' && (!proposal||draft?.preset)?`<button type="button" class="iso-apply-btn" data-iso-save-support ${dis}>Save support inputs</button><button type="button" class="iso-mini-btn" data-iso-cancel-support-input ${dis}>Cancel changes</button>`:''}
     <output data-iso-support-save-status role="status"></output>
   </section>`;
 }

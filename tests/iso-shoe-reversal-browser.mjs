@@ -124,6 +124,8 @@ try{
    await fl('[data-iso-open="support"]').click();
    await fl('[data-iso-sup-node]').selectOption('N2');
    for (const [key,val] of [['gapMm',0],['frictionCoefficient',.2],['normalStiffnessNPerMm',1000]])assert.equal(Number(await fl('[data-sup="'+key+'"]').inputValue()),val);
+   assert.equal(await fl('[data-sup="reactionSign"]').inputValue(),'-1');
+   await fl('[data-sup="reactionSign"]').selectOption('1');
    await fl('[data-iso-save-support]').click();
    const repairedDl=fresh.waitForEvent('download');await fl('[data-iso-action="save-project"]').click();await (await repairedDl).saveAs(out+'/legacy-user-repaired.json');
    const repaired=JSON.parse(await readFile(out+'/legacy-user-repaired.json','utf8')).doc.nodes.find(n=>n.id==='N2').meta.contacts[0];
