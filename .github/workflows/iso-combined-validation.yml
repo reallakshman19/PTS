@@ -1,0 +1,49 @@
+name: Combined PTS validation and paired latency (no deploy)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/iso-combined-validation.yml'
+      - 'tests/iso-shared-selection-benchmark.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-pts-selection-latency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact frozen baseline and #101 candidate
+        run: |
+          BASE=911c3109693507bf12b63373b51a63151cd3a92d
+          CANDIDATE=2de104ff92576a3ac8e5a254143dca6c69d969ec
+          git fetch --depth=1 origin "$BASE" "$CANDIDATE"
+          git worktree add --detach /tmp/pts-perf-baseline "$BASE"
+          git worktree add --detach /tmp/pts-perf-candidate "$CANDIDATE"
+          (cd /tmp/pts-perf-baseline && npm run pages:build)
+          (cd /tmp/pts-perf-candidate && npm run pages:build)
+          mkdir -p /tmp/pts-perf-host
+          ln -s /tmp/pts-perf-baseline/_site /tmp/pts-perf-host/baseline
+          ln -s /tmp/pts-perf-candidate/_site /tmp/pts-perf-host/candidate
+      - name: Install browser tooling
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install chromium
+      - name: Sample 100 common actual pointer selections (AB/BA)
+        run: |
+          python -m http.server 5237 --bind 127.0.0.1 --directory /tmp/pts-perf-host > pts-perf-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5237/candidate/pipetools/ >/dev/null && break; sleep 1; done
+          ISO_FAST_URL=http://127.0.0.1:5237 ISO_FAST_MEMBERS=1000 ISO_FAST_PICKS=100 ISO_STAGE_EVIDENCE=pts-paired-latency timeout 600s node tests/iso-shared-selection-benchmark.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pts-paired-latency
+          path: |
+            pts-paired-latency/
+            pts-perf-http.log
+          if-no-files-found: warn
