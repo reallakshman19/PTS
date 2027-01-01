@@ -23,6 +23,10 @@ export function readSupportGapAttributes(attributes) {
 
 export function resolveSupportSpec(node) {
   const assigned = node.meta?.isoSupport ?? {};
+  if (['GUIDE','STOP','GUIDE_STOP'].includes(assigned.preset) &&
+      node.meta?.contacts?.some(c=>c.normalStiffnessNPerMm != null)) {
+    throw Error(ISO_CONTACT_EXCHANGE_REVIEW+': '+node.id+' has explicit guide/stop contact stiffness not represented by the canonical restraint. Preserve the signed law in the native Iso Draw project.');
+  }
   const contact = node.meta?.contacts?.find(c => c.axis === 'z');
   const springZ = node.meta?.springs?.z;
   const kind = String(node.restraint ?? 'FREE').toUpperCase();
@@ -54,11 +58,13 @@ export function resolveSupportSpec(node) {
     // The supported WT01 friction shoe is the explicit below-pipe +Z law.
     // A top contact or unresolved sign cannot be represented as that shoe.
     if (contact && contact.sign !== 1) throw Error(ISO_CONTACT_EXCHANGE_REVIEW+': '+node.id+' bearing direction is not +Z. Preserve the signed contact in the native Iso Draw project.');
+    if (!contact || !Number.isFinite(contact.normalStiffnessNPerMm) || contact.normalStiffnessNPerMm<=0)
+      throw Error(ISO_CONTACT_EXCHANGE_REVIEW+': '+node.id+' normal stiffness is not supplied or invalid. Preserve the native contact for review.');
     const kt=contact?.tangentialStiffnessNPerMm;
     if (kt != null && (!Number.isFinite(kt) || kt <= 0)) throw Error(ISO_CONTACT_EXCHANGE_REVIEW+': '+node.id+' tangential stiffness is invalid; retain the native project.');
     return restraint('FRICTION_SHOE', 'Z', {
       unilateral:true, gap:contact?.gapMm ?? assigned.gapMm ?? 0, frictionCoefficient:contact?.frictionCoefficient ?? assigned.frictionCoefficient ?? 0.3,
-      normalStiffness:contact?.normalStiffnessNPerMm ?? 50000,
+      normalStiffness:contact.normalStiffnessNPerMm,
       ...(kt != null ? {tangentialStiffnessNPerMm:kt} : {}),
     });
   }

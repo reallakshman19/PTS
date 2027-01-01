@@ -17,8 +17,8 @@
     {
       "path": "pipetools/js/iso3d/isoSpecPickerDrawer.js",
       "sharedSha256": "4fedcf2df38ec80309e3f9fdd460a72de72862170b865f00e26cc940b51402ec",
-      "modelOnlySha256": "87a1c4b02f6202d5ad71787717ebd3036a35c79f1d5ca29af10a1f7c09069901",
-      "reason": "PTS-only visual Waterfall section grouping and line/section/material/catalogue structure; unchanged native field identifiers, catalogue filtering, immutable data and binding. Read-only graphic subtype and source face/end information."
+      "modelOnlySha256": "e66fe186084c3584129d3c92356fbf8a5f019413c02c2e75c7a62127c4b361af",
+      "reason": "PTS-only visual Waterfall section grouping and line/section/material/catalogue structure; unchanged native field identifiers, catalogue filtering, immutable data and binding. Read-only graphic subtype and source face/end information; distinguish valve-mated native faces from original source faces."
     },
     {
       "path": "pipetools/js/iso3d/isoCanvasRenderer.js",

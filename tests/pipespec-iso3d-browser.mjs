@@ -418,6 +418,7 @@ export async function runIso3dBrowserReview(browser, origin, out) {
         assert.match(await page.locator('.iso-stepper-pill').textContent(),/^S6 · PIPE/);
         await press('[data-iso-comp="VALVE"]');
         await page.locator('[data-iso-open="spec"]').click();
+        await page.locator('.iso-match-count').filter({hasText:/\d+ matches/}).waitFor({state:'visible'});
         assert.match(await page.locator('.iso-match-count').textContent(), /\d+ matches/);
         // Give the selected split span a size with a catalogued valve. The tiny original pipe has no matching valve row.
         if ((await page.locator('[data-iso-toggle-cascade]').getAttribute('aria-pressed')) === 'true') await page.locator('[data-iso-toggle-cascade]').click();
@@ -434,6 +435,7 @@ export async function runIso3dBrowserReview(browser, origin, out) {
         await page.locator('[data-iso-bottom-place]').click();
         await page.locator('[data-iso-placement]').waitFor({ state:'visible' });
         await page.locator('.iso-catalog-chip').first().waitFor({ state: 'visible', timeout: 8000 });
+        await page.locator('.iso-match-count').filter({hasText:/\d+ matches/}).waitFor({state:'visible'});
         assert.match(await page.locator('.iso-match-count').textContent(), /\d+ matches/);
         const rightDialTexts = await page.locator('[data-iso-catalog-filter="nps"] option').allTextContents();
         assert.equal(rightDialTexts.some((t) => /[x×]/.test(t)), false, `Expected paired relief sizes merged out of VALVE ALL dial, got ${JSON.stringify(rightDialTexts)}`);

@@ -105,10 +105,8 @@ try {
       await press('[data-module="3D Iso Draw"]');
       await press('[data-iso-strip] [data-iso-toggle-edit-mode]');
       await reset(runAxis);
-      // The auxiliary positive selection/split test retains its exact assertions.
-      // Mirrored fitting controls begin directly from N2; separate failed
-      // negative bubble / fallback receipts document the unrelated station reset.
-      if(sign===1){
+      // Exercise the identical selection/split contract on BOTH mirrored routes.
+      {
         await pick(pipe('S2'),.39);
         await loc(bubble('length')).waitFor();
         assert.deepEqual(await page.locator('[data-iso-bubble]:visible').evaluateAll(items=>items.map(item=>item.dataset.isoBubble)),['length']);
