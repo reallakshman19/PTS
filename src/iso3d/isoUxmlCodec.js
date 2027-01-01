@@ -1,7 +1,7 @@
 /** Pure UXML (uxml-topology-v1 & WT01 piping-adapter/v1) serializer/importer for 3D Iso Draw. */
 
 import { CII_REVIEW_SCHEMA,CII_REVIEW_HOLD } from './cii14/ciiReviewCustody.js';
-import { isoSourceComponents,isoSourceDensityScreening } from './isoDryMassAuthority.js';
+import { writeNativeSourceArchive } from './isoUxmlSourceReview.js';
 import { isoDocToPipingAdapterGraph } from './isoUxmlAdapterWriter.js';
 export { isoDocToPipingAdapterGraph } from './isoUxmlAdapterWriter.js';
 export { parseIsoUxmlGraph, fromIsoUxmlXml } from './isoUxmlParser.js';
@@ -28,12 +28,10 @@ function cleanJson(value, path = 'iso') {
   }
   if (value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map((item, i) => cleanJson(item, `${path}[${i}]`) ?? null);
-  const out = {};
-  for (const [k, v] of Object.entries(value)) {
-    const cleaned = cleanJson(v, `${path}.${k}`);
-    if (cleaned !== undefined) out[k] = cleaned;
-  }
-  return out;
+  return Object.fromEntries(Object.entries(value).flatMap(([k,v])=>{
+    const cleaned=cleanJson(v, `${path}.${k}`);
+    return cleaned===undefined?[]:[[k,cleaned]];
+  }));
 }
 
 const finiteOrNull = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -79,13 +77,10 @@ export function isoDocToUxmlGraph(doc, { idNamespace = 'iso3d' } = {}) {
   }
 
   const components = [], segments = [], ports = [];
-  const sourceComponents=isoSourceComponents(doc);
   doc.segments.forEach((s, i) => {
     const diam = finiteOrNull(s.diameter), wall = finiteOrNull(s.thickness);
-    // Ordinary native exchange drops the external source map; retain the input policy, not a computed density.
-    const exchangeMeta=!doc.cii14SourceReview&&sourceComponents.has(s.meta?.sourceComponentId)
-      ?{...s.meta,sourceDensityScreening:isoSourceDensityScreening(s,sourceComponents)}:s.meta??{};
-    const meta = cleanJson(exchangeMeta, `segments[${i}].meta`);
+    // The source archive preserves density authority, without synthesizing member metadata.
+    const meta = cleanJson(s.meta ?? {}, `segments[${i}].meta`);
     const dims = { ...(diam > 0 ? { odMm: diam } : {}), ...(wall > 0 ? { wallMm: wall } : {}) };
     components.push({
       id: String(s.id), type: String(s.type), normalizedType: String(s.type), normalized: String(s.type),
@@ -120,6 +115,7 @@ export function isoDocToUxmlGraph(doc, { idNamespace = 'iso3d' } = {}) {
         selectedSegmentId: doc.selectedSegmentId ?? null,
         ...(doc.caseInputs?{caseInputs:doc.caseInputs}:{}),
         ...(doc.branchReviews?.length?{branchReviews:doc.branchReviews}:{}),
+        ...(!doc.cii14SourceReview?{sourceArchive:writeNativeSourceArchive(doc)}:{}),
         ...(doc.cii14SourceReview?{ciiReviewArchive:{review:doc.cii14SourceReview,sourceMap:doc.sourceMap,sourceTopologyBaseline:doc.sourceTopologyBaseline,importWarnings:doc.importWarnings,exchangeRestraintIssues:doc.exchangeRestraintIssues,restraintDecisions:doc.restraintDecisions,topologyTolerances:doc.topologyTolerances}}:{}),
         activeDefaults: doc.activeDefaults ?? { diameter: null, thickness: null, schedule: null, catalogRowId: null, material: null, process: {} },
       },

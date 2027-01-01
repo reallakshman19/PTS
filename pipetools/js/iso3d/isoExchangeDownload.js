@@ -30,6 +30,8 @@ export function buildIsoExchange(doc) {
  }
  const loss=(graph.lossContract??[]).filter(r=>r.code==='SOURCE_RECONSTRUCTION_LIMITED');
  const warnings=[];
+ const sourceWarnings=graph.adapter?.pipeToolsSourceReview?.warnings;
+ if(Array.isArray(sourceWarnings)&&sourceWarnings.length)warnings.push('Retained '+sourceWarnings.length+' source import warnings; review current and prior source evidence.');
  if(graph.header?.purpose==='geometry-review-only')warnings.push('Geometry review only. Check the source warnings before analysis.');
  if(doc.exchangeRestraintIssues?.length)warnings.push('Review '+doc.exchangeRestraintIssues.length+' restraint warnings. Source records retained.');
  if (loss.length) warnings.push('Exported editable geometry; some source physical identities were regenerated. See UXML LossContract ('+loss[0].affectedIds.length+' affected IDs).');
