@@ -1,3 +1,4 @@
+import {isoFlangeMatingFace} from '../../../src/iso3d/isoFlangeFace.js';
 /** Read-only graphic evidence from the exact imported component and anchor identity. */
 const cache=new WeakMap();
 const upper=v=>String(v??'').trim().toUpperCase();
@@ -9,6 +10,8 @@ function index(source){
 }
 export function isoSourceGraphic(doc,piece){
  const source=doc?.sourceMap,meta=piece?.meta??{};
+ const liveMating=meta.flangeMatingBasis==='valveFace'?isoFlangeMatingFace(piece):null;
+ if(liveMating)return {subtype:upper(meta.subtype),endType:upper(meta.endType),flangeFace:liveMating.face,faceRole:liveMating.role,matingBasis:'valveFace'};
  if(!source||!meta.sourceComponentId||!meta.sourceSegmentId||!['VALVE','FLANGE'].includes(piece.type))return null;
  const i=index(source),c=i.components.get(meta.sourceComponentId),s=i.segments.get(meta.sourceSegmentId);
  if(!c||s?.componentId!==c.id||upper(c.normalizedType??c.type)!==upper(piece.type))return null;
@@ -22,7 +25,7 @@ export function isoSourceGraphic(doc,piece){
  const role=upper(raw.flangeMatingFace),matches=(c.anchorIds??[]).map(id=>i.anchors.get(id)).filter(a=>a&&upper(a.role)===role);
  const bound=matches.length===1&&role?ids[matches[0].id]:null;
  const flangeFace=bound===piece.startNodeId?'start':bound===piece.endNodeId?'end':null;
- return {subtype,endType:upper(c.normalized?.endType??raw.ENDTYPE),flangeFace,faceRole:flangeFace?role:null};
+ return {subtype,endType:upper(c.normalized?.endType??raw.ENDTYPE),flangeFace,faceRole:flangeFace?role:null,matingBasis:flangeFace?'source':null};
 }
 
 /** Short source ports should not visually cover their physical component.

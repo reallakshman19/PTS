@@ -1,3 +1,4 @@
+import {isoFlangeMatingFace} from '../../../src/iso3d/isoFlangeFace.js';
 const ink = 'var(--iso-symbol-ink, #f1f5f9)';
 const bg = 'var(--canvas-bg)';
 const f = n => n.toFixed(1);
@@ -48,12 +49,12 @@ export function isoInlineMarkSvg(seg, a, b, pipeWidth, color, projectedUp = [0,-
     const connection = String(seg.meta?.endType ?? seg.meta?.component?.endType ?? sourceGraphic?.endType ?? '').toUpperCase();
     const flanged = /FLANG|^(RF|FF|RTJ|FLG)$/.test(connection) || /FLANG/.test(subtype);
     body = valveMark(subtype,half,h,color,flanged ? plate(-half)+plate(half) : '');
-    if(!seg.meta?.endType&&!seg.meta?.component?.endType&&sourceGraphic?.endType)data=` data-iso-valve-end-source="${flanged?'flanged':'other'}"`;
+    if(sourceGraphic?.endType&&connection===String(sourceGraphic.endType).toUpperCase())data=` data-iso-valve-end-source="${flanged?'flanged':'other'}"`;
   }
   if (kind === 'flange') {
     const blind = subtype.includes('BLIND') || terminal.includes('BLIND');
     const pair=/PAIR|DOUBLE[_ -]?FLANGE/.test(subtype),wn=/^(WN|WELD[_ -]?NECK)$/.test(subtype);
-    const faceAt=sourceGraphic?.flangeFace??null;
+    const faceAt=sourceGraphic?.flangeFace??(seg.meta?.flangeMatingBasis==='valveFace'?isoFlangeMatingFace(seg)?.face:null)??null;
     data = ` data-iso-flange-symbol="${blind ? 'blind' : pair?'paired':wn?'single-wn':'single'}"${!blind&&!pair?` data-iso-flange-face="${faceAt??'unset'}"`:''}`;
     const face = Math.min(5,half*.32), gap = Math.min(2,half*.16), throat = h*.4;
     const hub = `<path d="M${-half} ${-throat}L${-gap-face} ${-h}H${-gap}V${h}H${-gap-face}L${-half} ${throat}Z" fill="${bg}"/>

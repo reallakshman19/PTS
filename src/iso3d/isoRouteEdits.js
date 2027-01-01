@@ -57,7 +57,7 @@ export function isoStraightSpan(doc, segmentId) {
 export function isoComponentSection(seg, type) {
   const meta = { ...seg.meta };
   for (const key of ['catalogRowId','catalogFittingBasis','subtype','endType','facing','nps','massKg','weightKg','massKgPerM',
-    'massSource','massBasis','faceToFaceMm','flangeOdMm','outletOdMm','outletWallMm','component','terminalKind','rigid','customRigidName']) delete meta[key];
+    'massSource','massBasis','faceToFaceMm','flangeOdMm','outletOdMm','outletWallMm','flangeMatingNodeId','flangeMatingBasis','component','terminalKind','rigid','customRigidName']) delete meta[key];
   if (meta.sectionBasis === 'catalogue') meta.sectionBasis = 'inherited';
   return { ...seg, type, meta };
 }

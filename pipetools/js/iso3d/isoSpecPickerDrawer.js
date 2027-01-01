@@ -54,7 +54,7 @@ export function renderIsoSpecDrawerHtml(iso) {
   </div>`;
   const m = basis.meta ?? {};
   const graphic=isoSourceGraphic(iso.doc,basis);
-  const symbolDetail=seg.type==='FLANGE'?[m.subtype||graphic?.subtype||'Subtype unset',graphic?.flangeFace?`Source mating face: ${graphic.flangeFace} (${graphic.faceRole})`:'Mating face unset'].join(' · ')
+  const symbolDetail=seg.type==='FLANGE'?[m.subtype||graphic?.subtype||'Subtype unset',graphic?.flangeFace?`${graphic.matingBasis==='valveFace'?'Mating face':'Source mating face'}: ${graphic.flangeFace} (${graphic.faceRole})`:'Mating face unset'].join(' · ')
     :seg.type==='VALVE'?[m.subtype||graphic?.subtype||'Subtype unset',m.endType||m.component?.endType||graphic?.endType||'End type unset'].filter(Boolean).join(' · ')
     :seg.type==='REDUCER'?[m.subtype||'Subtype unset',m.outletOdMm>0?`Outlet OD ${m.outletOdMm} mm`:'Outlet OD unset',String(m.subtype??'').toUpperCase().includes('ECCENTRIC')?`Flat side: ${m.eccentricFlatSide??'unset'}`:null].filter(Boolean).join(' · '):'';
 

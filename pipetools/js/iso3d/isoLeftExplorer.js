@@ -17,7 +17,10 @@ export function isoExplorerRecords(doc,up='Z') {
   const graphic=isoSourceGraphic(doc,s),subtype=s.meta?.subtype??s.meta?.component?.subtype??graphic?.subtype,schedule=s.meta?.schedule??s.schedule;
   const title=`${s.id} · ${s.meta?.designation??s.type}${kind==='fittings'&&subtype?` · ${subtype}`:''}`;
   const end=graphic?.flangeFace?` · Face ${graphic.flangeFace}`:graphic?.endType?` · ${graphic.endType}`:'';
-  const detail=`${fmt(s.diameter)} × ${fmt(s.thickness)} mm${schedule?` · Sch ${schedule}`:''} · ${fmt(len)} mm${s.meta?.arc||s.type!=='PIPE'?' chord':''}${end}`;
+  const arc=s.meta?.arc,r=s.meta?.bendRadiusMm,sweep=arc?.sweepRad;
+  const centerline=arc&&Number.isFinite(r)&&r>0&&Number.isFinite(sweep)&&sweep!==0?r*Math.abs(sweep):null;
+  const lengthDetail=arc?`${Number.isFinite(centerline)?`${fmt(centerline)} mm centerline`:'Centerline unset'} · ${fmt(len)} mm chord`:`${fmt(len)} mm${s.type!=='PIPE'?' chord':''}`;
+  const detail=`${fmt(s.diameter)} × ${fmt(s.thickness)} mm${schedule?` · Sch ${schedule}`:''} · ${lengthDetail}${end}`;
   rows[kind].push({id:s.id,kind:'segment',title,detail,search:`${title} ${detail} ${s.meta?.nps??''} ${s.material??''} ${s.meta?.lineNo??''} ${s.meta?.catalogRowId??''} ${s.meta?.sourceComponentId??''}`.toLowerCase()});
  }
  for(const n of doc.nodes){
