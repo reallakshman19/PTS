@@ -172,3 +172,30 @@ test('IR06 native repeated opens preserve separate current and archived source o
  assert.equal(b.sourceMap.nodes[0].x,0);assert.equal(b.nodes[0].x,0);
  assert.equal(a.sourceMap.nodes[0].x,15);assert.equal(a.nodes[0].x,-25);
 });
+
+test('IR06B large XML attributes retain exact escaping across chunk boundaries',()=>{
+ const limit=256*1024, prefix=JSON.stringify({archive:''}).indexOf('""')+1;
+ const values=[`&"'<>&amp;&quot;&apos;&lt;&gt;`, 'a'.repeat(limit-50)+'&"<😀>',
+  'a'.repeat(limit)+'<&amp;😀>', 'a'.repeat(limit-prefix-1)+'😀&',
+  ('a&"\u2019<😀>').repeat(limit), '</Adapter><Item data="&quot;" />', ''];
+ const entities={'&':'&amp;','"':'&quot;',"'":'&apos;','<':'&lt;','>':'&gt;'};
+ for(const archive of values){
+  const graph=source();graph.adapter={archive};
+  const expected=JSON.stringify(graph.adapter).replace(/[&"'<>]/g,char=>entities[char]);
+  const xml=serializeIsoUxmlGraph(graph);
+  assert.equal(xml.split('\n').find(line=>line.startsWith('  <Adapter data=')),`  <Adapter data="${expected}" />`);
+  assert.equal(parseIsoUxmlGraph(xml).adapter.archive,archive);
+ }
+});
+
+test('IR06B large opaque source field remains exact after a scoped native edit and reopen',()=>{
+ const graph=source(),opaque=('A&"<😀>\u2019').repeat(50000);
+ graph.components[0].rawAttributes['IR06B-OPAQUE']=opaque;
+ const doc=fromIsoUxmlXml(serializeIsoUxmlGraph(graph));
+ const original=doc.nodes[0].x;doc.nodes[0].x=original-250;
+ const reopened=native(doc);
+ assert.equal(reopened.nodes[0].x,original-250);
+ assert.equal(reopened.sourceMap.nodes[0].x,original);
+ assert.equal(reopened.sourceMap.graph.components[0].rawAttributes['IR06B-OPAQUE'],opaque);
+ for(const key of keys)assert.deepEqual(reopened.sourceMap.graph[key],graph[key]);
+});

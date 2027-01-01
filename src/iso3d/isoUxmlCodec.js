@@ -17,8 +17,18 @@ const SECTIONS = [
   ['rayEvidence', 'RayEvidence'], ['lossContract', 'LossContract'], ['diagnostics', 'Diagnostics'],
 ];
 
-const escXml = (v) => String(v ?? '')
+const escXmlChunk = text => text
   .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&apos;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escXml = v => {
+  const text = String(v ?? ''), chunkSize = 256 * 1024;
+  if (text.length <= chunkSize) return escXmlChunk(text);
+  // Bound the temporary replacement strings for an archived source graph.
+  // Escaping is per character; rejoining slices preserves exact XML bytes.
+  const chunks = [];
+  for (let i=0; i<text.length; i+=chunkSize)
+    chunks.push(escXmlChunk(text.slice(i,i+chunkSize)));
+  return chunks.join('');
+};
 
 function cleanJson(value, path = 'iso') {
   if (value === undefined) return undefined;
