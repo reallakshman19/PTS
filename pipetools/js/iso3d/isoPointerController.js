@@ -2,8 +2,11 @@ import { normalizeIsoGestureSettings } from './isoGestureSettings.js';
 import { screenDeltaToWorldAxis } from '../../../src/iso3d/isoCamera.js';
 import { canDragDrawNode } from '../../../src/iso3d/isoEditGuard.js';
 import { bindIsoDesktopActions } from './isoDesktopActions.js';
-import { hitAtCanvasEvent, viewDims } from './isoCanvasHit.js';
-import { isoCtrlDragNode } from './isoCanvasGestureActions.js';
+import { hitAtCanvasEvent, viewDims, clientToViewCoords } from './isoCanvasHit.js';
+import { isoCanvasSelection, isoCtrlDragNode } from './isoCanvasGestureActions.js';
+
+import { previewIsoExplicitTie } from './isoExplicitTie.js';
+import { resolveIsoPlaneDrag } from './isoPlaneDrag.js';
 
 const DOUBLE_TAP_PX = 18;
 const hitKey = hit => `${hit.kind}:${hit.seg?.id ?? hit.node?.id ?? ''}:${hit.role ?? ''}`;
@@ -85,7 +88,7 @@ export function bindIsoPointerController(host, getCtx, handlers) {
       clearTap();
       capture.held = true;
       heldPosition = { x:capture.x, y:capture.y };
-      handlers.onContext(hit);
+      handlers.onContext(hit,{x:capture.x,y:capture.y});
     }, settings.holdMs);
     if (!nav) host.focus({ preventScroll:true });
   });
@@ -123,6 +126,16 @@ export function bindIsoPointerController(host, getCtx, handlers) {
       }
       const node = pointer.routeNode ?? pointer.hit.node;
       const from = [node.x,node.y,node.z];
+      if(pointer.mode==='extend'&&iso.tieExisting&&iso.toolMode==='DRAW'&&iso.drawType==='PIPE'){
+        const result=iso.overlay.nts?{ok:false,error:'Turn off NTS before tying endpoints.'}:previewIsoExplicitTie(iso.doc,proj,node,clientToViewCoords(svg,proj,event.clientX,event.clientY),iso.lockedAxis,pointer.type==='touch',iso.draftPlane??'3D',iso.draftElevationMm??0);
+        pointer.preview=handlers.onDragPreview({kind:'extend',tie:true,fromNodeId:node.id,from,to:from,axis:snap?.axis??iso.lockedAxis,lengthMm:0,...result});
+        return;
+      }
+      if(pointer.mode==='extend'&&iso.draftPlane&&iso.draftPlane!=='3D'){
+        const planned=resolveIsoPlaneDrag(dx*scale,dy*scale,pointer.camera,options,{from,plane:iso.draftPlane,elevationMm:iso.draftElevationMm??0});
+        if(planned.error){pointer.preview=handlers.onDragPreview({kind:'extend',planeError:true,error:planned.error,fromNodeId:node.id,from,to:from,axis:iso.lockedAxis,lengthMm:0});return;}
+        snap=planned.snap;
+      }
       const preview = snap && { kind:pointer.mode, continuous:Boolean(pointer.routeNode) || pointer.hit.kind==='extend', fromNodeId:node.id, from, to:from.map((v,i) => v+snap.delta3d[i]), axis:snap.axis, lengthMm:snap.lengthMm };
       pointer.preview = handlers.onDragPreview(preview);
       return;
@@ -139,10 +152,21 @@ export function bindIsoPointerController(host, getCtx, handlers) {
     clearHold();
     const current = pointer;
     pointer = null;
-    if (current.held || current.nav) return;
-    const { iso } = getCtx();
+    if (current.held) return;
+    if (current.nav) {
+      // Chromium may fire contextmenu on right button DOWN. Make the user
+      // decision only on release, after the drag threshold is known.
+      if(current.button===2&&!current.moved)handlers.onContext(current.hit,{x:event.clientX,y:event.clientY});
+      return;
+    }
+    const { iso,proj } = getCtx();
     if (current.moved) {
       if (current.preview && iso.editMode && iso.doc.nodes === current.nodes && iso.doc.segments === current.segments) {
+        if(current.preview.tie&&current.preview.ok){
+          const svg=host.querySelector('#iso3d-svg'),node=current.routeNode??current.hit.node;
+          const release=previewIsoExplicitTie(iso.doc,proj,node,clientToViewCoords(svg,proj,event.clientX,event.clientY),iso.lockedAxis,current.type==='touch',iso.draftPlane??'3D',iso.draftElevationMm??0);
+          if(!release.ok||release.connectToNodeId!==current.preview.connectToNodeId)current.preview={...current.preview,ok:false,error:'Tie target changed before release; try again.'};
+        }
         handlers.onCommitDrag(current.preview);
       } else handlers.onDragPreview(null);
       return;
@@ -175,7 +199,10 @@ export function bindIsoPointerController(host, getCtx, handlers) {
 
   host.addEventListener('pointercancel', cancel);
   host.addEventListener('lostpointercapture', event => { if (pointers.has(event.pointerId)) cancel(); });
-  host.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(); });
+  host.addEventListener('keydown', event => {
+    if (event.key === 'Escape') cancel();
+    if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'){event.preventDefault();clearTap();const r=host.getBoundingClientRect();handlers.onContext(isoCanvasSelection(getCtx().iso),{x:r.left+r.width/2,y:r.top+r.height/2});}
+  });
   host.addEventListener('focusout', event => { if (!host.contains(event.relatedTarget)) cancel(); });
-  bindIsoDesktopActions(host, getCtx, { ...handlers, onContext:hit => { clearTap(); handlers.onContext(hit); } });
+  bindIsoDesktopActions(host, getCtx, { ...handlers, onContext:(hit,point) => { clearTap(); handlers.onContext(hit,point); } });
 }

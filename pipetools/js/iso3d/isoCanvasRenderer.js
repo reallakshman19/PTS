@@ -10,6 +10,7 @@ import { missingIsoElbowAngle } from '../../../src/iso3d/isoTopology.js';
 import { isoCornerStatus } from '../../../src/iso3d/isoCornerReview.js';
 import { isoDeflectionScaleLabel, renderIsoOverlayDefs, renderIsoResultsOverlaySvgs } from './isoOverlaySvg.js';
 import { junctionSymbolSvg, segmentBodyAndGlyphSvg, renderIsoNodeSupportGlyph } from './isoSymbols.js';
+import { isoSourceGraphic,isoCompactImportedPort } from './isoSourceGraphic.js';
 import { renderIsoCanvasLabels } from './isoCanvasLabels.js';
 import { isoReviewTrueScale, renderIsoReviewCanvas, renderIsoReviewDeformation, showIsoReviewLayout } from './isoReviewCanvas.js';
 import { isoLabelFields, isoNodeLabel, isoPieceLabel } from './isoLabelOptions.js';
@@ -187,7 +188,7 @@ export function renderIsoCanvasSvg(svgHost, isoState, options={}) {
     if(skipPipe)culledPipes++;
     else segDrawables.push({
       depth: (a.depth + b.depth) / 2,
-      svg: `<g class="iso-seg ${isSel ? 'is-selected' : ''}" data-seg-id="${esc(seg.id)}" data-iso-hit="segment" data-iso-hit-id="${esc(seg.id)}">${segmentBodyAndGlyphSvg(seg, a, b, widthPx, color, { isSelected: isSel, selectionColor: selCol, hasSpecs, isNts: nts, rn1, rn2, projectPt })}</g>`,
+      svg: `<g class="iso-seg ${isSel ? 'is-selected' : ''}" data-seg-id="${esc(seg.id)}" data-iso-hit="segment" data-iso-hit-id="${esc(seg.id)}">${segmentBodyAndGlyphSvg(seg, a, b, widthPx, color, { isSelected: isSel, selectionColor: selCol, hasSpecs, isNts: nts, rn1, rn2, projectPt, sourceGraphic:isoSourceGraphic(doc,seg) })}</g>`,
     });
     const label=isoPieceLabel(seg,length,labelFields);
     const center=line?.[Math.floor(line.length/2)]??{x:(a.x+b.x)/2,y:(a.y+b.y)/2};
@@ -217,6 +218,7 @@ export function renderIsoCanvasSvg(svgHost, isoState, options={}) {
       const rPt = isWeldPort ? 3.8 : (active ? 7 : 5.5);
       const support = isoSupportPresentation(n, up);
       const supported = support.kind !== 'FREE';
+      const compactPort=!supported&&!active&&!selected&&isoCompactImportedPort(n,inc,nodeProj);
       if (supported) supportBoxes.push({left:p.x-24,right:p.x+24,top:p.y-24,bottom:p.y+24});
       const bend=missingIsoElbowAngle(realMap.get(n.id),inc,realMap);
       const kept=bend!==null && isoCornerStatus(realMap.get(n.id),inc,realMap)==='kept';
@@ -232,7 +234,8 @@ export function renderIsoCanvasSvg(svgHost, isoState, options={}) {
         ${bend===null||kept?'':`<circle data-iso-missing-elbow="${esc(n.id)}" cx="${p.x}" cy="${p.y}" r="${rPt+4}" fill="none" stroke="var(--iso-warn)" stroke-width="2" stroke-dasharray="3 2"><title>Missing elbow at ${esc(n.id)} · ${bend}° pipe turn</title></circle>`}
         ${selected ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rPt + 4}" fill="none" stroke="${selCol}" stroke-width="2.4" stroke-opacity="0.9"/>` : ''}
         ${renderIsoNodeSupportGlyph(isoState,n,p,supportBasis,up,support,selected)}
-        <circle data-iso-hit="node" data-iso-hit-id="${esc(n.id)}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${supported ? Math.min(rPt, 4) : rPt}" fill="${supported?support.color:selected ? selCol : active ? '#38bdf8' : '#cbd5e1'}" stroke="#0f172a" stroke-width="1.8"/>
+        ${compactPort?`<circle data-iso-hit="node" data-iso-hit-id="${esc(n.id)}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rPt}" fill="transparent" stroke="none" pointer-events="all"/><circle data-iso-source-port-compact cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.6" fill="#cbd5e1" stroke="#0f172a" stroke-width="1" pointer-events="none"/>`:
+        `<circle data-iso-hit="node" data-iso-hit-id="${esc(n.id)}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${supported ? Math.min(rPt, 4) : rPt}" fill="${supported?support.color:selected ? selCol : active ? '#38bdf8' : '#cbd5e1'}" stroke="#0f172a" stroke-width="1.8"/>`}
       </g>`;
     }).join('');
   const fittingPoints=[];

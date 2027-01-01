@@ -1,5 +1,8 @@
 /** Canvas ResizeObserver, rAF-coalesced redraw & Edit-Mode-guarded gesture callbacks for 3D Iso Draw. */
 
+import { planIsoExplicitTie } from './isoExplicitTie.js';
+import {bindIsoPaletteDrop} from './isoPaletteDrag.js';
+import { isoDragPlaneError } from './isoPlaneDrag.js';
 import { extricateRouteFromNode } from '../../../src/iso3d/isoRouteModel.js';
 import { assertIsoEditMode } from '../../../src/iso3d/isoEditGuard.js';
 import { planIsoNodeMove } from '../../../src/iso3d/isoGestureEdits.js';
@@ -67,6 +70,7 @@ export function bindIsoCanvasStage(canvasHost, state, onMutate, rerender) {
     dispatch({kind:'support',node},'inspectSupport');
     canvasHost.focus({preventScroll:true});
   });
+  bindIsoPaletteDrop(canvasHost,state,rerender);
   bindIsoBubbleActions(canvasHost,state,onMutate,rerender,()=>getIsoCanvasViewport(canvasHost));
   bindIsoSplitHud(canvasHost,state,onMutate,rerender,()=>scheduleIsoCanvasRedraw(canvasHost,()=>state.iso3d));
   bindIsoPointerController(canvasHost, () => ({ iso: state.iso3d, proj: canvasHost._isoProj }), {
@@ -100,6 +104,19 @@ export function bindIsoCanvasStage(canvasHost, state, onMutate, rerender) {
       const g = assertIsoEditMode(state.iso3d, 'drag-draw pipe');
       if (!g.ok) { state.iso3d = { ...state.iso3d, dragPreview: null, errorBanner: g.error }; return rerender(); }
       const iso = state.iso3d;
+      if(preview.tie){
+        const result=planIsoExplicitTie(iso.doc,preview.fromNodeId,preview.connectToNodeId,iso.lockedAxis,iso.draftPlane??'3D',iso.draftElevationMm??0);
+        if(!preview.ok||!result.ok||!iso.tieExisting||iso.overlay.nts||iso.toolMode!=='DRAW'||iso.drawType!=='PIPE'){
+          state.iso3d={...iso,dragPreview:null,errorBanner:preview.error??result.error??'Tie context changed.'};return rerender();
+        }
+        try{
+          const next=extricateRouteFromNode(iso.doc,{...result,type:'PIPE'});
+          state.iso3d={...iso,tieExisting:false,dragPreview:null};
+          return onMutate(next,`Tied ${result.fromNodeId} to existing ${result.connectToNodeId} · ${result.lengthMm} mm; check fitting continuity`,{addedComponent:true});
+        }catch(err){state.iso3d={...iso,dragPreview:null,errorBanner:err.message};return rerender();}
+      }
+      const planeError=preview.error??isoDragPlaneError(preview.from,preview.axis,iso.draftPlane??'3D',iso.draftElevationMm??0);
+      if(planeError){state.iso3d={...iso,dragPreview:null,errorBanner:planeError};return rerender();}
       const type = preview.continuous ? 'PIPE' : isoBottomTarget(iso).tool;
       if (beginIsoRouteComponent(state, { nodeId:preview.fromNodeId, axis:preview.axis, length:preview.lengthMm, type }, rerender)) return;
       try {
@@ -140,7 +157,7 @@ export function bindIsoCanvasStage(canvasHost, state, onMutate, rerender) {
       dispatch(hit,action);
     },
     onDouble: hit => dispatch(hit,secondaryIsoAction(state.iso3d,hit)),
-    onContext: hit => { if (!currentIsoProcessPick(state.iso3d)) dispatch(hit,'context'); },
+    onContext: (hit,point) => { if (!currentIsoProcessPick(state.iso3d)) {canvasHost._isoContextAnchor=point;dispatch(hit,'context');} },
   });
 
   canvasHost._isoDisposeNavigationKeys=bindIsoNavigationKeys(canvasHost,state,rerender);

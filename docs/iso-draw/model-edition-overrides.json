@@ -5,8 +5,26 @@
     {
       "path": "pipetools/js/iso3d/ui.js",
       "sharedSha256": "b45675bafcf73e193bd2becd65e9f6175ed0335a2fe3b4c6b630d1cd8bf90135",
-      "modelOnlySha256": "547ecde56d3815fd204c56a172f241f2de952c4c22831a1228d477e5b88a89b1",
-      "reason": "Remove analysis dispatch, result panels and workers from the PipeTools modelling edition; retained shared canvas and catalogue modules remain byte-identical."
+      "modelOnlySha256": "0ac702b592a80c2e6b5362c9b6e3ce104b676b07e58c3bb99b69030177d0aa06",
+      "reason": "Model-only rendering plus professional property explorer and cursor context menu; all solver and result dispatch remains excluded."
+    },
+    {
+      "path": "pipetools/js/iso3d/isoCanvasHandlers.js",
+      "sharedSha256": "fe913acb5b00720a92194b2eabd4c26ef9bc18547dee9c2ffee1f6b6666bdad8",
+      "modelOnlySha256": "e71e18b4a23b37ffa0d3a1e039e686955517847f5366a8b07b9025a86598c970",
+      "reason": "PTS-only pointer context and explicit user-armed tie to existing native node ID; preserved selection/culling and guarded authoring; Simplified Analysis unchanged. Explicit active plane constrains native route-drag without changing 3D default. Palette drag initiates native preview only."
+    },
+    {
+      "path": "pipetools/js/iso3d/isoSpecPickerDrawer.js",
+      "sharedSha256": "4fedcf2df38ec80309e3f9fdd460a72de72862170b865f00e26cc940b51402ec",
+      "modelOnlySha256": "e66fe186084c3584129d3c92356fbf8a5f019413c02c2e75c7a62127c4b361af",
+      "reason": "PTS-only visual Waterfall section grouping and line/section/material/catalogue structure; unchanged native field identifiers, catalogue filtering, immutable data and binding. Read-only graphic subtype and source face/end information; distinguish valve-mated native faces from original source faces."
+    },
+    {
+      "path": "pipetools/js/iso3d/isoCanvasRenderer.js",
+      "sharedSha256": "952e7adf535bd74169f73cb1490c57aef23a25f9c2d78c28642e0c6579b4bb02",
+      "modelOnlySha256": "0ffb96babf53eaaa5bf73f258d0668d725893b4a9269e0ff4c17b584f475745f",
+      "reason": "PTS-only read-only native source graphic evidence; passes original component and anchor identity to symbol renderer without changing physical geometry or export custody. Other shared core hashes remain pinned. Compact short imported fitting-port glyph only; native hit radius retained."
     }
   ]
 }

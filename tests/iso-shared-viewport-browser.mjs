@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {matchIsoProjection} from './iso-paired-viewport-ready.mjs';
 const n=Number(process.env.ISO_VIEWPORT_MEMBERS??2400),out=resolve(process.env.ISO_STAGE_EVIDENCE??'iso-viewport-evidence');
 if(!process.env.ISO_STAGE_URL&&!process.env.ISO_VIEWPORT_PAIR_URL)throw Error('Set packaged ISO_STAGE_URL or paired ISO_VIEWPORT_PAIR_URL');
 await mkdir(out,{recursive:true});
@@ -17,6 +18,7 @@ const file=out+'/fixture.json';
 await writeFile(file,JSON.stringify({schema:'pipetools-iso3d-project/v1',doc,drawingUpAxis:'Z',solverMode:'AUTO'}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
 const results={},pages={},svg={},errors=[];
+let frozenBlankView=null;
 try{
 const sides=process.env.ISO_STAGE_URL?['candidate']:['baseline','candidate'];
 for(const side of sides){
@@ -27,7 +29,10 @@ for(const side of sides){
  p.on('pageerror',e=>errors.push(side+':'+e.message));await p.goto(process.env.ISO_STAGE_URL??process.env.ISO_VIEWPORT_PAIR_URL+'/'+side+'/pipetools/?fresh=1',{waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>document.querySelectorAll('#table-frame tr[data-row-id]').length>0,null,{timeout:60000});
  await p.locator('[data-module="3D Iso Draw"]').click();
- await p.locator('#iso3d-svg').waitFor();const ch=p.waitForEvent('filechooser');
+ await p.locator('#iso3d-svg').waitFor();
+ if(side==='baseline')frozenBlankView=await matchIsoProjection(p,null);
+ else if(frozenBlankView)await matchIsoProjection(p,frozenBlankView);
+ const ch=p.waitForEvent('filechooser');
  await p.locator('[data-iso-action="import-uxml"]').first().click();await (await ch).setFiles(file);
  await p.waitForFunction(n=>document.querySelector('#iso3d-canvas-host')._isoProj?.segProj.length===n,n,{timeout:120000});
  // The frozen preimage replaces its entire HUD when the imported model's material

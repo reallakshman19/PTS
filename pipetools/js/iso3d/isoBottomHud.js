@@ -115,6 +115,8 @@ export function updateIsoHudDrag(hud, iso, preview) {
   readout.hidden=!preview;
   if (!preview) return;
   readout.dataset.blocked=String(Boolean(preview.error));
+  if(preview.planeError){readout.textContent=preview.error;return;}
+  if(preview.tie){readout.textContent=preview.ok?`TIE ${preview.fromNodeId} → ${preview.connectToNodeId} · ${preview.lengthMm} mm · release to connect`:preview.error;return;}
   readout.textContent=`${preview.kind==='move'?'Move':'Route from'} ${preview.fromNodeId} · ${drawingDirection(preview.axis,iso.drawingUpAxis)} · ${preview.lengthMm} mm${preview.error?` · ${preview.error}`:''}`;
 }
 

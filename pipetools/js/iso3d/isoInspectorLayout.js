@@ -27,13 +27,12 @@ export function isoInspectorShellHtml() {
 }
 
 export function renderIsoInspectorTabs(drawer, pieceId, issueCount) {
-  const properties = `Properties${pieceId ? ` (${esc(pieceId)})` : ''}`;
-  return `<button type="button" class="iso-dtab ${drawer === 'spec' ? 'active' : ''}" data-iso-open="spec" aria-label="${properties}"><span class="iso-dtab-wide">${properties}</span><span class="iso-dtab-short">Spec</span></button>
-    <button type="button" class="iso-dtab ${drawer === 'edit' ? 'active' : ''} ${issueCount ? 'is-warn' : ''}" data-iso-open="edit">Edit${issueCount ? ` (${issueCount}!)` : ''}</button>
-    <button type="button" class="iso-dtab ${drawer === 'process' ? 'active' : ''}" data-iso-open="process">Process</button>
-    <button type="button" class="iso-dtab ${drawer === 'support' ? 'active' : ''}" data-iso-open="support" aria-label="Supports"><span class="iso-dtab-wide">Supports</span><span class="iso-dtab-short">Support</span></button>
-    <button type="button" class="iso-dtab ${drawer === 'review' ? 'active' : ''}" data-iso-open="review">Review</button>
-    <button type="button" class="iso-dtab ${drawer === 'settings' ? 'active' : ''}" data-iso-open="settings">Settings</button>`;
+  const selected = pieceId ? ` (${esc(pieceId)})` : '';
+  const properties = `Properties${selected}`;
+  const tab=(key,label,short,aria=label,warn=false)=>`<button type="button" class="iso-dtab ${drawer===key?'active':''}${warn?' is-warn':''}" data-iso-open="${key}" aria-label="${aria}" title="${aria}"><span class="iso-dtab-wide">${label}</span><span class="iso-dtab-short">${short}</span></button>`;
+  // The primary CAD views match CFDEI's Waterfall / Geometry / Check;
+  // the existing process and restraint forms keep their independent bindings.
+  return `${tab('spec',`Waterfall Properties${selected}`,`Spec${selected}`,properties)}${tab('edit','Geometry / Jog','Edit','Edit geometry',Boolean(issueCount))}${tab('review',`Check${issueCount?` (${issueCount}!)`:''}`,'Check','Review')}${tab('process','Process','Process')}${tab('support','Supports','Support')}${tab('settings','Settings','Settings')}`;
 }
 
 export function bindPointerDrag(control,begin,update,captureTarget=control) {

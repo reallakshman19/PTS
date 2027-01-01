@@ -3,6 +3,7 @@ import {chromium} from 'playwright';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {startStaticServer,selectBrowserModule} from './browserHarness.mjs';
+import {revealIsoControl} from './iso-hud-browser-controls.mjs';
 import {fromIsoUxmlXml,parseIsoUxmlGraph} from '../src/iso3d/isoUxmlCodec.js';
 const out=resolve(process.env.ISO_STAGE_EVIDENCE??'iso-model-only-evidence');await mkdir(out,{recursive:true});
 const site=await startStaticServer(resolve(process.env.PIPESPEC_SITE_ROOT??'_site'));
@@ -19,7 +20,7 @@ async function author(viewport){
  const ctx=await browser.newContext({viewport,acceptDownloads:true});const p=await ctx.newPage();p.setDefaultTimeout(60000);
  const req=[],errors=[],workers=[],failed=[];p.on('request',r=>req.push(r.url()));p.on('pageerror',e=>errors.push(e.message));p.on('worker',w=>workers.push(w.url()));p.on('response',r=>{if(r.status()>=400&&r.url().startsWith('http://127.0.0.1:'))failed.push([r.status(),r.url()]);});p.on('dialog',d=>d.accept());
  const l=s=>p.locator(s).first(),fill=async(k,v)=>l('[data-proc="'+k+'"]').fill(String(v));
- const save=async(selector,name)=>{const d=p.waitForEvent('download');await l(selector).click();await (await d).saveAs(out+'/'+name);return readFile(out+'/'+name,'utf8');};
+ const save=async(selector,name)=>{const d=p.waitForEvent('download');await (await revealIsoControl(l(selector))).click();await (await d).saveAs(out+'/'+name);return readFile(out+'/'+name,'utf8');};
  const tag=String(viewport.width);
  try{
   await p.goto('http://127.0.0.1:'+site.port+'/pipetools/',{waitUntil:'domcontentloaded'});

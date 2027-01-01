@@ -17,7 +17,7 @@ export function chooseIsoDrawTool(iso,tool,nodeId) {
   const node = id && iso.doc.nodes.find(n=>n.id===id);
   const next = node ? selectIsoCanvasTarget(iso,{kind:'node',node}) : clearIsoCanvasAction(iso);
   const route = tool === 'PIPE';
-  const armed = { ...next, toolMode:route ? 'DRAW' : 'FITTING', drawType:tool, drawToolArmed:true, errorBanner:null, infoBanner:null,
+  const armed = { ...next, toolMode:route ? 'DRAW' : 'FITTING', drawType:tool, tieExisting:route&&Boolean(iso.tieExisting), drawToolArmed:true, errorBanner:null, infoBanner:null,
     extendNodeId:route ? node?.id ?? iso.doc.activeNodeId : null };
   return route ? { ...armed, dragPreview:previewRangeInput(armed) } : armed;
 }

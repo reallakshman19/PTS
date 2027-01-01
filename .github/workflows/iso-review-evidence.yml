@@ -1,0 +1,113 @@
+name: ISO independent corrective evidence (no deploy)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/iso-review-evidence.yml'
+      - 'tests/iso-review-pdf-ui-browser.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pointer-pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [A, B]
+        members: [1000, 10000, 50000]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact candidate and reference source
+        shell: bash
+        run: |
+          if [ "${{ matrix.pair }}" = A ]; then
+            C=e2995738ff107d287a5590f3499e68952311c63c
+            R=bc6671e751f588df62579bf003b78375bc2d2248
+          else
+            C=10399bc89c71f0e87f1e66a8273486767dc20e81
+            R=e2995738ff107d287a5590f3499e68952311c63c
+          fi
+          for sha in "$C" "$R"; do git fetch --depth=1 origin "$sha"; done
+          git worktree add --detach /tmp/iso-candidate "$C"
+          git worktree add --detach /tmp/iso-reference "$R"
+          mkdir -p review-evidence
+          (cd /tmp/iso-candidate && git rev-parse HEAD && npm run pages:build) | tee review-evidence/candidate-build.log
+          (cd /tmp/iso-reference && git rev-parse HEAD && npm run pages:build) | tee review-evidence/reference-build.log
+          printf 'Candidate=%s\nReference=%s\n' "$C" "$R" > review-evidence/source-heads.txt
+      - name: Install browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install chromium
+      - name: Paired actual pointer selection and complete file downloads
+        env:
+          PIPESPEC_SITE_ROOT: /tmp/iso-candidate/_site
+          ISO_SCALE_BASELINE_ROOT: /tmp/iso-reference/_site
+          ISO_SCALE_N: ${{ matrix.members }}
+          ISO_STAGE_EVIDENCE: review-evidence/scale
+        run: node tests/iso-large-model-browser.mjs
+      - name: Separate diagnostic CPU profile (not comparable timing)
+        if: ${{ success() && matrix.pair == 'B' && matrix.members == 10000 }}
+        env:
+          PIPESPEC_SITE_ROOT: /tmp/iso-candidate/_site
+          ISO_SCALE_N: '10000'
+          ISO_SCALE_CPU_PROFILE: '1'
+          ISO_STAGE_EVIDENCE: review-evidence/diagnostic-profile
+        run: node tests/iso-large-model-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso-review-pointer-${{ matrix.pair }}-${{ matrix.members }}
+          path: review-evidence/
+          if-no-files-found: warn
+  pdf-and-layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [A, B]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact candidate source
+        run: |
+          if [ "${{ matrix.side }}" = A ]; then
+            SHA=e2995738ff107d287a5590f3499e68952311c63c
+          else
+            SHA=10399bc89c71f0e87f1e66a8273486767dc20e81
+          fi
+          git fetch --depth=1 origin "$SHA"
+          git worktree add --detach /tmp/iso-review "$SHA"
+          mkdir -p review-evidence
+          (cd /tmp/iso-review && git rev-parse HEAD && npm run pages:build) | tee review-evidence/build.log
+      - name: Install browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install chromium
+      - name: Actual PDF download and four viewport audit
+        env:
+          PIPESPEC_SITE_ROOT: /tmp/iso-review/_site
+          ISO_STAGE_EVIDENCE: review-evidence/ui
+        run: node tests/iso-review-pdf-ui-browser.mjs
+      - name: Install PDF inspection tools
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Inspect actual PDF if downloaded
+        if: always()
+        run: |
+          if [ -f review-evidence/ui/isometric.pdf ]; then
+            pdfinfo review-evidence/ui/isometric.pdf > review-evidence/pdfinfo.txt
+            pdftotext -layout review-evidence/ui/isometric.pdf review-evidence/pdftext.txt
+            pdftoppm -f 1 -l 1 -r 100 -png review-evidence/ui/isometric.pdf review-evidence/pdf-page
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso-review-pdf-ui-${{ matrix.side }}
+          path: review-evidence/
+          if-no-files-found: warn

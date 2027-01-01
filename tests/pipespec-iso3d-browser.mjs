@@ -94,7 +94,7 @@ export async function runIso3dBrowserReview(browser, origin, out) {
       assert.equal(await page.locator('[data-iso-strip] .iso-strip-row').count(), 1, 'Expected merged 1-row top strip');
       if (width === 1440) {
         const eb = await bbox(page.locator('[data-iso-strip] [data-iso-toggle-edit-mode]'));
-        const cb = await bbox(page.locator('[data-iso-action="sample"]'));
+        const cb = await bbox(page.locator('[data-iso-file-menu] summary'));
         assert.ok(Math.abs(eb.y - cb.y) < 6, `Desktop top strip must fit on single row (editY=${eb.y}, clearY=${cb.y})`);
       }
       assert.equal(await page.locator('[data-iso-strip] [data-iso-toggle-edit-mode]').getAttribute('aria-pressed'), 'false');

@@ -23,7 +23,7 @@ export function renderIso3dStrip(host, state, actions) {
     const base=patch.schema && patch.doc
       ? restoreIso3dSession({...patch,schema:doc.schema,editMode:iso.editMode},iso)
       : {...iso,...patch,doc};
-    state.iso3d=saveIsoProjectBaseline({...base,processDraft:null,tableEditDraft:null,caseProfileDraft:null,sourceRestDraft:null,bulkFixDraft:null,
+    state.iso3d=saveIsoProjectBaseline({...base,tieExisting:false,processDraft:null,tableEditDraft:null,caseProfileDraft:null,sourceRestDraft:null,bulkFixDraft:null,
       rustReview:null,rustFiles:null,rustFileNames:null,rustError:null,rustReviewRunning:false,rustReviewToken:null,
       rustOriginalBytes:patch.rustOriginalBytes??null,rustOriginalName:patch.rustOriginalName??null,
       job:{status:'IDLE',requestId:0,solverId:null,result:null,error:null}});

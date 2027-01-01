@@ -62,7 +62,7 @@ export function renderIsoRouteSettings(iso) {
       <button type="button" class="iso-ax-btn ${isXyz?'active':''}" data-iso-input-mode="XYZ" aria-pressed="${isXyz}">XYZ entry</button>
       <button type="button" class="iso-ax-btn" data-iso-toggle-tool aria-pressed="${Boolean(iso.extendNodeId)}">${iso.extendNodeId?'Hide drag handle':'Show drag handle'}</button>
       ${iso.autoFittings!==false?`<button type="button" class="iso-mini-btn" data-iso-toggle-ratio>Radius ${iso.elbowRatioD ?? 1.5}D</button>`:''}</div>
-    <div class="iso-axis-pills" role="group" aria-label="Working plane">
+    <div class="iso-axis-pills" role="group" aria-label="Drag and XYZ working plane">
       ${PLANE_PILLS.map(pl=>`<button type="button" class="iso-ax-btn ${plane===pl?'active':''}" data-iso-plane="${pl}" aria-pressed="${plane===pl}">${drawingPlane(pl,up)}</button>`).join('')}
       ${plane!=='3D'?`<input type="number" step="50" inputmode="decimal" data-iso-plane-elev value="${esc((iso.draftElevationMm??0)*drawingPlaneOffsetSign(plane,up))}" aria-label="Plane offset mm">`:''}</div>
     </div>${isXyz?'':renderLengthAdjustments(iso)}${renderIsoRouteFittingChoices(iso)}`;

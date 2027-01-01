@@ -69,16 +69,18 @@ export function bindIsoDesktopActions(canvasHost, getCtx, handlers) {
       setTip(formatHoverReadout(h.ctx.iso, h.hit), lastEv.clientX, lastEv.clientY);
     });
   });
+  // A mousemove immediately preceding a click can queue a hover frame. Do not
+  // resolve it against freshly repainted geometry or force tooltip layout
+  // during the selection transaction. The next real movement restores hover.
+  canvasHost.addEventListener('pointerdown', () => { lastEv = null; setTip(null); }, {capture:true,passive:true});
   canvasHost.addEventListener('mouseleave', () => { lastEv = null; setTip(null); });
 
   canvasHost.addEventListener('contextmenu', (e) => {
     if (e.target?.closest?.('.iso-canvas-hud')) return;
-    if(canvasHost._isoRightDrag){e.preventDefault();canvasHost._isoRightDrag=false;return;}
-    const hit = hitAtCanvasEvent(canvasHost, getCtx, e)?.hit;
-    if (!hit) return;
+    // Native contextmenu is platform-timed (often before right-drag motion).
+    // The pointer owner opens the CAD menu only on a confirmed short release;
+    // touch hold and the context-menu keyboard action use that same owner.
     e.preventDefault();
-    if (e.pointerType === 'touch' || e.sourceCapabilities?.firesTouchEvents) return;
-    handlers.onContext(hit);
   });
 
   canvasHost.addEventListener('wheel', (e) => {

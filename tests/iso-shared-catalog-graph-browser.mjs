@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {matchIsoProjection} from './iso-paired-viewport-ready.mjs';
 const count=2400,out=resolve(process.env.ISO_STAGE_EVIDENCE??'iso-catalog-graph-evidence'),root=process.env.ISO_VIEWPORT_PAIR_URL;
 if(!root&&!process.env.ISO_STAGE_URL)throw Error('Set ISO_STAGE_URL or ISO_VIEWPORT_PAIR_URL');
 await mkdir(out,{recursive:true});
@@ -15,6 +16,7 @@ const doc={schema:'pipetools-iso3d-sketch/v1',unit:'mm',nextNodeSeq:count+1,next
 const file=out+'/fixture.json';await writeFile(file,JSON.stringify({schema:'pipetools-iso3d-project/v1',doc,drawingUpAxis:'Z',solverMode:'AUTO'}));
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-backgrounding-occluded-windows']});
 const pages={},results={},errors=[],exports={};
+let frozenBlankView=null;
 const sides=process.env.ISO_STAGE_URL?['candidate']:['baseline','candidate'];
 const targets=(page,onlyId=null)=>page.evaluate(onlyId=>{
  const h=document.querySelector('#iso3d-canvas-host');const found=[];
@@ -34,6 +36,8 @@ try{
   const p=pages[side]=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
   p.on('pageerror',e=>errors.push(side+':'+e.message));
   await p.goto(process.env.ISO_STAGE_URL??root+'/'+side+'/pipetools/?fresh=1',{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>document.querySelectorAll('#table-frame tr[data-row-id]').length>0,null,{timeout:60000});await p.locator('[data-module="3D Iso Draw"]').click();await p.locator('#iso3d-svg').waitFor();
+  if(side==='baseline')frozenBlankView=await matchIsoProjection(p,null);
+  else if(frozenBlankView)await matchIsoProjection(p,frozenBlankView);
   const ch=p.waitForEvent('filechooser');await p.locator('[data-iso-action="import-uxml"]').first().click();await (await ch).setFiles(file);
   await p.waitForFunction(n=>document.querySelector('#iso3d-canvas-host')._isoProj?.segProj.length===n,count,{timeout:120000});
   for(let i=0;i<4;i++){await p.locator('[data-iso-zoom="in"]').click();await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));}

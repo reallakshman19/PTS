@@ -131,7 +131,7 @@ test('the report traces the fitting factors actually applied by the selected cas
 
 test('Model edition omits solver tabs; archived report explains nominal elbow flexibility', () => {
   const tabs=renderIsoInspectorTabs('spec','S1',0);
-  assert.match(tabs,/data-iso-open="review">Review<\/button>/);
+  assert.match(tabs,/data-iso-open="review" aria-label="Review" title="Review"><span class="iso-dtab-wide">Check<\/span><span class="iso-dtab-short">Check<\/span><\/button>/);
   assert.doesNotMatch(tabs,/data-iso-open="(?:solver|results)"|data-iso-fitting-report/);
   assert.doesNotMatch(renderIsoSolverPanelHtml(createInitialIso3dState()),/data-iso-fitting-report/);
 
