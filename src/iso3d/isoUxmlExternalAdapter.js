@@ -22,6 +22,7 @@ export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaN
   const anchorById = new Map((g.anchors ?? []).map((a) => [a.id, a]));
   const units = g.units ?? {};
   const nodes = [];
+  const nodeById = new Map();
   const coordBuckets = new Map();
   const anchorToNode = new Map();
   const ensureNodeForAnchor = (anchorId) => {
@@ -42,6 +43,7 @@ export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaN
       if(sourceId){node.meta.sourceNodeId=sourceId;node.meta.nodeName=sourceId;}
       if (a.restraint) node.restraint = a.restraint;
       nodes.push(node);
+      nodeById.set(node.id, node);
       coordBuckets.set(key, node);
     }
     anchorToNode.set(anchorId, node.id);
@@ -89,8 +91,7 @@ export function buildExternalUxmlDoc(g, { scale = 1, readPt, maxSeqFrom, schemaN
     if (!startNodeId || !endNodeId) {
       throw Error(`UXML segment ${s?.id ?? sIdx} has missing endpoint or zero 3D length.`);
     }
-    const nMapTmp = new Map(nodes.map((n) => [n.id, n]));
-    const a = nMapTmp.get(startNodeId), b = nMapTmp.get(endNodeId);
+    const a = nodeById.get(startNodeId), b = nodeById.get(endNodeId);
     if (!a || !b || a.id === b.id || dist3([a.x, a.y, a.z], [b.x, b.y, b.z]) <= 1e-3) {
       throw Error(`UXML segment ${s?.id ?? sIdx} has missing endpoint or zero 3D length.`);
     }

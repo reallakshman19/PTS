@@ -177,6 +177,6 @@ export function fromIsoUxmlXml(xmlText) {
     ...(saved.caseInputs?{caseInputs:structuredClone(saved.caseInputs)}:{}),
     ...(saved.branchReviews?{branchReviews:readIsoBranchReviews(saved.branchReviews)}:{}),
     activeDefaults: structuredClone(saved.activeDefaults ?? { diameter: null, thickness: null, schedule: null, catalogRowId: null, material: null, process: {} }),
-    ...(reviewArchive?reviewed:restoreNativeSourceArchive(saved.sourceArchive,g.diagnostics)),history: { past: [], future: [] },
+    ...(reviewArchive?reviewed:restoreNativeSourceArchive(saved.sourceArchive,g.diagnostics,{parsedOwnership:true})),history: { past: [], future: [] },
   };
 }

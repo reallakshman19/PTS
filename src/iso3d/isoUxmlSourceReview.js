@@ -24,16 +24,19 @@ function validSourceMap(map) {
 
 const validTopologyBaseline=b=>b==null||record(b)&&Array.isArray(b.nodes)&&Array.isArray(b.segments)&&record(b.anchors);
 
-export function restoreNativeSourceArchive(archive,diagnostics=[]) {
+export function restoreNativeSourceArchive(archive,diagnostics=[],{parsedOwnership=false}={}) {
+  // A freshly JSON-parsed archive has no aliases to the caller or current geometry.
+  // Keep the defensive copy for all other callers; transfer the owned parsed state.
+  const retain=value=>parsedOwnership?value:structuredClone(value);
   let state={};
   if(archive!==undefined) {
     const a=archive?.state;
     if(archive?.version===NATIVE_VERSION&&record(a)&&validSourceMap(a.sourceMap)&&validTopologyBaseline(a.sourceTopologyBaseline)&&
       ['importWarnings','exchangeRestraintIssues'].every(k=>a[k]===undefined||strings(a[k]))) {
-      state=Object.fromEntries(fields.filter(k=>Object.hasOwn(a,k)).map(k=>[k,structuredClone(a[k])]));
+      state=Object.fromEntries(fields.filter(k=>Object.hasOwn(a,k)).map(k=>[k,retain(a[k])]));
     } else {
       // Current geometry remains usable; never make an unknown archive into a live source mapping.
-      state={unresolvedSourceArchive:structuredClone(archive),
+      state={unresolvedSourceArchive:retain(archive),
         importWarnings:['Native source archive schema or records unrecognized; retained as opaque evidence, not applied.']};
     }
   }
