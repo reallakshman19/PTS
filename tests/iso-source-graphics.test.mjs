@@ -32,3 +32,17 @@ test('compact short imported port is conditional on projected span and explicit 
  assert.equal(isoCompactImportedPort(n,[s],m),true);assert.equal(isoCompactImportedPort(n,[{...s,meta:{}}],m),false);assert.equal(isoCompactImportedPort(n,[{...s,type:'PIPE'}],m),false);
  m.set('B',{x:50,y:0});assert.equal(isoCompactImportedPort(n,[s],m),false);
 });
+
+import {toIsoUxmlXml,toIsoPipingAdapterUxmlXml} from '../src/iso3d/isoUxmlCodec.js';
+test('IR01 native project reopen maintains both actual WT01 WN mating faces and rejects stale rebinding',()=>{
+ const original=doc(), expected=[['S17','end','EP2'],['S21','start','EP1']];
+ for(const restored of [fromIsoUxmlXml(toIsoUxmlXml(original)),fromIsoUxmlXml(toIsoPipingAdapterUxmlXml(original))]){
+  for(const [id,face,role] of expected){
+   const s=restored.segments.find(s=>s.id===id),e=isoSourceGraphic(restored,s);
+   assert.equal(e.flangeFace,face);assert.equal(e.faceRole,role);
+   assert.match(mark(s,e),new RegExp('data-iso-flange-face="'+face+'"'));
+   assert.equal(isoSourceGraphic(restored,{...s,endNodeId:'NEW'}),null);
+   assert.equal(isoSourceGraphic(restored,{...s,startNodeId:s.endNodeId,endNodeId:s.startNodeId}).flangeFace,face==='end'?'start':'end');
+  }
+ }
+});
