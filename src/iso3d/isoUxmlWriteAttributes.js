@@ -1,5 +1,6 @@
 import { BORE_TO_STD_SECTION } from './isoUxmlAttrHelper.js';
 import { writeIsoDryMassAuthority } from './isoDryMassAuthority.js';
+import { isoFlangeMatingFace } from './isoFlangeFace.js';
 import { isoPieceRating } from './isoDesignations.js';
 
 const rnd = (v, d = 4) => (Number.isFinite(v) ? Math.round(v * 10 ** d) / 10 ** d : null);
@@ -18,6 +19,7 @@ export function inferBore(odMm) {
 
 export function buildAttrs(seg, bore, lineRef) {
   const m = seg.meta ?? {};
+  const flangeFace=isoFlangeMatingFace(seg);
   const facing = typeof m.facing === 'string' ? m.facing.trim() : '';
   const endType = typeof m.endType === 'string' ? m.endType.trim() : '';
   const od = Number(seg.diameter ?? m.od_mm ?? 0) || null;
@@ -30,6 +32,7 @@ export function buildAttrs(seg, bore, lineRef) {
     ...(m.schedule ? { SCHEDULE: String(m.schedule) } : {}),
     ...(facing ? { FACING: facing } : {}),
     ...(endType ? { ENDTYPE: endType } : {}),
+    ...(flangeFace ? {flangeMatingFace:flangeFace.role} : {}),
     ...(isoPieceRating(seg) ? { RATING: String(isoPieceRating(seg)) } : {}),
     ...(m.lineNo ? { 'PIPETOOLS-LINE-NO': m.lineNo } : {}),
     ...(mat ? {MATERIAL:mat} : {}),
