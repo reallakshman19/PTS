@@ -72,7 +72,15 @@ async function author(viewport){
       const exchange=await save('[data-iso-action="export-uxml"]',tag+'-shoe-'+sign+'.uxml');
       const graph=parseIsoUxmlGraph(exchange),rest=fromIsoUxmlXml(exchange).nodes.find(n=>n.meta?.contacts?.length).meta.contacts[0];
       assert.deepEqual([rest.sign,rest.tangentialStiffnessNPerMm],[sign,2500]);
-      if(sign<0){assert.equal(graph.adapter.kind,'ISO3D_ROUNDTRIP_ADAPTER');await l('[data-iso-open="review"]').click();await p.getByText(/Friction shoe at N2 faces above the pipe/).waitFor({state:'attached'});}
+      if(sign<0){
+        assert.equal(graph.adapter.kind,'ISO3D_ROUNDTRIP_ADAPTER');await l('[data-iso-open="review"]').click();await p.getByText(/Friction shoe at N2 faces above the pipe/).waitFor({state:'attached'});
+        await l('[data-iso-open="support"]').click();await l('[data-iso-sup-node]').selectOption('N2');
+        assert.equal(await l('[data-sup="reactionSign"]').inputValue(),'-1');
+        await l('[data-sup="reactionSign"]').selectOption('1');
+        await l('[data-iso-save-support]').click();
+        const repaired=JSON.parse(await save('[data-iso-action="save-project"]',tag+'-shoe-repaired.json')).doc.nodes.find(n=>n.id==='N2').meta.contacts[0];
+        assert.deepEqual([repaired.sign,repaired.gapMm,repaired.frictionCoefficient,repaired.normalStiffnessNPerMm,repaired.tangentialStiffnessNPerMm],[1,0,.2,1000,2500]);
+      }
     }
   }
   // Actual packaged input, native download, unrelated replacement, re-open and source re-export.
