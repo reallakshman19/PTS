@@ -73,11 +73,12 @@ export function redoIsoDoc(doc) {
 }
 
 const INHERITED_META_KEYS = [
-  'schedule', 'tOperate', 'tInstall', 'internalMPa', 'externalMPa', 'axialBasis',
+  'schedule', 'tOperate', 'tInstall', 'internalMPa', 'externalMPa', 'axialBasis', 'service',
   'fluidDensityKgM3', 'insulationMm', 'insulationDensityKgM3', 'corrosionMm',
   'millTolerance', 'densityKgM3', 'allowableMPa', 'qualityFactor',
   'weldStrengthFactor', 'coefficientY', 'source', 'codeEdition', 'sourceLineRef', 'sourceRackLineId', 'lineNo', 'rating',
   'coldAllowableMPa', 'hotAllowableMPa', 'hot2AllowableMPa', 'caseAllowableSource', 'scMaterialId', 'scMaterialBasis',
+  'materialBasis', 'rawMaterial', 'materialCode', 'materialNumber', 'allowableBasis',
 ];
 
 function findUpstreamPipeCatalogId(doc, startNodeId) {
@@ -92,7 +93,8 @@ function findUpstreamPipeCatalogId(doc, startNodeId) {
   return null;
 }
 
-function inheritedSection(doc, fromNodeId) {
+/** Shared engineering-section inheritance for axis, coordinate and tie routing. */
+export function inheritedSection(doc, fromNodeId) {
   const incoming = doc.segments.find((s) => s.endNodeId === fromNodeId)
     ?? doc.segments.find((s) => s.startNodeId === fromNodeId);
   const d = doc.activeDefaults ?? {};
@@ -111,21 +113,29 @@ function inheritedSection(doc, fromNodeId) {
     };
   }
   const m = incoming.meta ?? {};
-  const isRed = String(incoming.type ?? '').toUpperCase() === 'REDUCER' && m.outletOdMm > 0;
-  const od = isRed ? m.outletOdMm : (m.pipe?.od_mm ?? incoming.diameter ?? null);
-  const wall = isRed ? (m.outletWallMm ?? incoming.thickness ?? null) : (m.pipe?.wall_mm ?? incoming.thickness ?? null);
+  const isRed = String(incoming.type ?? '').toUpperCase() === 'REDUCER';
+  const outlet = isRed && incoming.endNodeId === fromNodeId;
+  // Reducer EP1 is the stored inlet section; EP2 has independent outlet dimensions.
+  // An absent reducer outlet dimension is unknown, never an inlet/default substitute.
+  const positive = v => Number.isFinite(v) && v > 0 ? v : null;
+  const od = outlet ? positive(m.outletOdMm) : (m.pipe?.od_mm ?? incoming.diameter ?? null);
+  const wall = outlet ? positive(m.outletWallMm) : (m.pipe?.wall_mm ?? incoming.thickness ?? null);
   const inheritedMeta = {};
   for (const k of INHERITED_META_KEYS) {
+    if (outlet && k === 'schedule') continue; // inlet and outlet schedules are independent
     if (m[k] !== undefined && m[k] !== null && m[k] !== '') inheritedMeta[k] = m[k];
   }
-  if (Number.isFinite(od) && Number.isFinite(wall)) {
-    inheritedMeta.pipe = { od_mm: od, wall_mm: wall };
-    inheritedMeta.od_mm = od;
-    inheritedMeta.wall_mm = wall;
+  const outletSchedule = m.outletSchedule ?? m.smallSchedule;
+  if (outlet && outletSchedule != null && outletSchedule !== '') inheritedMeta.schedule = outletSchedule;
+  if (Number.isFinite(od)) inheritedMeta.od_mm = od;
+  if (Number.isFinite(wall)) inheritedMeta.wall_mm = wall;
+  if (Number.isFinite(od) && Number.isFinite(wall)) inheritedMeta.pipe = { od_mm: od, wall_mm: wall };
+  if ((outlet && (od === null || wall === null)) || (!outlet && m.sectionUnavailable)) {
+    inheritedMeta.sectionUnavailable = true;
   }
   const upCatId = isRed ? null : (incoming.type === 'PIPE' ? m.catalogRowId : findUpstreamPipeCatalogId(doc, incoming.startNodeId));
   if (upCatId) inheritedMeta.catalogRowId = upCatId;
-  return { diameter: od, thickness: wall, material: incoming.material ?? d.material ?? null, meta: inheritedMeta };
+  return { diameter: od, thickness: wall, material: incoming.material ?? null, meta: inheritedMeta };
 }
 
 /** Route a new leg from fromNodeId along a snapped 3D axis or to an existing target node. */
