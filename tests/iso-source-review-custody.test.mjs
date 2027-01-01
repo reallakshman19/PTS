@@ -137,3 +137,38 @@ test('IR01 C6 malformed native archive stays visible, and cannot downgrade a CII
  original.adapter.name='cii-to-uxml';original.header.axes={source:{format:'CII 14'}};original.header.analysisRelease='BLOCKED';
  assert.throws(()=>fromIsoUxmlXml(serializeIsoUxmlGraph(c)),/CII14_REVIEW_ARCHIVE_CUSTODY/);
 });
+
+test('IR06 scale: connected source pipe identities, explicit physical fields and edited native roundtrip',()=>{
+ const g=parseIsoUxmlGraph(raw);
+ for(const key of ['sources','mappings','pipelines','components','anchors','ports','segments','supports','topologyHints','rayEvidence','lossContract','diagnostics'])g[key]=[];
+ g.adapter={schema:'piping-adapter/v1',idNamespace:'IR06-scale'};
+ g.header={source:'independent scale control'};
+ g.units={coordinates:'MM',length:'MM',temperature:'C',pressure:'kPa',bore:'MM'};
+ const n=1000;
+ for(let i=0;i<n;i++){
+  const id='P'+(i+1),a=id+':a1',b=id+':a2';
+  g.components.push({id,type:'PIPE',normalizedType:'PIPE',diameter:114.3,thickness:6.02,bore:100,rawAttributes:{MATERIAL:'A106-B',SCHEDULE:'40','TEMPERATURE-1':80,'PRESSURE-1':1250,'IR-OPAQUE':id}});
+  g.anchors.push({id:a,componentId:id,role:'EP1',point:{x:i*1000,y:0,z:500}},{id:b,componentId:id,role:'EP2',point:{x:(i+1)*1000,y:0,z:500}});
+  g.segments.push({id:id+':SEG',componentId:id,type:'PIPE_AXIS',startAnchorId:a,endAnchorId:b,bore:100,length:1000,lengthUnit:'MM'});
+ }
+ const d=fromIsoUxmlXml(serializeIsoUxmlGraph(g));
+ assert.equal(d.nodes.length,n+1);assert.equal(d.segments.length,n);
+ for(let i=0;i<n;i++){
+  assert.equal(d.nodes[i].x,i*1000);assert.equal(d.segments[i].startNodeId,d.nodes[i].id);assert.equal(d.segments[i].endNodeId,d.nodes[i+1].id);
+  assert.equal(d.segments[i].diameter,114.3);assert.equal(d.segments[i].thickness,6.02);assert.equal(d.segments[i].material,'A106-B');assert.equal(d.segments[i].meta.sourceComponentId,'P'+(i+1));
+ }
+ d.nodes[0].x=-250;const r=native(d);
+ assert.equal(r.nodes[0].x,-250);assert.equal(r.sourceMap.nodes[0].x,0);assert.equal(r.sourceMap.graph.components.length,n);
+ assert.deepEqual(r.sourceMap.graph.components,g.components);assert.deepEqual(r.sourceMap.graph.anchors,g.anchors);
+ // Negative controls after the last valid member: index must not accept missing or coincident endpoints.
+ const last=g.segments.at(-1),end=last.endAnchorId;
+ last.endAnchorId='MISSING';assert.throws(()=>fromIsoUxmlXml(serializeIsoUxmlGraph(g)),/missing endpoint or zero 3D length/);
+ last.endAnchorId=last.startAnchorId;assert.throws(()=>fromIsoUxmlXml(serializeIsoUxmlGraph(g)),/missing endpoint or zero 3D length/);
+ last.endAnchorId=end;
+});
+test('IR06 native repeated opens preserve separate current and archived source ownership',()=>{
+ const d=load(),xml=toIsoUxmlXml(d),a=fromIsoUxmlXml(xml),b=fromIsoUxmlXml(xml);
+ a.sourceMap.nodes[0].x=15;a.nodes[0].x=-25;
+ assert.equal(b.sourceMap.nodes[0].x,0);assert.equal(b.nodes[0].x,0);
+ assert.equal(a.sourceMap.nodes[0].x,15);assert.equal(a.nodes[0].x,-25);
+});
